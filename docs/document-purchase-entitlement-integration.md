@@ -1,0 +1,11 @@
+# Conexión entre compras y derechos documentales
+
+Base lógica inicial: purchaseGrantDecisions.js. No es un procesador de pagos ni un escritor de derechos. Recibe únicamente compras aprobadas y conciliaciones reales cargadas por un futuro servicio interno autorizado. Nunca invocarlo con el cuerpo de una solicitud HTTP, un webhook no verificado, una cotización aceptada, una transferencia informada o un resultado sandbox.
+
+- Inspección y mediación: el derecho corresponde al participante que financia la contratación concreta. Si hay aportes compartidos, se activa para ambos después de cubrir íntegramente el valor acordado. La regla de exigir pago íntegro es una decisión técnica inicial; revisar si se admite anticipo antes de producción.
+- Expediente: compra individual vinculada al proyecto, sin activar Premium.
+- Premium: solo con cliente comprador, consentimiento bilateral y custodia verificada; ningún derecho se activa por la mera modalidad del contrato. No se fija tarifa Premium. Se usa el monto aprobado de la orden.
+- No se confunde la tarifa contractual Básico de $4.990 aprobada comercialmente con una compra de expediente, mediación o inspección. El código histórico de tarifa bilateral aún requiere migración separada.
+- Los resultados pendientes, reembolsos, reversos, incongruencias y pagos de prueba nunca activan un derecho. Una decisión de revocación aquí representa únicamente el estado de esta compra, no permite revocar derechos provenientes de otra compra o una obligación legal.
+- Próxima fase: catálogo y orden de compra persistente, identificación única de obligaciones y pagos, conciliación autenticada en servidor, registro monotónico de observaciones, bloqueo transaccional y escritor restringido. Consolidar por fuente de compra antes de reflejar el estado efectivo en la tabla de derechos. No escribir directamente las salidas de esta función en la tabla 031: el modelo existente de última decisión por ámbito necesita resolver las fuentes múltiples. Auditar, proteger contra reintentos y separar la entrega legal de las compras. Probar migraciones y permisos de rol en QA antes de publicar.
+- Pruebas unitarias de lógica pura incluidas. Sin cambios en Neon, sin cobros reales, sin cambios visuales ni despliegue.
