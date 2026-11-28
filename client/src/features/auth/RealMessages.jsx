@@ -49,7 +49,7 @@ export function Thread({client,role,thread,onBack}){
   }finally{sending.current=false}
  }
  const p={id:thread.id,name:thread.peerName,e:'👤',c:'#e6e9ef'}
- const context={client,role,requestId:thread.id,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined,providerLabel:workflow?.providerLabel||({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role==='Cliente'?thread.peerRole:role]||'Contraparte')}
+ const context={client,role,requestId:thread.id,dossierEnabled:workflow?.dossierAccess!==undefined,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined,providerLabel:workflow?.providerLabel||({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role==='Cliente'?thread.peerRole:role]||'Contraparte')}
  const openWorkflow=target=>{setScreen(target);refreshWorkflow()}
  const job={id:thread.id,project:thread.project,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
  const actor={id:role==='Cliente'?'client':'provider'}

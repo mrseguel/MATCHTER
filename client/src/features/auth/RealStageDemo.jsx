@@ -1,3 +1,5 @@
+import {DossierCompletionOffer} from './DossierOfferCards.jsx'
+import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {CheckCircle2,Lock,Clock3} from 'lucide-react'
 import {messagesRequest} from './messagesApi.js'
@@ -34,7 +36,15 @@ function ExecutionProgress({stages}){
 export function RealStageDemo({context,contract,onAdvance,onComplete}){
  const {client,role,requestId}=context,side=role==='Cliente'?'client':'provider'
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[accepted,setAccepted]=useState(false)
+ const [celebration,setCelebration]=useState(null),[offers,setOffers]=useState(null),[offerError,setOfferError]=useState(''),[offerBusy,setOfferBusy]=useState(false),[showDossier,setShowDossier]=useState(null)
  const alive=useRef(false),saving=useRef(false),loading=useRef(false),seq=useRef(0)
+ async function celebrate(r,s){
+  setCelebration({stageNo:s.stageNo,stageCount:r.stages.length,completed:r.stages.filter(t=>r.paymentMode==='direct'?!!t.acceptedAt:!!(t.deliveredAt&&t.releasedAt)).length,finished:r.complete===true})
+  setOffers(null);setOfferError('');setOfferBusy(true)
+  try{const q=await messagesRequest(client,'dossier/offers',role,undefined,{requestId});if(alive.current&&q.available&&q.agreementVersion===r.agreementVersion&&q.contractRevision===r.contractRevision)setOffers(q);else if(alive.current)setOfferError('Expediente no disponible para esta revisión.')}
+  catch(e){if(alive.current)setOfferError(e.message)}finally{if(alive.current)setOfferBusy(false)}
+ }
+ function dismissOffer(){const complete=celebration?.finished;setCelebration(null);if(complete)onComplete?.()}
  async function load(){
   if(loading.current||saving.current)return
   loading.current=true;const ticket=++seq.current
@@ -50,7 +60,7 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
   if(action==='fund'&&!window.confirm('¿Registrar depósito ficticio por '+clp(s.amount)+'? No se realizará ningún cargo.'))return
   saving.current=true;++seq.current;setBusy(true);setError('')
   try{const r=await messagesRequest(client,'stages',role,{requestId,action,agreementVersion:contract.agreementVersion,contractRevision:contract.revision,digest:contract.digest,stageNo:s.stageNo,accepted:true,...(action==='progress'?{progressPercent}:{})})
-   if(alive.current){setState(r);setAccepted(false);onAdvance?.();if(['release','accept'].includes(action)&&r.complete)onComplete?.()}
+   if(alive.current){setState(r);setAccepted(false);onAdvance?.();if(['release','accept'].includes(action)&&r.stages.some(t=>t.stageNo===s.stageNo&&(r.paymentMode==='direct'?!!t.acceptedAt:!!(t.deliveredAt&&t.releasedAt)))){if(context.dossierEnabled)celebrate(r,s);else if(r.complete)onComplete?.()}}
   }catch(e){if(alive.current)setError(e.message)}finally{saving.current=false;if(alive.current)setBusy(false)}
  }
  const s=state?.stages.find(x=>x.stageNo===state.currentStage)
@@ -67,5 +77,7 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  {s.deliveredAt&&(side==='client'?<><label className="wf-confirm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> {s.stageNo===state.stages.length?'Recibí conforme el trabajo completo, según el contrato.':'Verifiqué la etapa y recibí conforme los trabajos acordados.'}</label><p className="mut">Al confirmar, autorizas la liberación simulada de {clp(s.amount)}.{s.pendingProviderFeeDeduction>0?' Se descontará la tarifa propia del ejecutor, dejando '+clp(s.amount-s.pendingProviderFeeDeduction)+' a su favor.':''} No se transferirá dinero real.</p><button type="button" className="btn gr" disabled={busy||!accepted} onClick={()=>save('release',s)}>Confirmar entrega de etapa {s.stageNo} y liberar pago · demo</button></>:<p className="mut">Entrega notificada. En el flujo definitivo, los fondos de esta etapa se liberarán a tu cuenta bancaria cuando el cliente confirme la recepción conforme de los trabajos. En esta beta, la liberación es simulada.</p>)}
  </>}</>}
  {state&&context.onClaim&&<div style={{marginTop:12}}><button type="button" className="btn out" onClick={()=>context.onClaim(state.currentStage)}> {state.complete?'Consultar reclamos':'Presentar un reclamo'}</button></div>}
+ {celebration&&<DossierCompletionOffer {...celebration} offer={celebration.finished?offers?.full:offers?.stages?.find(t=>t.stageNo===celebration.stageNo)} full={offers?.full} premium={offers?.premium===true} loading={offerBusy} error={offerError} onClose={dismissOffer} onObtain={o=>{setCelebration(null);setShowDossier(o.kind==='stage-dossier'?o.stageNo:'full')}}/>}
+ {showDossier!==null&&<><ProjectDossierPanel client={client} role={role} requestId={requestId} initialSelection={showDossier} access={offers?.full}/><button className="btn out" onClick={()=>{setShowDossier(null);if(state?.complete)onComplete?.()}}>Continuar</button></>}
  {error&&<p className="wf-error" role="alert">{error}</p>}</section>
 }

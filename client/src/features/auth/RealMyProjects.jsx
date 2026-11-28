@@ -20,7 +20,7 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  useEffect(()=>{alive.current=true;refresh();return()=>{alive.current=false;++seq.current}},[client,role,project.id])
  const update=()=>{refresh();onUpdated?.()}
  const thread=threadOf(project)
- const context={client,role,requestId:project.id,providerLabel:workflow?.providerLabel||project.peerRole,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined}
+ const context={client,role,requestId:project.id,dossierEnabled:workflow?.dossierAccess!==undefined,providerLabel:workflow?.providerLabel||project.peerRole,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined}
  if(screen==='chat'||screen==='coordination')return <Thread client={client} role={role} thread={thread} onBack={onBack}/>
  return <Overlay title={titles[screen]||'Proyecto'} onBack={onBack}>
  <div className="card"><b>{project.title}</b><p className="mut">{workflow?.next?.title||'Consultando estado del proyecto'}</p></div>
