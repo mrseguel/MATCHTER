@@ -66,7 +66,7 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  }
  else if(ready&&current){if(!s?.fundedAt)next=step('stages',side==='client'?'Pagar etapa '+current:'Esperando depósito de etapa '+current,side!=='client');else if(!s.deliveredAt)next=step('stages',side==='provider'?'Notificar entrega de etapa '+current:'Esperando entrega de etapa '+current,side!=='provider');else next=step('stages',side==='client'?'Confirmar entrega de etapa '+current+' y liberar pago':'Esperando liberación del pago de etapa '+current,side!=='client')}
  else next=step('contract','Revisar formalización contractual')
- return {demo:true,next,events,complete,review,providerLabel:providerLabel(providerRole),agreement:a?{version:a.version,data:a.data,confirmed:{client:stamp(a.clientConfirmedAt),provider:stamp(a.providerConfirmedAt)}}:null,contract:c?{revision:c.revision,agreementVersion:c.agreementVersion,digest:c.digest,mode:c.mode}:null,notaryAvailable:c?.mode==='notary',stagesAvailable:ready}
+ return {demo:true,next,events,complete,review,providerLabel:providerLabel(providerRole),agreement:a?{version:a.version,data:a.data,confirmed:{client:stamp(a.clientConfirmedAt),provider:stamp(a.providerConfirmedAt)}}:null,contract:c?{revision:c.revision,agreementVersion:c.agreementVersion,digest:c.digest,mode:c.mode,paymentMode:isDirectContract(c)?'direct':'legacy_demo'}:null,notaryAvailable:c?.mode==='notary',stagesAvailable:ready}
 }
 export async function readWorkflow(db,actor,id){
  const row=(await db.query(`SELECT r.sender_profile_id AS "senderId",r.recipient_profile_id AS "recipientId",

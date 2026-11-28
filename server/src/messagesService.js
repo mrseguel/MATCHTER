@@ -1,3 +1,4 @@
+import {readDirectStagePayments,changeDirectStagePayment,readDirectStageReceipt} from './directStagePaymentService.js'
 import {readMyProjects} from './myProjectsService.js'
 import {readProjectDossier,readProjectDossierAccess,readProjectDossierFile} from './projectDossierService.js'
 import {readWalletReceipt} from './walletReceipt.js'
@@ -44,7 +45,7 @@ export function validateMessage(body){
  return {...ids,body:message}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false,directStagePaymentsEnabled=false}){
  async function actor(header,expected){
   const identity=await verifyIdentity(header)
   if(!PROFILE_ROLES.includes(expected))throw new AuthError(400,'Perfil no válido')
@@ -67,11 +68,14 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async changeCoordination(header,body){const a=await actor(header,body?.role);id(body.messageId);return changeCoordination(db,a,id(body.requestId),body)},
   async review(header,query){const a=await actor(header,query.role);return readReviewDemo(db,a,id(query.requestId))},
   async changeReview(header,body){const a=await actor(header,body?.role);return changeReviewDemo(db,a,id(body.requestId),body)},
-  async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
+  async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);if(directStagePaymentsEnabled&&result.stagesAvailable&&result.contract?.paymentMode==='direct'){const payments=await readDirectStagePayments(db,a,rid);if(payments.agreementVersion===result.contract.agreementVersion&&payments.contractRevision===result.contract.revision&&payments.digest===result.contract.digest){result.events=[...result.events,...payments.cards].sort((x,y)=>x.createdAt.localeCompare(y.createdAt)||x.id.localeCompare(y.id));result.directStagePaymentsAvailable=true}}return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
   async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled})},
   async dossierFile(header,query){if(!dossierEnabled||!zipEnabled)throw new AuthError(404,'Originales aún no disponibles');const a=await actor(header,query.role);return readProjectDossierFile(db,a,id(query.requestId),query.fileId,{claimsEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled})},
   async claims(header,query){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,query.role);return listStageClaims(db,a,id(query.requestId))},
   async submitClaim(header,body){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,body?.role);return submitStageClaim(db,a,id(body.requestId),body)},
+  async directStagePayments(header,query){if(!directStagePaymentsEnabled)throw new AuthError(404,'Registro de pagos aún no disponible');const a=await actor(header,query.role);return readDirectStagePayments(db,a,id(query.requestId))},
+  async changeDirectStagePayment(header,body){if(!directStagePaymentsEnabled)throw new AuthError(404,'Registro de pagos aún no disponible');const a=await actor(header,body?.role);return changeDirectStagePayment(db,a,id(body.requestId),body)},
+  async directStageReceipt(header,query){if(!directStagePaymentsEnabled)throw new AuthError(404,'Comprobantes aún no disponibles');const a=await actor(header,query.role);return readDirectStageReceipt(db,a,id(query.requestId),query.receiptId)},
   async stages(header,query){const a=await actor(header,query.role);return readStageDemo(db,a,id(query.requestId))},
   async changeStage(header,body){const a=await actor(header,body?.role);return changeStageDemo(db,a,id(body.requestId),body)},
   async contract(header,query){const a=await actor(header,query.role);return readContractDemo(db,a,id(query.requestId),{paymentModeForNewContract})},
