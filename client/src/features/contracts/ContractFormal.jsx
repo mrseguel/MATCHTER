@@ -1,3 +1,4 @@
+import {legalReference} from './contractModeCopy.js';
 import React,{useState,useRef} from 'react';
 import {Download,Printer,FileText,ShieldCheck,PenLine,CheckCircle2} from 'lucide-react';
 import {jsPDF} from 'jspdf';
@@ -10,6 +11,7 @@ function makePDF(job,terms){
  const text=(t,size=10,bold=false)=>{pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);const lines=pdf.splitTextToSize(String(t),174);for(const l of lines){if(y>277)page();pdf.text(l,18,y);y+=size*.48}y+=3};
  pdf.setTextColor(200,70,0);text('MATCHTER  |  CONTRATOS',13,true);pdf.setTextColor(20,20,20);text('MODELO DE DEMOSTRACIÓN · SIN VALIDEZ LEGAL',10,true);text(terms.title,14,true);text('Proyecto: '+terms.project);text((modeName[job.formal?.mode]||'Borrador sin modalidad seleccionada')+' · '+label(job),10,true);
  for(const [h,b] of terms.clauses){text(h,11,true);text(b)}
+ text('Marco legal de referencia',11,true);text(legalReference);
  if(y>223)page();text('FIRMAS DE DEMOSTRACIÓN',12,true);for(const [side,name] of [['client',terms.client],['provider',terms.provider]]){if(y>242)page();text(name,10,true);const s=job.formal?.signatures?.[side];if(s?.image){try{pdf.addImage(s.image,'PNG',18,y,52,18);y+=21}catch{ text('Trazo de prueba registrado') }}text(s?'Firma de prueba: '+new Date(s.at).toLocaleString('es-CL'):'Firma pendiente');}
  if(job.formal?.notary)text('Autorización notarial SIMULADA: '+new Date(job.formal.notaryAt).toLocaleString('es-CL')+'. No es un certificado notarial.');
  const n=pdf.getNumberOfPages();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(120);pdf.text('MATCHTER · Documento de demostración',18,289);pdf.text(i+' / '+n,190,289,{align:'right'})}return pdf;

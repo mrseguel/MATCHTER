@@ -41,3 +41,4 @@ s=once(s,"j=authorize(j,'c','now');assert.ok(canPay(j));","assert.throws(()=>aut
 update('scripts/smoke-browser.cjs',s=>once(s,"await click(find(/^Firmar contrato simple/));","if(!find(/Firmar contrato simple[\\s\\S]*Sin costo/))throw Error('Free simple label missing');if(!find(/Firmar y autorizar ante notario[\\s\\S]*16\\.745/))throw Error('Notary price missing');await click(find(/^Firmar y autorizar ante notario/));if(!rootEl.textContent.includes('$33.490 CLP'))throw Error('Notary fee details missing');await click(find(/^Firmar contrato simple/));"));
 console.log('BETA: free simple contract label; individual demo notary fees via Wallet; authorization gated by both signatures and both payments; no real charge.');
 })();
+require('./contract-mode-cards.cjs');
