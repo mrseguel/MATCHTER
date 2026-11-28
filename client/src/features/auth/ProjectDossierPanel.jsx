@@ -10,7 +10,7 @@ export function ProjectDossierPanel({client,role,requestId,access,compact=false,
  const rights=chosen||(selected==='full'?access:null)
  const scopeAvailable=selected==='full'||chosen?.stageExportEnabled===true
  const canDownload=rights?.download===true&&scopeAvailable
- const query={requestId,...(selected==='full'?{}:{stageNo:Number(selected)})}
+ const query={requestId,...(selected==='full'?{}:{stageNo:Number(selected),agreementVersion:offers?.agreementVersion,contractRevision:offers?.contractRevision})}
  async function download(format='pdf'){
   if(busy||!canDownload||format==='zip'&&rights?.zipEnabled!==true)return
   setBusy(true);setError('')

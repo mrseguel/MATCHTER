@@ -1,3 +1,4 @@
+import {matchesDossierStage} from './dossierStageScope.js'
 import {createHash} from 'node:crypto'
 export function parseDossierFileId(value){
  if(typeof value!=='string')return null;
@@ -12,12 +13,13 @@ const sources={
 const cols='f.id,f.filename,f.media_type AS "mediaType",octet_length(f.bytes) AS size,f.sha256,f.created_at AS "createdAt",c.stage_no AS "stageNo",c.agreement_version AS "agreementVersion",c.contract_revision AS "contractRevision"'
 export async function listDossierOriginals(q,projectId,options={}){
  const files=[]
+ const scope=options.stageScope,where=scope?' AND c.agreement_version=$2 AND c.contract_revision=$3 AND c.stage_no=$4':'',args=scope?[projectId,scope.agreementVersion,scope.contractRevision,scope.stageNo]:[projectId]
  let truncated=false
  for(const [kind,source] of Object.entries(sources)){
   if(!source.enabled(options))continue
-  const rows=(await q.query('SELECT '+cols+' FROM '+source.from+' WHERE c.request_id=$1 ORDER BY f.created_at,f.id LIMIT 3001',[projectId])).rows
+  const rows=(await q.query('SELECT '+cols+' FROM '+source.from+' WHERE c.request_id=$1'+where+' ORDER BY f.created_at,f.id LIMIT 3001',args)).rows
   if(rows.length>3000)truncated=true
-  for(const r of rows.slice(0,3000))files.push({...r,id:kind+'-'+r.id,projectId,visibility:'shared',category:source.category,createdAt:new Date(r.createdAt).toISOString()})
+  for(const r of rows.slice(0,3000))if(!scope||matchesDossierStage(r,scope))files.push({...r,id:kind+'-'+r.id,projectId,visibility:'shared',category:source.category,createdAt:new Date(r.createdAt).toISOString()})
  }
  return {files,truncated,available:!!(sources.claim.enabled(options)||sources.inspection.enabled(options))}
 }
@@ -28,8 +30,9 @@ export async function readDossierOriginal(q,projectId,fileId,options={}){
  if(!parsed)return null
  const source=sources[parsed.kind]
  if(!source.enabled(options))return null
- const f=(await q.query('SELECT '+cols+',f.bytes FROM '+source.from+' WHERE c.request_id=$1 AND f.id=$2',[projectId,parsed.id])).rows[0]
- if(!f)return null
+ const scope=options.stageScope,where=scope?' AND c.agreement_version=$3 AND c.contract_revision=$4 AND c.stage_no=$5':'',args=scope?[projectId,parsed.id,scope.agreementVersion,scope.contractRevision,scope.stageNo]:[projectId,parsed.id]
+ const f=(await q.query('SELECT '+cols+',f.bytes FROM '+source.from+' WHERE c.request_id=$1 AND f.id=$2'+where,args)).rows[0]
+ if(!f||scope&&!matchesDossierStage(f,scope))return null
  if(!Buffer.isBuffer(f.bytes)||f.bytes.length!==f.size||f.size<1||f.size>512000||createHash('sha256').update(f.bytes).digest('hex')!==f.sha256)throw Error('El original no coincide con su registro de integridad')
  const {bytes,...metadata}=f
  return {...metadata,id:parsed.kind+'-'+f.id,base64:bytes.toString('base64')}

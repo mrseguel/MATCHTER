@@ -27,24 +27,38 @@ async function projectContext(q,actor,id){
  const access=documentPermissions({actor:{profileId:actor.id},project:p,document:{id,projectId:id,type:'project-dossier',visibility:'shared'},grants})
  return {project:{...p,clientName:'Cliente'},access,grants}
 }
+async function stageContext(q,actor,id,ctx,selection){
+ if(!selection)return {access:ctx.access,scope:null,tracking:null};
+ const workflow=await readWorkflow(q,actor,id);
+ if(!workflow.stagesAvailable||!workflow.contract)fail(409,'Contrato aún no formalizado');
+ const tracking=await readStageDemo(q,actor,id);
+ if(tracking.agreementVersion!==selection.agreementVersion||tracking.contractRevision!==selection.contractRevision||tracking.digest!==workflow.contract.digest||!tracking.stages.some(t=>t.stageNo===selection.stageNo))fail(409,'La etapa o revisión contractual cambió');
+ const access=documentPermissions({actor:{profileId:actor.id},project:ctx.project,document:{id:'stage:'+selection.agreementVersion+':'+selection.contractRevision+':'+selection.stageNo,projectId:id,type:'stage-dossier',visibility:'shared',...selection},grants:ctx.grants});
+ return {access,scope:selection,tracking};
+}
 // All reads run in the same read-only repeatable-read transaction. Missing optional
 // sources are explicitly reported, not guessed. No grant or checkout is created.
 export async function collectProjectDossier(q,actor,id,options={}){
  const {claimsEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false}=options
- const {project,access}=await projectContext(q,actor,id)
+ const ctx=await projectContext(q,actor,id),{project}=ctx
+ const {access,scope,tracking:scopedTracking}=await stageContext(q,actor,id,ctx,options.selection)
  if(!access.download)fail(403,'El expediente requiere Premium o una contratación individual activa')
  const asOf=iso((await q.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf)
  const shared={projectId:id,visibility:'shared'},withShared=r=>({...r,...shared})
  const agreements=(await q.query('SELECT version,data,created_at AS "createdAt",client_confirmed_at AS "clientConfirmedAt",provider_confirmed_at AS "providerConfirmedAt" FROM matchter.project_agreement_versions WHERE request_id=$1 ORDER BY version',[id])).rows.map(r=>withShared({...r,createdAt:iso(r.createdAt),clientConfirmedAt:iso(r.clientConfirmedAt),providerConfirmedAt:iso(r.providerConfirmedAt)}))
  const contracts=(await q.query('SELECT agreement_version AS "agreementVersion",revision,mode,terms,digest,created_at AS "createdAt",client_signed_at AS "clientSignedAt",provider_signed_at AS "providerSignedAt" FROM matchter.project_contract_demos WHERE request_id=$1 ORDER BY agreement_version,revision',[id])).rows.map(r=>withShared({agreementVersion:r.agreementVersion,revision:r.revision,mode:r.mode,paymentMode:r.terms?.paymentMode||'legacy_demo',digest:r.digest,createdAt:iso(r.createdAt),clientSignedAt:iso(r.clientSignedAt),providerSignedAt:iso(r.providerSignedAt),clauses:r.terms?.clauses||[],demo:true}))
- const workflow=await readWorkflow(q,actor,id),events=(workflow.events||[]).map(e=>withShared({kind:targetKind[e.event?.target]||'stage',at:iso(e.createdAt),title:e.event?.title||e.body,detail:e.event?.detail||'',demo:true}))
+ const workflow=await readWorkflow(q,actor,id),events=(scope?[]:workflow.events||[]).map(e=>withShared({kind:targetKind[e.event?.target]||'stage',at:iso(e.createdAt),title:e.event?.title||e.body,detail:e.event?.detail||'',demo:true}))
  const stages=[]
  if(workflow.stagesAvailable){
-  const tracking=await readStageDemo(q,actor,id)
-  for(const t of tracking.stages||[])stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null}))
+  const tracking=scopedTracking||await readStageDemo(q,actor,id)
+  for(const t of tracking.stages||[]){
+   if(scope&&t.stageNo!==scope.stageNo)continue;
+   for(const e of t.history||[])events.push(withShared({kind:'stage',at:iso(e.at),title:({start:'Inicio de trabajos',progress:'Avance registrado',deliver:'Entrega notificada',accept:'Recepción conforme'})[e.action]||'Hito',detail:e.action==='progress'?String(e.progressPercent)+' %':'',stageNo:t.stageNo,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,demo:true}));
+   stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null}))
+  }
  }
  // Include the recorded coordination revisions, not private inspector conversations.
- const coordination=(await q.query(`SELECT e.action,e.state,e.created_at AS "at" FROM matchter.project_coordination_events e
+ const coordination=scope?[]:(await q.query(`SELECT e.action,e.state,e.created_at AS "at" FROM matchter.project_coordination_events e
  JOIN matchter.swipe_messages m ON m.id=e.message_id WHERE m.request_id=$1 ORDER BY e.created_at,e.message_id,e.revision LIMIT $2`,[id,MAX_ROWS+1])).rows
  for(const e of coordination.slice(0,MAX_ROWS)){
   const state=e.state||{},quote=state.quote,scheduled=state.scheduled
@@ -56,7 +70,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
  }
  // Shared messages in this exact match only. Structured requests are represented by a
  // readable label, not by internal JSON. Limit is explicit in coverage.
- const communications=(await q.query(`SELECT body,created_at AS "at",sender_profile_id AS "senderId" FROM matchter.swipe_messages
+ const communications=scope?[]:(await q.query(`SELECT body,created_at AS "at",sender_profile_id AS "senderId" FROM matchter.swipe_messages
  WHERE request_id=$1 ORDER BY created_at,id LIMIT $2`,[id,MAX_ROWS+1])).rows
  for(const m of communications.slice(0,MAX_ROWS)){
   let body=cleanText(m.body)
@@ -69,7 +83,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
  const cases=[]
  let claimCount=0,caseHistoryComplete=true
  if(claimsEnabled){
-  const rows=(await q.query('SELECT id,stage_no AS "stageNo",data,created_at AS "createdAt" FROM matchter.stage_claims WHERE request_id=$1 ORDER BY created_at,id LIMIT $2',[id,101])).rows
+  const rows=(await q.query('SELECT id,stage_no AS "stageNo",agreement_version AS "agreementVersion",contract_revision AS "contractRevision",data,created_at AS "createdAt" FROM matchter.stage_claims WHERE request_id=$1'+(scope?' AND agreement_version=$3 AND contract_revision=$4 AND stage_no=$5':'')+' ORDER BY created_at,id LIMIT $2',scope?[id,101,scope.agreementVersion,scope.contractRevision,scope.stageNo]:[id,101])).rows
   claimCount=rows.length
   for(const row of rows.slice(0,100)){
    const data=row.data||{},history=mediationEnabled?(await q.query('SELECT id,data,recorded_at AS "at" FROM matchter.stage_claim_events WHERE claim_id=$1 ORDER BY seq LIMIT $2',[row.id,MAX_ROWS+1])).rows:[]
@@ -79,20 +93,20 @@ export async function collectProjectDossier(q,actor,id,options={}){
    for(const e of history.slice(0,MAX_ROWS)){
     const d=e.data||{}
     if(!['comment','review','invite','join','decline','propose','accept','reject','decision_decline','close','inspection','inspection_observation','inspection_propose','inspection_accept','inspection_decline','inspection_close'].includes(d.action))continue
-    events.push(withShared({kind:'mediation',at:iso(e.at),title:'Caso '+row.id+' · '+d.action,detail:cleanText(d.text),demo:true,stageNo:row.stageNo}))
+    events.push(withShared({kind:'mediation',at:iso(e.at),title:'Caso '+row.id+' · '+d.action,detail:cleanText(d.text),demo:true,stageNo:row.stageNo,agreementVersion:row.agreementVersion,contractRevision:row.contractRevision}))
    }
    const inspection=inspectionsEnabled?await inspectionCaseRecord(q,row.id):null
    const report=inspection?.report
    const technicalReport=report?[cleanText(report.findings),cleanText(report.limitations),...(report.items||[]).map(i=>cleanText(i.description)+' · '+money(i.amountCLP)),report.estimateCLP!=null?'Estimación: '+money(report.estimateCLP):''].filter(Boolean).join('\n'):''
-   cases.push(withShared({id:row.id,stageNo:row.stageNo,createdAt:iso(row.createdAt),status:state?.status||'Estado no verificado',description:cleanText(data.description),requestedResolution:cleanText(data.requestedResolution),resolution:state?.status==='closed_with_agreement'?cleanText(state.proposal?.text):'',technicalReport,demo:true}))
+   cases.push(withShared({id:row.id,stageNo:row.stageNo,agreementVersion:row.agreementVersion,contractRevision:row.contractRevision,createdAt:iso(row.createdAt),status:state?.status||'Estado no verificado',description:cleanText(data.description),requestedResolution:cleanText(data.requestedResolution),resolution:state?.status==='closed_with_agreement'?cleanText(state.proposal?.text):'',technicalReport,demo:true}))
   }
  }
  const confirmed=agreements.filter(a=>a.clientConfirmedAt&&a.providerConfirmedAt).at(-1)
  project.title=confirmed?.data?.title||project.title||'Proyecto MATCHTER'
  // Legacy release simulations are never counted as actual closure or payment.
  project.closureConfirmed=workflow.complete===true&&stages.length>0&&stages.every(s=>s.acceptedAt)
- const originals=zipEnabled?await listDossierOriginals(q,id,options):{files:[],truncated:false,available:false}
- return buildProjectDossierRecord({project,access,asOf,agreements,contracts,events,stages,cases,files:originals.files,coverage:{contracts:true,coordination:coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:communications.length<=MAX_ROWS,attachments:originals.available&&!originals.truncated&&options.claimEvidenceEnabled===true&&options.inspectionFilesEnabled===true,closure:project.closureConfirmed}})
+ const originals=zipEnabled?await listDossierOriginals(q,id,{...options,stageScope:scope}):{files:[],truncated:false,available:false}
+ return buildProjectDossierRecord({project,access,asOf,scope,agreements,contracts,events,stages,cases,files:originals.files,coverage:{contracts:true,coordination:!scope&&coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:!scope&&communications.length<=MAX_ROWS,attachments:originals.available&&!originals.truncated&&options.claimEvidenceEnabled===true&&options.inspectionFilesEnabled===true,closure:project.closureConfirmed}})
 }
 export async function readProjectDossier(db,actor,id,options){
  const tx=await db.connect()
@@ -114,9 +128,9 @@ export async function readProjectDossierFile(db,actor,id,fileId,options={}){
  const tx=await db.connect()
  try{
   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
-  const {access}=await projectContext(tx,actor,id)
+  const ctx=await projectContext(tx,actor,id),{access,scope}=await stageContext(tx,actor,id,ctx,options.selection)
   if(!access.download)fail(403,'No tienes derecho de descarga del expediente')
-  const file=await readDossierOriginal(tx,id,fileId,options)
+  const file=await readDossierOriginal(tx,id,fileId,{...options,stageScope:scope})
   if(!file)fail(404,'Archivo no disponible')
   await tx.query('COMMIT');return file
  }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}
@@ -135,7 +149,7 @@ export async function readDossierOffers(db,actor,id,{zipEnabled=false}={}){
   const stages=tracking.stages||[],acceptedStages=stages.filter(s=>tracking.paymentMode==='direct'?!!s.acceptedAt:!!(s.deliveredAt&&s.releasedAt)).map(s=>s.stageNo)
   const snapshot={id,stageCount:stages.length,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,acceptedStages,formal:true,final:tracking.complete===true&&acceptedStages.length===stages.length}
   const permission=stageNo=>documentPermissions({actor:{profileId:actor.id},project,document:{id:'stage:'+snapshot.agreementVersion+':'+snapshot.contractRevision+':'+stageNo,projectId:id,type:'stage-dossier',visibility:'shared',agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,stageNo},grants})
-  const result={available:true,demo:workflow.demo===true,checkoutEnabled:false,asOf:iso((await tx.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf),stageCount:snapshot.stageCount,acceptedStages,final:snapshot.final,agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,full:{...dossierOffer({project:snapshot}),download:access.download===true,zipEnabled:access.download===true&&zipEnabled},stages:stages.map(s=>({...dossierOffer({project:snapshot,stageNo:s.stageNo}),stageNo:s.stageNo,title:s.title,accepted:acceptedStages.includes(s.stageNo),download:(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,zipEnabled:false,stageExportEnabled:false})),premium:grants.some(g=>g.kind==='premium'&&g.scopeId===id&&g.profileId===actor.id&&g.status==='active'&&g.verified===true)}
+  const result={available:true,demo:workflow.demo===true,checkoutEnabled:false,asOf:iso((await tx.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf),stageCount:snapshot.stageCount,acceptedStages,final:snapshot.final,agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,full:{...dossierOffer({project:snapshot}),download:access.download===true,zipEnabled:access.download===true&&zipEnabled},stages:stages.map(s=>({...dossierOffer({project:snapshot,stageNo:s.stageNo}),stageNo:s.stageNo,title:s.title,accepted:acceptedStages.includes(s.stageNo),download:(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,zipEnabled:zipEnabled===true&&(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,stageExportEnabled:true})),premium:grants.some(g=>g.kind==='premium'&&g.scopeId===id&&g.profileId===actor.id&&g.status==='active'&&g.verified===true)}
   await tx.query('COMMIT');return result
  }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}
 }

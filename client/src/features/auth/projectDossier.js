@@ -17,9 +17,9 @@ export function buildProjectPdf(r){
  }
  const heading=t=>{ensure(18);y+=4;pdf.setTextColor(182,81,21);lines(t,{size:13,bold:true});pdf.setTextColor(35,35,35)}
  pdf.setTextColor(35,35,35)
- lines('MATCHTER',{size:24,bold:true});lines('Expediente integral de respaldo',{size:19,bold:true});lines(r.project.title,{size:15})
+ lines('MATCHTER',{size:24,bold:true});lines(r.scope?.kind==='stage'?'Expediente de respaldo · Etapa '+r.scope.stageNo:'Expediente integral de respaldo',{size:19,bold:true});lines(r.edition==='definitive'?'Versión definitiva · Recepción conforme':'Versión provisional · Antecedentes a fecha de emisión',{size:11,bold:true});lines(r.project.title,{size:15})
  lines('Proyecto: '+r.project.id+'\nCliente: '+r.project.clientName+'\nPrestador: '+r.project.providerName+'\nEmisión: '+dates(r.generatedAt))
- lines('Monto acordado: '+money(r.summary.agreedTotalCLP)+'\nEtapas recibidas: '+r.summary.stagesAccepted+'/'+r.summary.stagesTotal+'\nCierre: '+(r.summary.closureConfirmed?'Registrado':'No confirmado'))
+ lines('Monto acordado: '+money(r.summary.agreedTotalCLP)+'\nEtapas recibidas: '+r.summary.stagesAccepted+'/'+r.summary.stagesTotal+'\nRecepción del alcance: '+(r.summary.closureConfirmed?'Registrada':'No confirmada'))
  if(r.missingSections.length)lines('Fuentes todavía no integradas o no verificadas: '+r.missingSections.map(k=>labels[k]||k).join(', '),{bold:true})
  const sections=['Acuerdos y contratos','Cronología de hitos','Etapas, avances y pagos','Reclamos, mediación e inspecciones','Índice de documentos','Alcance y estado del expediente']
  heading('Índice');sections.forEach((s,i)=>lines((i+1)+'. '+s));pdf.addPage();y=20
