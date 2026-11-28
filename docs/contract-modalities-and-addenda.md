@@ -7,3 +7,5 @@
 - Presentación comercial aprobada: MATCHTER Básico (Solo pagas la gestión contractual) y MATCHTER Premium. Pago único por proyecto, no mensual. Las dos modalidades de firma aparecen en ambos recuadros: simple sin costo adicional de firma, autorización notarial pagada directamente al proveedor externo sin comisión MATCHTER. No modifica precios ni reglas de pago.
 
 - Corrección de nomenclatura: Básico sustituye Gratis/Free en la presentación comercial, para evitar confusión con la tarifa de gestión contractual. Los identificadores internos de modalidad no cambian.
+
+- Premium: el pago protegido y resguardo bancario de fondos es el beneficio principal; debe figurar primero en la oferta comercial. La modalidad Premium se ofrecerá únicamente cuando la alianza bancaria y el mecanismo de pago protegido estén operativos. No se habilita contratación ni cobro real en esta fase; la vista es de demostración.
