@@ -1,3 +1,4 @@
+import {listDossierOriginals,readDossierOriginal} from './projectDossierOriginals.js'
 import {AuthError} from './identityAccounts.js'
 import {readDocumentGrants} from './documentEntitlements.js'
 import {documentPermissions} from './documentPermissions.js'
@@ -27,7 +28,8 @@ async function projectContext(q,actor,id){
 }
 // All reads run in the same read-only repeatable-read transaction. Missing optional
 // sources are explicitly reported, not guessed. No grant or checkout is created.
-export async function collectProjectDossier(q,actor,id,{claimsEnabled=false,mediationEnabled=false,inspectionsEnabled=false}={}){
+export async function collectProjectDossier(q,actor,id,options={}){
+ const {claimsEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false}=options
  const {project,access}=await projectContext(q,actor,id)
  if(!access.download)fail(403,'El expediente requiere Premium o una contratación individual activa')
  const asOf=iso((await q.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf)
@@ -38,7 +40,7 @@ export async function collectProjectDossier(q,actor,id,{claimsEnabled=false,medi
  const stages=[]
  if(workflow.stagesAvailable){
   const tracking=await readStageDemo(q,actor,id)
-  for(const t of tracking.stages||[])stages.push(withShared({agreementVersion:tracking.agreementVersion,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null}))
+  for(const t of tracking.stages||[])stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null}))
  }
  // Include the recorded coordination revisions, not private inspector conversations.
  const coordination=(await q.query(`SELECT e.action,e.state,e.created_at AS "at" FROM matchter.project_coordination_events e
@@ -88,7 +90,8 @@ export async function collectProjectDossier(q,actor,id,{claimsEnabled=false,medi
  project.title=confirmed?.data?.title||project.title||'Proyecto MATCHTER'
  // Legacy release simulations are never counted as actual closure or payment.
  project.closureConfirmed=workflow.complete===true&&stages.length>0&&stages.every(s=>s.acceptedAt)
- return buildProjectDossierRecord({project,access,asOf,agreements,contracts,events,stages,cases,files:[],coverage:{contracts:true,coordination:coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:communications.length<=MAX_ROWS,closure:project.closureConfirmed}})
+ const originals=zipEnabled?await listDossierOriginals(q,id,options):{files:[],truncated:false,available:false}
+ return buildProjectDossierRecord({project,access,asOf,agreements,contracts,events,stages,cases,files:originals.files,coverage:{contracts:true,coordination:coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:communications.length<=MAX_ROWS,attachments:originals.available&&!originals.truncated&&options.claimEvidenceEnabled===true&&options.inspectionFilesEnabled===true,closure:project.closureConfirmed}})
 }
 export async function readProjectDossier(db,actor,id,options){
  const tx=await db.connect()
@@ -103,4 +106,18 @@ export async function readProjectDossier(db,actor,id,options){
 export async function readProjectDossierAccess(db,actor,id){
  try{const {access}=await projectContext(db,actor,id);return access}
  catch(e){if(e.status===503)return {view:false,download:false,print:false};throw e}
+}
+
+export async function readProjectDossierFile(db,actor,id,fileId,options={}){
+ if(options.zipEnabled!==true)fail(404,'Originales aún no disponibles')
+ const tx=await db.connect()
+ try{
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+  const {access}=await projectContext(tx,actor,id)
+  if(!access.download)fail(403,'No tienes derecho de descarga del expediente')
+  const file=await readDossierOriginal(tx,id,fileId,options)
+  if(!file)fail(404,'Archivo no disponible')
+  await tx.query('COMMIT');return file
+ }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}
+ finally{tx.release()}
 }

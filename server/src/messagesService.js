@@ -1,4 +1,4 @@
-import {readProjectDossier,readProjectDossierAccess} from './projectDossierService.js'
+import {readProjectDossier,readProjectDossierAccess,readProjectDossierFile} from './projectDossierService.js'
 import {readWalletReceipt} from './walletReceipt.js'
 import {readWalletHistory} from './walletHistory.js'
 import {readCoordination,changeCoordination,coordinationContext,coordinationView,chileTime} from './projectCoordination.js'
@@ -43,7 +43,7 @@ export function validateMessage(body){
  return {...ids,body:message}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false}){
  async function actor(header,expected){
   const identity=await verifyIdentity(header)
   if(!PROFILE_ROLES.includes(expected))throw new AuthError(400,'Perfil no válido')
@@ -65,8 +65,9 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async changeCoordination(header,body){const a=await actor(header,body?.role);id(body.messageId);return changeCoordination(db,a,id(body.requestId),body)},
   async review(header,query){const a=await actor(header,query.role);return readReviewDemo(db,a,id(query.requestId))},
   async changeReview(header,body){const a=await actor(header,body?.role);return changeReviewDemo(db,a,id(body.requestId),body)},
-  async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(dossierEnabled?{dossierAccess:await readProjectDossierAccess(db,a,rid)}:{})}},
-  async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled})},
+  async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
+  async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled})},
+  async dossierFile(header,query){if(!dossierEnabled||!zipEnabled)throw new AuthError(404,'Originales aún no disponibles');const a=await actor(header,query.role);return readProjectDossierFile(db,a,id(query.requestId),query.fileId,{claimsEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled})},
   async claims(header,query){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,query.role);return listStageClaims(db,a,id(query.requestId))},
   async submitClaim(header,body){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,body?.role);return submitStageClaim(db,a,id(body.requestId),body)},
   async stages(header,query){const a=await actor(header,query.role);return readStageDemo(db,a,id(query.requestId))},
