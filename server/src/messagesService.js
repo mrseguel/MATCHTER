@@ -1,3 +1,4 @@
+import {readMyProjects} from './myProjectsService.js'
 import {readProjectDossier,readProjectDossierAccess,readProjectDossierFile} from './projectDossierService.js'
 import {readWalletReceipt} from './walletReceipt.js'
 import {readWalletHistory} from './walletHistory.js'
@@ -43,7 +44,7 @@ export function validateMessage(body){
  return {...ids,body:message}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false}){
  async function actor(header,expected){
   const identity=await verifyIdentity(header)
   if(!PROFILE_ROLES.includes(expected))throw new AuthError(400,'Perfil no válido')
@@ -59,6 +60,7 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   return rid
  }
  return Object.freeze({
+  async myProjects(header,query){if(!myProjectsEnabled)throw new AuthError(404,'Mis proyectos aún no disponible');const a=await actor(header,query.role);return readMyProjects(db,a,query,{dossierEnabled,zipEnabled})},
   async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId)},
   async wallet(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletHistory(db,await actor(header,query.role))},
   async coordination(header,query){const a=await actor(header,query.role);return readCoordination(db,a,id(query.requestId))},
