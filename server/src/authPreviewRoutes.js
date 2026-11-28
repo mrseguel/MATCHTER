@@ -30,7 +30,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
     const mediation=env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'?createMediationService({db:pool,verifyIdentity,inspectionsEnabled:env.MATCHTER_INSPECTIONS_ENABLED==='true',evidenceEnabled:env.MATCHTER_CASE_COMPLETION_ENABLED==='true'}):null
     const inspections=mediation&&env.MATCHTER_INSPECTIONS_ENABLED==='true'?createInspectionService({db:pool,verifyIdentity,attachmentsEnabled:env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true'}):null
     const caseCompletion=!!mediation&&!!inspections&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true'
-    service={caseNotices:caseCompletion?createCaseNotices({db:pool,verifyIdentity}):null,inspectorAdmin:caseCompletion?createInspectorAdministration({db:pool,verifyIdentity}):null,mediation,inspections,...createAccountService({db:pool,verifyIdentity}),profiles:createProfilesService({db:pool,verifyIdentity}),details:createProfileDetailsService({db:pool,verifyIdentity}),swipe:createSwipeService({db:pool,verifyIdentity}),paymentAvailability,messages:createMessagesService({db:pool,verifyIdentity,paymentModeForNewContract:paymentAvailability?.modeForNewContract,claimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',walletEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true'})}
+    service={caseNotices:caseCompletion?createCaseNotices({db:pool,verifyIdentity}):null,inspectorAdmin:caseCompletion?createInspectorAdministration({db:pool,verifyIdentity}):null,mediation,inspections,...createAccountService({db:pool,verifyIdentity}),profiles:createProfilesService({db:pool,verifyIdentity}),details:createProfileDetailsService({db:pool,verifyIdentity}),swipe:createSwipeService({db:pool,verifyIdentity}),paymentAvailability,messages:createMessagesService({db:pool,verifyIdentity,paymentModeForNewContract:paymentAvailability?.modeForNewContract,claimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',walletEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true',dossierEnabled:env.MATCHTER_PROJECT_DOSSIER_ENABLED==='true',mediationEnabled:!!mediation,inspectionsEnabled:!!inspections})}
     return service
   }
   router.use((req,res,next)=>{
@@ -115,6 +115,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.get('/messages/review',handle((s,r)=>s.messages.review(r.get('authorization'),r.query)))
   router.post('/messages/review',handle((s,r)=>s.messages.changeReview(r.get('authorization'),r.body)))
   router.get('/messages/workflow',handle((s,r)=>s.messages.workflow(r.get('authorization'),r.query)))
+  router.get('/messages/dossier',handle((s,r)=>s.messages.dossier(r.get('authorization'),r.query)))
   router.get('/messages/coordination',handle((s,r)=>s.messages.coordination(r.get('authorization'),r.query)))
   router.post('/messages/coordination',handle((s,r)=>s.messages.changeCoordination(r.get('authorization'),r.body)))
   return router

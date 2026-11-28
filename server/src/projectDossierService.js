@@ -1,0 +1,106 @@
+import {AuthError} from './identityAccounts.js'
+import {readDocumentGrants} from './documentEntitlements.js'
+import {documentPermissions} from './documentPermissions.js'
+import {buildProjectDossierRecord} from './projectDossierRecord.js'
+import {readWorkflow} from './projectWorkflow.js'
+import {readStageDemo} from './projectStageDemo.js'
+import {mediationState} from './mediationFlow.js'
+import {inspectionCaseRecord} from './inspectionService.js'
+const iso=v=>v?new Date(v).toISOString():null
+const fail=(status,message)=>{throw new AuthError(status,message)}
+const MAX_ROWS=2000
+const targetKind={agreement:'agreement',contract:'contract',notary:'contract',stages:'stage',review:'closure'}
+const cleanText=v=>typeof v==='string'?v:''
+const money=v=>Number(v).toLocaleString('es-CL',{style:'currency',currency:'CLP'})
+async function projectContext(q,actor,id){
+ const p=(await q.query(`SELECT r.id,r.sender_profile_id AS "clientProfileId",r.recipient_profile_id AS "providerProfileId",
+ r.details->>'projectTitle' AS title,COALESCE(c.display_name,'Prestador') AS "providerName"
+ FROM matchter.swipe_requests r LEFT JOIN matchter.swipe_cards c ON c.profile_id=r.recipient_profile_id
+ WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)`,[id,actor.id])).rows[0]
+ if(!p)fail(404,'Proyecto no disponible')
+ if((p.clientProfileId===actor.id)!==(actor.role==='Cliente'))fail(403,'Perfil no autorizado')
+ let grants=[]
+ try{grants=await readDocumentGrants(q,id,actor.id)}
+ catch(e){if(['42P01','42501'].includes(e.code))fail(503,'Los derechos documentales aún no están disponibles');throw e}
+ const access=documentPermissions({actor:{profileId:actor.id},project:p,document:{id,projectId:id,type:'project-dossier',visibility:'shared'},grants})
+ return {project:{...p,clientName:'Cliente'},access}
+}
+// All reads run in the same read-only repeatable-read transaction. Missing optional
+// sources are explicitly reported, not guessed. No grant or checkout is created.
+export async function collectProjectDossier(q,actor,id,{claimsEnabled=false,mediationEnabled=false,inspectionsEnabled=false}={}){
+ const {project,access}=await projectContext(q,actor,id)
+ if(!access.download)fail(403,'El expediente requiere Premium o una contratación individual activa')
+ const asOf=iso((await q.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf)
+ const shared={projectId:id,visibility:'shared'},withShared=r=>({...r,...shared})
+ const agreements=(await q.query('SELECT version,data,created_at AS "createdAt",client_confirmed_at AS "clientConfirmedAt",provider_confirmed_at AS "providerConfirmedAt" FROM matchter.project_agreement_versions WHERE request_id=$1 ORDER BY version',[id])).rows.map(r=>withShared({...r,createdAt:iso(r.createdAt),clientConfirmedAt:iso(r.clientConfirmedAt),providerConfirmedAt:iso(r.providerConfirmedAt)}))
+ const contracts=(await q.query('SELECT agreement_version AS "agreementVersion",revision,mode,terms,digest,created_at AS "createdAt",client_signed_at AS "clientSignedAt",provider_signed_at AS "providerSignedAt" FROM matchter.project_contract_demos WHERE request_id=$1 ORDER BY agreement_version,revision',[id])).rows.map(r=>withShared({agreementVersion:r.agreementVersion,revision:r.revision,mode:r.mode,paymentMode:r.terms?.paymentMode||'legacy_demo',digest:r.digest,createdAt:iso(r.createdAt),clientSignedAt:iso(r.clientSignedAt),providerSignedAt:iso(r.providerSignedAt),clauses:r.terms?.clauses||[],demo:true}))
+ const workflow=await readWorkflow(q,actor,id),events=(workflow.events||[]).map(e=>withShared({kind:targetKind[e.event?.target]||'stage',at:iso(e.createdAt),title:e.event?.title||e.body,detail:e.event?.detail||'',demo:true}))
+ const stages=[]
+ if(workflow.stagesAvailable){
+  const tracking=await readStageDemo(q,actor,id)
+  for(const t of tracking.stages||[])stages.push(withShared({agreementVersion:tracking.agreementVersion,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null}))
+ }
+ // Include the recorded coordination revisions, not private inspector conversations.
+ const coordination=(await q.query(`SELECT e.action,e.state,e.created_at AS "at" FROM matchter.project_coordination_events e
+ JOIN matchter.swipe_messages m ON m.id=e.message_id WHERE m.request_id=$1 ORDER BY e.created_at,e.message_id,e.revision LIMIT $2`,[id,MAX_ROWS+1])).rows
+ for(const e of coordination.slice(0,MAX_ROWS)){
+  const state=e.state||{},quote=state.quote,scheduled=state.scheduled
+  let detail=''
+  if(e.action==='quote'&&quote)detail=[quote.amount!=null?money(quote.amount):'',cleanText(quote.detail)].filter(Boolean).join(' · ')
+  else if(scheduled?.at)detail='Visita: '+iso(scheduled.at)
+  else if(state.proposal?.at)detail='Horario propuesto: '+iso(state.proposal.at)
+  events.push(withShared({kind:'coordination',at:iso(e.at),title:state.kind==='quote'?'Cotización registrada':'Coordinación de visita',detail,demo:true}))
+ }
+ // Shared messages in this exact match only. Structured requests are represented by a
+ // readable label, not by internal JSON. Limit is explicit in coverage.
+ const communications=(await q.query(`SELECT body,created_at AS "at",sender_profile_id AS "senderId" FROM matchter.swipe_messages
+ WHERE request_id=$1 ORDER BY created_at,id LIMIT $2`,[id,MAX_ROWS+1])).rows
+ for(const m of communications.slice(0,MAX_ROWS)){
+  let body=cleanText(m.body)
+  if(body.startsWith('MATCHTER_REQUEST_V1:')){
+   try{const d=JSON.parse(body.slice('MATCHTER_REQUEST_V1:'.length));body=(d.kind==='quote'?'Solicitud de cotización':'Solicitud de visita')+(d.note?' · '+cleanText(d.note):'')+(d.date?' · '+cleanText(d.date):'')+(d.time?' '+cleanText(d.time):'')}
+   catch{body='Solicitud estructurada no legible'}
+  }
+  events.push(withShared({kind:'communication',at:iso(m.at),title:m.senderId===project.clientProfileId?'Cliente · Mensaje':'Prestador · Mensaje',detail:body,demo:false}))
+ }
+ const cases=[]
+ let claimCount=0,caseHistoryComplete=true
+ if(claimsEnabled){
+  const rows=(await q.query('SELECT id,stage_no AS "stageNo",data,created_at AS "createdAt" FROM matchter.stage_claims WHERE request_id=$1 ORDER BY created_at,id LIMIT $2',[id,101])).rows
+  claimCount=rows.length
+  for(const row of rows.slice(0,100)){
+   const data=row.data||{},history=mediationEnabled?(await q.query('SELECT id,data,recorded_at AS "at" FROM matchter.stage_claim_events WHERE claim_id=$1 ORDER BY seq LIMIT $2',[row.id,MAX_ROWS+1])).rows:[]
+   if(history.length>MAX_ROWS)caseHistoryComplete=false
+   // Existing mediation events are shared between parties; no private notes or account IDs.
+   const state=mediationEnabled&&history.length<=MAX_ROWS?mediationState(history.map(e=>({id:e.id,...e.data}))):null
+   for(const e of history.slice(0,MAX_ROWS)){
+    const d=e.data||{}
+    if(!['comment','review','invite','join','decline','propose','accept','reject','decision_decline','close','inspection','inspection_observation','inspection_propose','inspection_accept','inspection_decline','inspection_close'].includes(d.action))continue
+    events.push(withShared({kind:'mediation',at:iso(e.at),title:'Caso '+row.id+' · '+d.action,detail:cleanText(d.text),demo:true,stageNo:row.stageNo}))
+   }
+   const inspection=inspectionsEnabled?await inspectionCaseRecord(q,row.id):null
+   const report=inspection?.report
+   const technicalReport=report?[cleanText(report.findings),cleanText(report.limitations),...(report.items||[]).map(i=>cleanText(i.description)+' · '+money(i.amountCLP)),report.estimateCLP!=null?'Estimación: '+money(report.estimateCLP):''].filter(Boolean).join('\n'):''
+   cases.push(withShared({id:row.id,stageNo:row.stageNo,createdAt:iso(row.createdAt),status:state?.status||'Estado no verificado',description:cleanText(data.description),requestedResolution:cleanText(data.requestedResolution),resolution:state?.status==='closed_with_agreement'?cleanText(state.proposal?.text):'',technicalReport,demo:true}))
+  }
+ }
+ const confirmed=agreements.filter(a=>a.clientConfirmedAt&&a.providerConfirmedAt).at(-1)
+ project.title=confirmed?.data?.title||project.title||'Proyecto MATCHTER'
+ // Legacy release simulations are never counted as actual closure or payment.
+ project.closureConfirmed=workflow.complete===true&&stages.length>0&&stages.every(s=>s.acceptedAt)
+ return buildProjectDossierRecord({project,access,asOf,agreements,contracts,events,stages,cases,files:[],coverage:{contracts:true,coordination:coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:communications.length<=MAX_ROWS,closure:project.closureConfirmed}})
+}
+export async function readProjectDossier(db,actor,id,options){
+ const tx=await db.connect()
+ try{
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+  const result=await collectProjectDossier(tx,actor,id,options)
+  await tx.query('COMMIT')
+  return result
+ }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}
+ finally{tx.release()}
+}
+export async function readProjectDossierAccess(db,actor,id){
+ try{const {access}=await projectContext(db,actor,id);return access}
+ catch(e){if(e.status===503)return {view:false,download:false,print:false};throw e}
+}
