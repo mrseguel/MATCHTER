@@ -21,3 +21,13 @@ Informe PDF cronológico con índice e identificación de anexos; archivo ZIP co
 - No ofrecer expedientes con informes o documentos inexistentes; mostrar pendientes y faltantes. Revisar protección de datos, retención y condiciones de servicio antes de producción.
 
 Estado: especificación documentada; pendiente modelo de derechos individuales, persistencia, recopilación, generación PDF/ZIP, validación de permisos, interfaz, pruebas y despliegue. No modifica la beta aprobada.
+
+## Derechos individuales de descarga por servicios adicionales — aclaración aprobada
+
+La misma regla se aplica a inspección técnica y mediación asistida. En Básico, cada participante que contrate y pague uno de estos servicios (o contribuya a su contratación compartida) puede descargar e imprimir los entregables de esa contratación: informe técnico y anexos de la inspección, o informe, acta y anexos entregables de la mediación, según corresponda. Si pagan ambos, ambos tienen el derecho. Si paga uno, solo ese participante tiene el derecho comercial de descarga; la contraparte puede visualizar los documentos compartidos, participar, responder y aportar evidencias sin pagar otra vez por el mismo servicio.
+
+En Premium, los derechos activos individuales permiten descargar todos los entregables compartidos de inspección y mediación del proyecto, incluso cuando el servicio haya sido contratado por la otra parte. Si ambos tienen Premium, ambos descargan. El participante Básico de un proyecto con pago protegido no hereda esos derechos: puede descargarlos si contrata individualmente el servicio correspondiente o adquiere el expediente integral cuando esa opción esté habilitada.
+
+Las descargas de contratos firmados permanecen habilitadas para ambas partes. No se limita la entrega de documentos que corresponda por ley o contrato (incluidas actas o acuerdos que deban entregarse a sus firmantes), ni se condiciona el derecho a participar o impugnar una mediación, ejercer la defensa o acceder a datos propios. Los documentos no compartidos, notas internas y datos ajenos no se vuelven accesibles por pagar. El permiso de descarga comercial se valida en servidor por proyecto, participante, servicio concreto y derecho activo; el rol, el pago protegido o el mero acceso visual no bastan. La inspección se mantiene como servicio asociado a mediación, no como inspección general de avance.
+
+Estado: reglas registradas, pendientes de implementación y pruebas de autorización. No desplegado.
