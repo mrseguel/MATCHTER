@@ -9,3 +9,5 @@
 - Corrección de nomenclatura: Básico sustituye Gratis/Free en la presentación comercial, para evitar confusión con la tarifa de gestión contractual. Los identificadores internos de modalidad no cambian.
 
 - Premium: el pago protegido y resguardo bancario de fondos es el beneficio principal; debe figurar primero en la oferta comercial. La modalidad Premium se ofrecerá únicamente cuando la alianza bancaria y el mecanismo de pago protegido estén operativos. No se habilita contratación ni cobro real en esta fase; la vista es de demostración.
+
+- Presentación visual aprobada: Pago protegido destacado antes de la lista ordinaria, icono de escudo naranjo, título y descripción propios. Selector circular con tick blanco al seleccionar, azul Básico y naranjo Premium; círculo vacío si no seleccionado. Sin cambios económicos ni habilitación comercial.
