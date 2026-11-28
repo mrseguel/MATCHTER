@@ -1,3 +1,5 @@
+import {ProviderContractIntro} from '../contracts/ProviderContractIntro.jsx';
+import {showProviderIntro} from '../contracts/providerBenefitsPolicy.js';
 import React,{useEffect,useId,useRef,useState} from 'react'
 import {FileText,ShieldCheck,CheckCircle2,PenLine,Info,X,Clock} from 'lucide-react'
 import {ContractDocument} from '../contracts/ContractFormal.jsx'
@@ -81,6 +83,7 @@ function CounterpartyFeeStatus({party,confirmed,canContact}){
 }
 export function RealContractDemo({context,agreement,onAdvance,standalone=false,notaryOnly=false}){
  const {client,role,requestId}=context,side=role==='Cliente'?'client':'provider'
+ const [benefitsSeen,setBenefitsSeen]=useState('');const benefitsKey=role+':'+requestId+':'+agreement.version; // mt-provider-intro-integrated
  const [upgrade,setUpgrade]=useState(false),[fee,setFee]=useState(null),[contract,setContract]=useState(null),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const [feeCheckout,setFeeCheckout]=useState(null),[sandboxPayment,setSandboxPayment]=useState(null)
  const request=context.request||messagesRequest
@@ -119,6 +122,7 @@ export function RealContractDemo({context,agreement,onAdvance,standalone=false,n
  const ownReview=sandboxPayment?.[side]==='review'
  const paymentDisabled=busy||!!sandboxPayment&&(!usableCheckout||ownReview)
  const pos=e=>{const r=cv.current.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*200/r.height]}
+ if(loaded&&showProviderIntro({role,signed:!!contract?.confirmed?.provider,notaryOnly,seen:benefitsSeen===benefitsKey}))return <ProviderContractIntro onContinue={()=>setBenefitsSeen(benefitsKey)}/>;
  return <div className="card ct-sign"><div className="row sp"><h3><ShieldCheck size={21}/> Respaldo del acuerdo</h3><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>
  <p className="mut">Beta de prueba · acuerdo versión {agreement.version}. El contrato escrito es obligatorio. No constituye firma legal, autorización notarial ni orden de pago. Usa exclusivamente antecedentes y trazos ficticios.</p>
  {!loaded?<p className="mut">Cargando documento…</p>:<>
