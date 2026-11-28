@@ -1,3 +1,4 @@
+import {dossierOffer} from './dossierCatalog.js'
 // Pure bridge from authoritative live reconciliations to scoped entitlement decisions.
 // No network, payments, DB writes, or public endpoints. Persist and reconcile independently.
 export function purchaseGrantDecisions({order,settlements=[],project,scope}={}){
@@ -5,9 +6,12 @@ export function purchaseGrantDecisions({order,settlements=[],project,scope}={}){
  const fail=m=>{throw new Error(m)};
  const id=x=>typeof x==='string'&&x.length>0&&x.length<=180;
  const positive=x=>Number.isSafeInteger(x)&&x>0;
- if(!id(project?.id)||!id(project.clientProfileId)||!id(project.providerProfileId)||project.clientProfileId===project.providerProfileId||!id(order?.id)||order.projectId!==project.id||!['dossier','inspection','mediation','premium'].includes(order.kind)||!id(order.scopeId)||order.currency!=='CLP'||!positive(order.totalCLP)||order.environment!=='live'||order.approved!==true)fail('Compra no válida');
+ if(!id(project?.id)||!id(project.clientProfileId)||!id(project.providerProfileId)||project.clientProfileId===project.providerProfileId||!id(order?.id)||order.projectId!==project.id||!['dossier','stage-dossier','inspection','mediation','premium'].includes(order.kind)||!id(order.scopeId)||order.currency!=='CLP'||!positive(order.totalCLP)||order.environment!=='live'||order.approved!==true)fail('Compra no válida');
  const parties=[project.clientProfileId,project.providerProfileId];
- if(['premium','dossier'].includes(order.kind)){
+ if(['dossier','stage-dossier'].includes(order.kind)){
+  const offer=dossierOffer({project,...(order.kind==='stage-dossier'?{stageNo:scope?.stageNo}:{})});
+  if(offer.kind!==order.kind||offer.scopeId!==order.scopeId||offer.amountCLP!==order.totalCLP||!offer.available||order.kind==='stage-dossier'&&(scope?.projectId!==project.id||scope?.kind!=='stage-dossier'||scope.cancelled===true))fail('Expediente o tarifa no corresponde al proyecto');
+ }else if(order.kind==='premium'){
   if(order.scopeId!==project.id)fail('Ámbito de proyecto inválido');
  }else if(scope?.id!==order.scopeId||scope.projectId!==project.id||scope.kind!==order.kind||scope.cancelled===true)fail('Servicio no corresponde al proyecto');
  if(order.kind==='premium'&&(project.paymentMode!=='protected'||project.clientConsent!==true||project.providerConsent!==true||project.custodyVerified!==true))fail('Pago protegido no autorizado');
@@ -20,7 +24,7 @@ export function purchaseGrantDecisions({order,settlements=[],project,scope}={}){
  }
  if(sum!==order.totalCLP)fail('La distribución no cubre la tarifa');
  if(order.kind==='premium'&&!profiles.has(project.clientProfileId))fail('Premium requiere contratación del cliente');
- if(order.kind==='dossier'&&profiles.size!==1)fail('El expediente se contrata individualmente');
+ if(['dossier','stage-dossier'].includes(order.kind)&&profiles.size!==1)fail('El expediente se contrata individualmente');
  if(!Array.isArray(settlements))fail('Conciliación inválida');
  const seen=new Set(), paid=new Set();
  for(const s of settlements){

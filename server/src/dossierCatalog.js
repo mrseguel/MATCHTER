@@ -1,0 +1,11 @@
+// Authoritative project snapshot only. No charges, discounts or access rights are created here.
+export function dossierOffer({project,stageNo}={}){
+ const n=project?.stageCount;
+ if(typeof project?.id!=='string'||!project.id||!Number.isSafeInteger(n)||n<1||n>50||!Number.isSafeInteger(project.agreementVersion)||project.agreementVersion<1||!Number.isSafeInteger(project.contractRevision)||project.contractRevision<1||!Array.isArray(project.acceptedStages)||new Set(project.acceptedStages).size!==project.acceptedStages.length||!project.acceptedStages.every(s=>Number.isInteger(s)&&s>=1&&s<=n))throw Error('Proyecto no válido para cotizar expediente');
+ const complete=project.final===true&&project.acceptedStages.length===n;
+ const full={kind:'dossier',scopeId:project.id,amountCLP:n===1?4990:7990,currency:'CLP',available:complete,stageCount:n};
+ if(stageNo===undefined)return full;
+ if(!Number.isInteger(stageNo)||stageNo<1||stageNo>n)throw Error('Etapa no válida');
+ if(n===1)return full;
+ return {kind:'stage-dossier',scopeId:'stage:'+project.agreementVersion+':'+project.contractRevision+':'+stageNo,amountCLP:4990,currency:'CLP',available:project.acceptedStages.includes(stageNo),stageNo,stageCount:n,fullProjectPriceCLP:7990};
+}

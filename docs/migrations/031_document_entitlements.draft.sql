@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS matchter.project_document_entitlements (
  entitlement_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  request_id uuid NOT NULL REFERENCES matchter.swipe_requests(id),
  profile_id uuid NOT NULL REFERENCES matchter.account_profiles(id),
- kind text NOT NULL CHECK(kind IN ('premium','dossier','inspection','mediation','required-disclosure')),
+ kind text NOT NULL CHECK(kind IN ('premium','dossier','stage-dossier','inspection','mediation','required-disclosure')),
  scope_id text NOT NULL CHECK(length(scope_id) BETWEEN 1 AND 180),
  status text NOT NULL CHECK(status IN ('active','revoked')),
  verification_reference text NOT NULL CHECK(length(verification_reference) BETWEEN 1 AND 250),
