@@ -8,5 +8,8 @@ test("expediente completo solo al cierre",()=>assert.ok((()=>!dossierOffer({proj
 test("cierre de diez etapas a 7990",()=>assert.ok((()=>dossierOffer({project:{...project,final:true,acceptedStages:Array.from({length:10},(_,i)=>i+1)}}).available)()))
 test("una etapa no genera doble producto",()=>assert.ok((()=>{const p={...project,stageCount:1,final:true};return dossierOffer({project:p,stageNo:1}).kind==="dossier"&&dossierOffer({project:p}).amountCLP===4990})()))
 test("dos etapas 7990",()=>assert.ok((()=>dossierOffer({project:{...project,stageCount:2,acceptedStages:[1,2],final:true}}).amountCLP===7990)()))
-test("cincuenta etapas 7990",()=>assert.ok((()=>dossierOffer({project:{...project,stageCount:50}}).amountCLP===7990)()))
+test("cincuenta etapas 19990",()=>assert.equal(dossierOffer({project:{...project,stageCount:50}}).amountCLP,19990))
 test("estado final sin recepciones no habilita",()=>assert.ok((()=>!dossierOffer({project:{...project,final:true}}).available)()))
+
+test("límite de diez y once etapas",()=>{assert.equal(dossierOffer({project}).amountCLP,7990);assert.equal(dossierOffer({project:{...project,stageCount:11}}).amountCLP,19990)})
+test("aviso de precio integral según tamaño, sin cambiar precio parcial",()=>{for(const n of [2,10,11,50]){const p={...project,stageCount:n};const q=dossierOffer({project:p,stageNo:1});assert.equal(q.amountCLP,4990);assert.equal(q.fullProjectPriceCLP,n<=10?7990:19990)}})
