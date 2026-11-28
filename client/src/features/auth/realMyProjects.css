@@ -1,0 +1,11 @@
+/* Keep private integration shell's orange global buttons from overriding approved project cards. */
+.mai-card .real-my-projects .mp-root h2,.mai-card .real-my-projects .mp-root h3{margin:0}
+.mai-card .real-my-projects .mp-root button{margin:0;font-size:13px}
+.mai-card .real-my-projects .mp-root .mp-primary{background:var(--mp-navy);color:#fff}
+.mai-card .real-my-projects .mp-root .mp-filter button{background:transparent;color:var(--mut);padding:10px 3px;font-size:12px}
+.mai-card .real-my-projects .mp-root .mp-filter button.active{background:var(--card);color:var(--tx)}
+.mai-card .real-my-projects .mp-root .mp-actions button,.mai-card .real-my-projects .mp-root .mp-section>button,.mai-card .real-my-projects .mp-root .mp-back button{background:transparent;color:var(--mp-navy-ink)}
+.mai-card .real-my-projects .mp-root .mp-actions button{border:1px solid var(--line)}
+.mai-card .real-my-projects .mp-root .mp-back button{width:35px;padding:0}
+.mai-card .real-my-projects .mp-root .btn.out{background:transparent;color:var(--mp-navy-ink);border:1px solid var(--line)}
+.mai-card .real-my-projects .mp-root .mp-dossier button:not(.out){color:#fff}

@@ -9,7 +9,7 @@ import {StageClaimsPanel} from './StageClaimsPanel.jsx'
 import {RealStageDemo} from './RealStageDemo.jsx'
 const merge=(a,b)=>[...new Map([...a,...b].map(m=>[m.id,m])).values()].sort((x,y)=>String(x.createdAt).localeCompare(String(y.createdAt))||x.id.localeCompare(y.id))
 const display=m=>({...m,t:m.body})
-function Thread({client,role,thread,onBack}){
+export function Thread({client,role,thread,onBack}){
  const [items,setItems]=useState([]),[hasMore,setHasMore]=useState(false),[busy,setBusy]=useState(true),[error,setError]=useState('')
  const [workflow,setWorkflow]=useState(null),[workflowError,setWorkflowError]=useState(''),[screen,setScreen]=useState(null)
  const [claimStage,setClaimStage]=useState(null)
