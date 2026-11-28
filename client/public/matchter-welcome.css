@@ -28,3 +28,6 @@
 #root .mw-footer{display:flex;align-items:center;justify-content:center;gap:13px;color:#c0c3cb;font-size:clamp(11px,2.8cqw,13px);font-weight:400;margin:clamp(25px,4.5dvh,38px) auto 0;line-height:1.4}
 #root .mw-footer i{height:13px;width:1px;background:#b9bec7;opacity:.7}
 @media(max-height:670px){#root .mw-header{padding-top:22px}#root .mw-features{margin-bottom:20px}#root .mw-footer{margin-top:22px}}
+
+/* The shell already reserves the device insets; keep original visual spacing. */
+#root .mw-ban{padding-bottom:22px!important}
