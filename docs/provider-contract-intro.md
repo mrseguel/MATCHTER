@@ -1,0 +1,3 @@
+# Beneficios del contrato para prestadores
+
+Pantalla informativa previa a revisar el contrato, para Maestro o contratista, Profesional y Empresa. No exige consentimiento contractual, no inicia cobros ni cambia las reglas del contrato. La UI distingue pagos directos de protección de fondos Premium aún pendiente. La acción solo continúa a revisión. Se omite en trámite notarial y si el prestador ya firmó. El cliente conserva su flujo original. El script de integración conserva los parches visuales históricos de la beta. La interfaz requiere revisión visual y pruebas de integración antes del lanzamiento comercial.
