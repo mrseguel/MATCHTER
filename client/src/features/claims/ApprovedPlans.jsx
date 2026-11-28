@@ -1,10 +1,12 @@
 import React,{useState} from 'react'
-import {ShieldCheck,Check as Tick} from 'lucide-react'
+
 import './planPresentation.css'
 import {qaPricing,clp,premiumQuote} from './approvedPolicy.js'
 const included=['Gestión de contratos digitales','Seguimiento de los trabajos','Reclamos formales gratuitos','Canal de reclamos protegido','Protección administrativa MATCHTER']
 export function Check({children,extra,description}){return <div className="mr-check"><span aria-hidden="true">✓</span><div>{children}{description&&<small>{description}</small>}</div>{extra&&<em>{extra}</em>}</div>}
 export function ContractModeBenefits(){return <><Check description="Ley N.º 19.799 y art. 1545 del Código Civil. Firma simple sin costo adicional.">Contrato simple</Check><Check description="Autorización de firmas ante notario. Cobro directo de la notaría digital, no incluido. Sin comisión MATCHTER.">Contrato con autorización notarial</Check></>}
+function Tick({size=18,strokeWidth=3.2}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>}
+function ShieldCheck({size=30,strokeWidth=1.8}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3z"/><path d="m9 12 2 2 4-4"/></svg>}
 export function ModeSelector({selected}){return <span className={'mr-mode-selector'+(selected?' checked':'')} aria-hidden="true">{selected&&<Tick size={18} strokeWidth={3.2}/>}</span>}
 export function ProtectedPaymentFeature(){return <section className="mr-payment-feature" aria-label="Beneficio principal: pago protegido"><div className="mr-payment-shield" aria-hidden="true"><ShieldCheck size={30} strokeWidth={1.8}/></div><div className="mr-payment-copy"><h3>Pago protegido</h3><b>Resguardo bancario de los fondos</b><p>Los fondos del proyecto quedan resguardados por una entidad bancaria asociada. El pago al prestador de servicios está sujeto al cumplimiento de las condiciones acordadas.</p></div></section>}
 export function ApprovedPlans({onBack,initialAmount=1000000}){const [amount,setAmount]=useState(String(initialAmount)),[plan,setPlan]=useState('free'),[notice,setNotice]=useState(false);const quote=premiumQuote(Number(amount))
