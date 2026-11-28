@@ -1,0 +1,20 @@
+/* Identical motion to the approved welcome screen. The original landing is untouched. */
+@keyframes mw-swipe-slide{0%,18%,100%{transform:translateX(0)}42%,56%{transform:translateX(3.5px)}78%{transform:translateX(-2.2px)}}.mw-swipe-front{animation:mw-swipe-slide 3s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.mw-swipe-front{animation:none}}
+.mn-swipe-icon .mn-swipe-front-card{fill:var(--card,#fff)}
+.mn-video .mn-swipe-icon .mn-swipe-front-card,[data-matchter-theme=dark] .mn-swipe-icon .mn-swipe-front-card{fill:#000}
+.mn-swipe-icon{flex:none;overflow:visible;vertical-align:middle}
+/* Subtle traveling highlight on Play only. Preserve the button geometry,
+   icon, theme and the existing separate Publish button. No glow or scale. */
+@property --mn-play-glint-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+.mn-nav:not(.mn-video) .mn-item.mn-play,html[data-matchter-theme=dark] .mn-nav:not(.mn-video) .mn-item.mn-play{box-shadow:none!important;isolation:isolate;overflow:visible}
+.mn-nav:not(.mn-video) .mn-item.mn-play::before,html[data-matchter-theme=dark] .mn-nav:not(.mn-video) .mn-item.mn-play::before{
+ content:"";position:absolute;inset:-1px;padding:1px;border-radius:inherit;
+ background:conic-gradient(from var(--mn-play-glint-angle),transparent 0deg 303deg,#ff790c00 309deg,#ff790c80 333deg,#ffd1a2 347deg,#ff790cb3 353deg,transparent 360deg);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+ filter:none!important;transform:none!important;opacity:.9;z-index:1;pointer-events:none;
+ animation:mn-play-glint 3.8s linear infinite!important;
+}
+.mn-nav:not(.mn-video) .mn-item.mn-play::after,html[data-matchter-theme=dark] .mn-nav:not(.mn-video) .mn-item.mn-play::after{content:none!important}
+@keyframes mn-play-glint{to{--mn-play-glint-angle:360deg}}
+@media(prefers-reduced-motion:reduce){.mn-nav:not(.mn-video) .mn-item.mn-play::before,html[data-matchter-theme=dark] .mn-nav:not(.mn-video) .mn-item.mn-play::before{animation:none!important;opacity:0}}
