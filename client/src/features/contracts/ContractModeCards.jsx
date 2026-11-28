@@ -18,7 +18,7 @@ export function ContractModeCards({selected,onSelect,disabled=false}){
  <p className="mt-mode-cost">{n.cost}</p>
  <button className="btn mt-mode-select" type="button" disabled={disabled} aria-pressed={selected==='notary'} onClick={()=>onSelect('notary')}>{selected==='notary'?'Modalidad notarial seleccionada':n.cta}</button>
  </article>
- <p className="mt-mode-caption">Ambas modalidades mantienen el acceso a los mecanismos de respaldo contractual de MATCHTER, según el plan contratado.</p>
+ <p className="mt-mode-caption">Ambas modalidades mantienen el acceso a los mecanismos de respaldo contractual de MATCHTER, según la modalidad contratada.</p>
  <p className="mt-mode-caption">Beta de demostración: las firmas y la autorización son simuladas. No se realizan cobros ni trámites notariales reales.</p>
  </section>
 }
