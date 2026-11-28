@@ -59,7 +59,7 @@ export function MediationPanel({client,role,claimId,mediator=false,onBack}){
   catch(e){if(alive.current)setError(e.message)}finally{running.current=false;if(alive.current)setBusy(false)}
  }
  async function exportRecord(format='json'){
-  if(running.current)return
+  if(running.current||(!mediator&&data?.documentAccess?.caseDossier?.download!==true))return
   running.current=true;setBusy(true);setError('')
   try{const result=mediator?await adminRequest(client,'/export?'+new URLSearchParams({claimId})):await messagesRequest(client,'mediation/export',role,undefined,{claimId});if(format==='json'){downloadCase(result);return}
    const {buildCasePdf,buildCaseArchive}=await import('./caseDossier.js')
@@ -89,7 +89,7 @@ export function MediationPanel({client,role,claimId,mediator=false,onBack}){
 
  {data.inspectionResolution&&<InspectionResolutionPanel state={data.inspectionResolution} side={side} busy={busy} onAct={act}/>}
  <InspectionAttachments key={'claim:'+claimId} client={client} role={role} claimId={claimId} mediator={mediator} canUpload={!mediator&&data.status!=='closed_with_agreement'&&!data.inspectionResolution?.status.startsWith('closed')}/>
- <h4>Historial</h4>{data.events.map(e=><div className="ct-fee-summary" key={e.id}><b>{actions[e.action]} · {roles[e.side]}</b><small style={{display:'block'}}>{new Date(e.recordedAt).toLocaleString('es-CL')}</small>{e.text&&<p>{e.text}</p>}</div>)}<button className="btn out" disabled={busy} onClick={()=>exportRecord('json')}>Descargar expediente JSON</button>{completionEnabled&&<><button className="btn out" disabled={busy} onClick={()=>exportRecord('pdf')}>Descargar expediente PDF</button><button className="btn out" disabled={busy} onClick={()=>exportRecord('zip')}>Descargar PDF y evidencias originales (ZIP)</button></>}<p className="mut">Incluye el registro, acuerdo, contrato original de prueba y, si existe, el registro e informe textual de inspección en JSON. El PDF incluye el índice de archivos. La descarga ZIP reúne el PDF, el registro y los originales verificados; no incluye chats ni honorarios privados.</p></>}
+ <h4>Historial</h4>{data.events.map(e=><div className="ct-fee-summary" key={e.id}><b>{actions[e.action]} · {roles[e.side]}</b><small style={{display:'block'}}>{new Date(e.recordedAt).toLocaleString('es-CL')}</small>{e.text&&<p>{e.text}</p>}</div>)}{(mediator||data.documentAccess?.caseDossier?.download===true)?<><button className="btn out" disabled={busy} onClick={()=>exportRecord('json')}>Descargar expediente JSON</button>{completionEnabled&&<><button className="btn out" disabled={busy} onClick={()=>exportRecord('pdf')}>Descargar expediente PDF</button><button className="btn out" disabled={busy} onClick={()=>exportRecord('zip')}>Descargar PDF y evidencias originales (ZIP)</button></>}<p className="mut">Incluye el registro, acuerdo, contrato original de prueba y, si existe, el registro e informe textual de inspección en JSON. El PDF incluye el índice de archivos. La descarga ZIP reúne el PDF, el registro y los originales verificados; no incluye chats ni honorarios privados.</p></>:<p className="mut">Puedes consultar los antecedentes y participar en la mediación. La descarga del expediente integral está disponible para quienes tengan contratado ese servicio o Premium.</p>}</>}
  </section>
 }
 export function MediationAdminCenter({client,onBack}){

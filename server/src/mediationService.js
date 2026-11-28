@@ -1,3 +1,4 @@
+import {caseExportAccess} from './documentEntitlements.js'
 import {listClaimEvidence,readClaimEvidence,appendClaimEvidence} from './claimEvidence.js'
 import {inspectionResolutionState,isInspectionResolutionAction,checkInspectionResolutionAction} from './inspectionResolution.js'
 import {inspectionCaseRecord} from './inspectionService.js'
@@ -42,7 +43,12 @@ export function createMediationService({db,verifyIdentity,inspectionsEnabled=fal
  return Object.freeze({
   async access(header){await actor(header,null,true);return {authorized:true}},
   async queue(header){const a=await actor(header,null,true);const rows=(await db.query('SELECT c.id,c.request_id AS "requestId",c.data,c.created_at AS "createdAt" FROM matchter.stage_claims c JOIN matchter.swipe_requests r ON r.id=c.request_id WHERE NOT EXISTS (SELECT 1 FROM matchter.account_profiles p WHERE p.account_id=$1 AND p.id IN (r.sender_profile_id,r.recipient_profile_id)) ORDER BY c.created_at DESC,c.id DESC LIMIT 100',[a.accountId])).rows;return {cases:rows.map(r=>({id:r.id,requestId:r.requestId,createdAt:r.createdAt,projectTitle:r.data.projectTitle,stageNo:r.data.stageNo}))}},
-  async get(header,query,mediator=false){return detail(db,query.claimId,await actor(header,query.role,mediator),inspectionsEnabled)},
+  async get(header,query,mediator=false){
+   const a=await actor(header,query.role,mediator)
+   const {c}=await context(db,query.claimId,a)
+   const record=await detail(db,query.claimId,a,inspectionsEnabled)
+   return {...record,documentAccess:{caseDossier:await caseExportAccess(db,{actor:a,caseRecord:c})}}
+  },
   async evidence(header,query,mediator=false){
    if(!evidenceEnabled)fail(404,'Evidencias no disponibles')
    await context(db,query.claimId,await actor(header,query.role,mediator))
@@ -71,6 +77,9 @@ export function createMediationService({db,verifyIdentity,inspectionsEnabled=fal
   },
   async exportCase(header,query,mediator=false){
    const a=await actor(header,query.role,mediator)
+   const {c:authorizedCase}=await context(db,query.claimId,a)
+   const access=await caseExportAccess(db,{actor:a,caseRecord:authorizedCase})
+   if(!access.download)fail(403,'El expediente integral requiere un derecho individual activo. Puedes seguir consultando y participando en el caso.')
    const record=await detail(db,query.claimId,a,inspectionsEnabled),c=record.claim
    const signed=(await db.query('SELECT revision,agreement_version AS "agreementVersion",mode,terms,digest,created_at AS "createdAt",client_signed_at AS "clientSignedAt",provider_signed_at AS "providerSignedAt" FROM matchter.project_contract_demos WHERE request_id=$1 AND agreement_version=$2 AND revision=$3 AND digest=$4',[record.requestId,c.agreementVersion,c.contractRevision,c.digest])).rows[0]
    const agreement=(await db.query('SELECT version,data,client_confirmed_at AS "clientConfirmedAt",provider_confirmed_at AS "providerConfirmedAt" FROM matchter.project_agreement_versions WHERE request_id=$1 AND version=$2',[record.requestId,c.agreementVersion])).rows[0]

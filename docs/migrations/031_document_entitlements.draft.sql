@@ -13,5 +13,7 @@ CREATE TABLE IF NOT EXISTS matchter.project_document_entitlements (
 );
 CREATE INDEX IF NOT EXISTS document_entitlement_history ON matchter.project_document_entitlements(request_id,profile_id,kind,scope_id,entitlement_id DESC);
 -- Read model must use the latest authoritative decision per scope and verify participant membership.
--- No grants to the general application writer until the restricted entitlement writer is reviewed.
+-- Read-only privilege for the authenticated application, after QA review.
+GRANT SELECT ON matchter.project_document_entitlements TO matchter_auth_app;
+-- No INSERT, UPDATE or DELETE grants to the general application role. A separately authorized writer is pending.
 COMMIT;
