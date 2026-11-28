@@ -159,3 +159,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Purpose: charcoal from the Create account button, white editorial copy. */
 .impact-card{background:#3b4252;color:#fff;border:1px solid #3b4252;border-left:3px solid #ff8a45;border-radius:14px;box-shadow:0 5px 14px #17213a16}
 .impact-kicker,.impact-toggle{color:#ffb17f}.impact-card h3,.impact-detail h4,.impact-detail strong{color:#fff}.impact-card p{color:#f0f2f5}.impact-detail{border-color:#ffffff30}.impact-card button:focus-visible{outline-color:#ffb17f}
+
+/* Mobile safe area: constrain the app shell, not individual screens. */
+html:root{padding:0}
+#root{height:100vh;height:100dvh;max-height:100%;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box;background:var(--bg)}
+#root:has(.mw-app){background:#081522}
+#root .nav{padding-bottom:8px}
