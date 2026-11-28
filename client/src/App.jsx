@@ -1,3 +1,4 @@
+import {MyProjects} from './features/projects/MyProjects.jsx'
 import './features/auth/wallet.css'
 import {roleForLabel,ROLE_BY_LABEL,displayRole} from './profileRoles.js'
 import React, { useRef, useState, useEffect } from 'react'
@@ -104,7 +105,7 @@ export function App() {
   const changeRole = nextRole => {
     setRole(nextRole)
     if (ROLE_PROFILE_IDS[nextRole]?.length) setActiveProviderId(ROLE_PROFILE_IDS[nextRole][0])
-    setTab(nextRole === 'Cliente' ? 'explorar' : 'proyectos')
+    setTab(nextRole === 'Cliente' ? 'explorar' : 'proyectos-publicos')
     setView(null)
     setMatch(null)
     toast(`Perfil de demostración activo: ${displayRole(nextRole)}`)
@@ -278,7 +279,7 @@ export function App() {
     setAccount({...nextAccount, type:canonicalRole})
     setRole(canonicalRole)
     if (ROLE_PROFILE_IDS[canonicalRole]?.length) setActiveProviderId(ROLE_PROFILE_IDS[canonicalRole][0])
-    setTab(canonicalRole === 'Cliente' ? 'explorar' : 'proyectos')
+    setTab(canonicalRole === 'Cliente' ? 'explorar' : 'proyectos-publicos')
   }}/>`
 
   if (role === 'admin') return html`<${Admin}
@@ -287,29 +288,29 @@ export function App() {
     exit=${() => setRole(account.type)}
   />`
 
- const SUB={videos:'Match Play',cotizador:'Cotizador inteligente',proyectos:'Proyectos',solicitudes:'Solicitudes',mensajes:'Mensajes',wallet:'Wallet',contratos:'Contratos',trabajos:'Portafolio',perfil:'Mi perfil',seguridad:'Reclamos'};
- const NAV=[['videos',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4Z"/></svg>`,'Match Play'],['contratos','📄','Contratos'],['cotizador',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h8M8 12h1M15 12h1M8 16h1M15 16h1"/></svg>`,'Cotizador'],['explorar','🧭','Explorar'],['mensajes','💬','Mensajes'],['seguridad','🛡️','Reclamos'],['perfil','👤','Mi perfil']];
+ const SUB={videos:'Match Play',cotizador:'Cotizador inteligente',proyectos:'Mis proyectos','proyectos-publicos':'Proyectos públicos',solicitudes:'Solicitudes',mensajes:'Mensajes',wallet:'Wallet',contratos:'Contratos',trabajos:'Portafolio',perfil:'Mi perfil',seguridad:'Reclamos'};
+ const NAV=[['videos',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4Z"/></svg>`,'Match Play'],['proyectos',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>`,'Mis proyectos'],['cotizador',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h8M8 12h1M15 12h1M8 16h1M15 16h1"/></svg>`,'Cotizador'],['explorar','🧭','Explorar'],['mensajes','💬','Mensajes'],['seguridad','🛡️','Reclamos'],['perfil','👤','Mi perfil']];
   const uiJobs=jobs.filter(item=>role==='Cliente'?String(item.clientId)===String(activeClient.id):String(item.providerId)===String(activeProviderId)).map(item=>({...item,pid:item.id}))
   const uiContacts=uiJobs.map(item=>{const p=contactForJob(item);return {...p,avatar:demoPortrait(p),id:item.id}})
   const j=view&&uiJobs.find(item=>item.id===view.id)
   const vp=view?.t==='pro'?profileById(view.id):j?contactForJob(j):null
-  const goTab=k=>{setView(null);setTab(k==='explorar'&&role!=='Cliente'?'proyectos':k)}
+  const goTab=k=>{setView(null);setTab(k==='explorar'&&role!=='Cliente'?'proyectos-publicos':k)}
  return html`<div className="app">
   ${tab!=='videos'&&html`<div className="hd"><button className="chip" style=${{width:44}} onClick=${()=>{if(['trabajos','wallet'].includes(tab)){goTab('perfil');return}setAccount(null);setView(null);setMatch(null);setRequestDraft(null)}}>←</button><span className="logo">MATCHTER${SUB[tab]?html`<small>${SUB[tab]}</small>`:''}</span>${tab==='wallet'?html`<button className="chip" style=${{minWidth:44,borderRadius:'50%'}} onClick=${()=>toast('Wallet de prueba: no se realizan cobros ni se resguardan fondos')}>?</button>`:tab==='explorar'?html`<button className="chip" style=${{minWidth:44}} onClick=${()=>setFiltersOpen(f=>!f)}>🎚️${(filters.cats.length+['inm','ver','top','emp'].filter(k=>filters[k]).length+(filters.dist?1:0))||''}</button>`:html`<span style=${{width:44}}></span>`}</div>`}
   <div className=${'main'+(tab==='explorar'?' fit':'')+(tab==='videos'?' community-main':'')}>
    <div hidden=${tab!=='videos'} className="community-mount"><${Community} active=${tab==='videos'} actor=${role==='Cliente'?activeClient:roleProfile} role=${role} profiles=${pros} clients=${DEMO_CLIENTS} inboxSignal=${communityInboxSignal} onOpenProfile=${p=>setView({t:'pro',id:p.id})}/></div>
    ${tab==='explorar'&&role==='Cliente'&&html`<${Explore} pros=${pros} seen=${seen} act=${act} setView=${setView} saved=${saved} filt=${filtersOpen} setFilt=${setFiltersOpen} fl=${filters} setFl=${setFilters}/>`}
-      ${tab === 'proyectos' && html`<${Projects} role=${role} projects=${projects} requests=${currentRequests} clientId=${activeClient.id} providerId=${roleProfile?.id} onCreate=${createPublicProject} onInterest=${expressInterest}/>`}
+      ${tab === 'proyectos-publicos' && html`<${Projects} role=${role} projects=${projects} requests=${currentRequests} clientId=${activeClient.id} providerId=${roleProfile?.id} onCreate=${createPublicProject} onInterest=${expressInterest}/>`}
       ${tab === 'solicitudes' && html`<${PrivateRequests} role=${role} requests=${currentRequests} clientId=${activeClient.id} profileIds=${role === 'Cliente' ? [] : [activeProviderId]} onAccept=${id => decideRequest(id, 'accepted')} onReject=${id => decideRequest(id, 'rejected')}/>`}
    ${tab==='cotizador'&&html`<${Quoter} key=${String(ownProfile?.id)} role=${role} actor=${ownProfile} profiles=${pros} entries=${priceEntries} setEntries=${setPriceEntries} onProfile=${p=>setView({t:'pro',id:p.id})} onContact=${p=>openProfileRequest(p)}/>`}
    ${tab==='trabajos'&&html`<${Portfolio} key=${String(ownProfile?.id)} owner=${ownProfile} items=${ownerMedia(ownProfile?.id)} editable=${true} onAdd=${addPortfolio} onRemove=${removePortfolio}/>`}
    ${tab==='mensajes'&&html`<${React.Fragment}><button className="btn out" style=${{marginBottom:10}} onClick=${()=>{goTab('videos');setCommunityInboxSignal(n=>n+1)}}>💬 Mensajes de Match Play</button><${Messages} jobs=${uiJobs} pros=${uiContacts} chats=${chats} setView=${setView}/><//>`}
-   ${tab==='contratos'&&html`<${ContractsTab} jobs=${uiJobs} pros=${uiContacts} setView=${setView}/>`}
+   ${(tab==='proyectos'||tab==='contratos')&&html`<${MyProjects} key=${String(ownProfile?.id)} jobs=${uiJobs} contacts=${uiContacts} role=${role} chats=${chats} onOpen=${setView} onPublic=${()=>goTab('proyectos-publicos')} onClaims=${()=>goTab('seguridad')}/>`}
    ${tab==='wallet'&&html`<${WalletTab} jobs=${uiJobs} pros=${uiContacts} pay=${pay} cards=${cards} addCard=${addCard} setView=${setView}/>`}
-   ${tab==='perfil'&&html`<${React.Fragment}><button className="btn out" style=${{marginBottom:10}} onClick=${()=>setView({t:'favorites'})}>♥ Perfiles guardados (${saved.length})</button><div className="profile-shortcuts"><button className="card" onClick=${()=>goTab('trabajos')}><span>💼</span><b>Portafolio</b><span aria-hidden="true">›</span></button><button className="card" onClick=${()=>goTab('wallet')}><span>💳</span><b>Wallet</b><span aria-hidden="true">›</span></button></div><${Profile} person=${ownProfile} onEditPhoto=${editPhoto} verification=${verificationRequests[String(ownProfile?.id)]} onRequestVerification=${()=>{if(ownProfile){setVerificationRequests(v=>({...v,[String(ownProfile.id)]:'pending'}));toast('Solicitud de verificación simulada enviada')}}} priv=${privacy} setPriv=${setPrivacy} onAdmin=${()=>setRole('admin')}/><div className="card"><b>Gestión de demostración</b><p className="mut">Los perfiles, cifras y servicios de esta vista previa son ilustrativos.</p><div className="wrap"><button className="chip" onClick=${()=>setTab('proyectos')}>Proyectos</button><button className="chip" onClick=${()=>setTab('solicitudes')}>Solicitudes (${currentRequests.filter(r=>r.status==='pending').length})</button><button className="chip" onClick=${()=>setView({t:'demo-profile'})}>Cambiar perfil de demostración</button></div></div><//>`}
+   ${tab==='perfil'&&html`<${React.Fragment}><button className="btn out" style=${{marginBottom:10}} onClick=${()=>setView({t:'favorites'})}>♥ Perfiles guardados (${saved.length})</button><div className="profile-shortcuts"><button className="card" onClick=${()=>goTab('trabajos')}><span>💼</span><b>Portafolio</b><span aria-hidden="true">›</span></button><button className="card" onClick=${()=>goTab('wallet')}><span>💳</span><b>Wallet</b><span aria-hidden="true">›</span></button></div><${Profile} person=${ownProfile} onEditPhoto=${editPhoto} verification=${verificationRequests[String(ownProfile?.id)]} onRequestVerification=${()=>{if(ownProfile){setVerificationRequests(v=>({...v,[String(ownProfile.id)]:'pending'}));toast('Solicitud de verificación simulada enviada')}}} priv=${privacy} setPriv=${setPrivacy} onAdmin=${()=>setRole('admin')}/><div className="card"><b>Gestión de demostración</b><p className="mut">Los perfiles, cifras y servicios de esta vista previa son ilustrativos.</p><div className="wrap"><button className="chip" onClick=${()=>setTab('proyectos')}>Mis proyectos</button><button className="chip" onClick=${()=>setTab('solicitudes')}>Solicitudes (${currentRequests.filter(r=>r.status==='pending').length})</button><button className="chip" onClick=${()=>setView({t:'demo-profile'})}>Cambiar perfil de demostración</button></div></div><//>`}
    ${tab==='seguridad'&&html`<${Security} disputes=${disputes} setDisputes=${setDisputes} toast=${toast}/>`}
   </div>
-  <div className="nav community-nav">${NAV.map(([k,i,l])=>html`<button key=${k} className=${(tab===k||(k==='explorar'&&role!=='Cliente'&&tab==='proyectos')||(k==='perfil'&&['wallet','trabajos'].includes(tab)))?'on':''} onClick=${()=>goTab(k)}><span>${i}</span>${l}${k==='mensajes'&&uiJobs.some(item=>(chats[item.id]||[]).length)&&html`<i className="badge">${uiJobs.filter(item=>(chats[item.id]||[]).length).length}</i>`}</button>`)}</div>
+  <div className="nav community-nav">${NAV.map(([k,i,l])=>html`<button key=${k} className=${(tab===k||(k==='explorar'&&role!=='Cliente'&&tab==='proyectos-publicos')||(k==='perfil'&&['wallet','trabajos'].includes(tab)))?'on':''} onClick=${()=>goTab(k)}><span>${i}</span>${l}${k==='mensajes'&&uiJobs.some(item=>(chats[item.id]||[]).length)&&html`<i className="badge">${uiJobs.filter(item=>(chats[item.id]||[]).length).length}</i>`}</button>`)}</div>
   ${view&&view.t==='favorites'&&html`<${FavoriteProfiles} profiles=${pros.filter(p=>saved.includes(p.id))} onBack=${()=>setView(null)} onOpen=${p=>setView({t:'pro',id:p.id})} onAct=${act} onRemove=${p=>setSaved(s=>s.filter(id=>id!==p.id))}/>`}
 ${view?.t === 'demo-profile' && html`<${Overlay} title="Gestión de perfil demo" onBack=${()=>setView(null)}><${DemoProfile} role=${role} clientProfile=${activeClient} clientOptions=${DEMO_CLIENTS} onClientChange=${changeClient} activeProvider=${roleProfile} providerOptions=${pros.filter(item => ROLE_PROFILE_IDS[role]?.includes(item.id))} onProviderChange=${changeProvider} priv=${privacy} setPriv=${setPrivacy} onRoleChange=${changeRole} onSecurity=${() => setTab('seguridad')} onAdmin=${() => setRole('admin')} savedProfiles=${pros.filter(item => saved.includes(item.id))} likedProfiles=${pros.filter(item => likes.includes(item.id))} onOpenProfile=${id => setView({t:'pro',id})} onRemoveFavorite=${id => setSaved(previous => previous.filter(item => item !== id))}/><//>`}
   ${view&&view.t==='pro'&&vp&&html`<${ProView} p=${vp} onBack=${()=>setView(null)} act=${act} portfolioItems=${ownerMedia(vp.id)} onPortfolio=${()=>setView({t:'portfolio',id:vp.id,from:'profile'})}/>`}
@@ -318,7 +319,7 @@ ${view?.t === 'demo-profile' && html`<${Overlay} title="Gestión de perfil demo"
   ${view&&view.t==='wallet'&&j&&vp&&j.paid<3&&j.notarized&&html`<${Wallet} j=${j} p=${vp} onBack=${()=>setView({t:'contract',id:view.id})} pay=${pay} cards=${cards} addCard=${addCard}/>`}
   ${view&&view.t==='notary'&&j&&vp&&html`<${NotaryFlow} j=${j} p=${vp} onBack=${()=>setView({t:'contract',id:view.id})} onPatch=${patch=>setJobs(js=>js.map(x=>x.id===j.id?{...x,...patch}:x))}/>`}
   ${view&&view.t==='chat'&&j&&vp&&html`<${Chat} p=${vp} msgs=${chats[view.id]} send=${(_id,t)=>send(j.id,t)} onBack=${()=>setView(null)}/>`}
-  ${match&&html`<${MatchScreen} p=${match.profile} onContract=${()=>{setView({t:'contract',id:match.jobId});setMatch(null);setTab('contratos')}} onClose=${()=>setMatch(null)}/>`}
+  ${match&&html`<${MatchScreen} p=${match.profile} onContract=${()=>{setView({t:'contract',id:match.jobId});setMatch(null);setTab('proyectos')}} onClose=${()=>setMatch(null)}/>`}
     ${requestDraft && html`<${RequestForm} draft=${requestDraft} onClose=${() => setRequestDraft(null)} onSubmit=${submitRequest}/>`}
   ${message&&html`<div className="toast">${message}</div>`}
  </div>`;
