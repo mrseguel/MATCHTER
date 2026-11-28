@@ -1,3 +1,5 @@
+import {EmploymentHub} from './features/employment/EmploymentHub.jsx'
+import {seedEmployment} from './features/employment/model.js'
 import {MyProjects} from './features/projects/MyProjects.jsx'
 import './features/auth/wallet.css'
 import {roleForLabel,ROLE_BY_LABEL,displayRole} from './profileRoles.js'
@@ -34,6 +36,7 @@ export function App() {
   const [projects, setProjects] = useState(DEMO_PROJECTS)
   const [requests, setRequests] = useState([])
   const [jobs, setJobs] = useState(()=>DEMO_JOBS.map(j=>({...j})))
+  const [employment,setEmployment]=useState(seedEmployment)
   const [priceEntries,setPriceEntries]=useState(()=>demoOffers.map(x=>({...x})))
   const [portfolio,setPortfolio]=useState(()=>seedPortfolio(IMG,DEMO_CLIPS))
   const mediaUrls=useRef(new Set())
@@ -288,8 +291,8 @@ export function App() {
     exit=${() => setRole(account.type)}
   />`
 
- const SUB={videos:'Match Play',cotizador:'Cotizador inteligente',proyectos:'Mis proyectos','proyectos-publicos':'Proyectos públicos',solicitudes:'Solicitudes',mensajes:'Mensajes',wallet:'Wallet',contratos:'Contratos',trabajos:'Portafolio',perfil:'Mi perfil',seguridad:'Reclamos'};
- const NAV=[['videos',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4Z"/></svg>`,'Match Play'],['proyectos',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>`,'Mis proyectos'],['cotizador',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h8M8 12h1M15 12h1M8 16h1M15 16h1"/></svg>`,'Cotizador'],['explorar','🧭','Explorar'],['mensajes','💬','Mensajes'],['seguridad','🛡️','Reclamos'],['perfil','👤','Mi perfil']];
+ const SUB={works:'Works',videos:'Match Play',cotizador:'Cotizador inteligente',proyectos:'Mis proyectos','proyectos-publicos':'Proyectos públicos',solicitudes:'Solicitudes',mensajes:'Mensajes',wallet:'Wallet',contratos:'Contratos',trabajos:'Portafolio',perfil:'Mi perfil',seguridad:'Reclamos'};
+ const NAV=[['explorar','🧭','Explorar'],['works',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>`,'Works'],['cotizador',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h8M8 12h1M15 12h1M8 16h1M15 16h1"/></svg>`,'Cotizador'],['videos',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4Z"/></svg>`,'Match Play'],['mensajes','💬','Mensajes'],['proyectos',html`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>`,'Mis proyectos'],['perfil','👤','Mi perfil']];
   const uiJobs=jobs.filter(item=>role==='Cliente'?String(item.clientId)===String(activeClient.id):String(item.providerId)===String(activeProviderId)).map(item=>({...item,pid:item.id}))
   const uiContacts=uiJobs.map(item=>{const p=contactForJob(item);return {...p,avatar:demoPortrait(p),id:item.id}})
   const j=view&&uiJobs.find(item=>item.id===view.id)
@@ -302,6 +305,7 @@ export function App() {
    ${tab==='explorar'&&role==='Cliente'&&html`<${Explore} pros=${pros} seen=${seen} act=${act} setView=${setView} saved=${saved} filt=${filtersOpen} setFilt=${setFiltersOpen} fl=${filters} setFl=${setFilters}/>`}
       ${tab === 'proyectos-publicos' && html`<${Projects} role=${role} projects=${projects} requests=${currentRequests} clientId=${activeClient.id} providerId=${roleProfile?.id} onCreate=${createPublicProject} onInterest=${expressInterest}/>`}
       ${tab === 'solicitudes' && html`<${PrivateRequests} role=${role} requests=${currentRequests} clientId=${activeClient.id} profileIds=${role === 'Cliente' ? [] : [activeProviderId]} onAccept=${id => decideRequest(id, 'accepted')} onReject=${id => decideRequest(id, 'rejected')}/>`}
+   ${tab==='works'&&html`<${EmploymentHub} key=${String(ownProfile?.id)} role=${role} person=${ownProfile} people=${pros} state=${employment} setState=${setEmployment}/>`}
    ${tab==='cotizador'&&html`<${Quoter} key=${String(ownProfile?.id)} role=${role} actor=${ownProfile} profiles=${pros} entries=${priceEntries} setEntries=${setPriceEntries} onProfile=${p=>setView({t:'pro',id:p.id})} onContact=${p=>openProfileRequest(p)}/>`}
    ${tab==='trabajos'&&html`<${Portfolio} key=${String(ownProfile?.id)} owner=${ownProfile} items=${ownerMedia(ownProfile?.id)} editable=${true} onAdd=${addPortfolio} onRemove=${removePortfolio}/>`}
    ${tab==='mensajes'&&html`<${React.Fragment}><button className="btn out" style=${{marginBottom:10}} onClick=${()=>{goTab('videos');setCommunityInboxSignal(n=>n+1)}}>💬 Mensajes de Match Play</button><${Messages} jobs=${uiJobs} pros=${uiContacts} chats=${chats} setView=${setView}/><//>`}
