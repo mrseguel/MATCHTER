@@ -119,6 +119,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.post('/messages/review',handle((s,r)=>s.messages.changeReview(r.get('authorization'),r.body)))
   router.get('/messages/workflow',handle((s,r)=>s.messages.workflow(r.get('authorization'),r.query)))
   router.get('/messages/my-projects',handle((s,r)=>s.messages.myProjects(r.get('authorization'),r.query)))
+  router.get('/messages/dossier/offers',handle((s,r)=>s.messages.dossierOffers(r.get('authorization'),r.query)))
   router.get('/messages/dossier',handle((s,r)=>s.messages.dossier(r.get('authorization'),r.query)))
   router.get('/messages/dossier/file',handle((s,r)=>s.messages.dossierFile(r.get('authorization'),r.query)))
   router.get('/messages/coordination',handle((s,r)=>s.messages.coordination(r.get('authorization'),r.query)))

@@ -11,5 +11,7 @@ test("dos etapas 7990",()=>assert.ok((()=>dossierOffer({project:{...project,stag
 test("cincuenta etapas 19990",()=>assert.equal(dossierOffer({project:{...project,stageCount:50}}).amountCLP,19990))
 test("estado final sin recepciones no habilita",()=>assert.ok((()=>!dossierOffer({project:{...project,final:true}}).available)()))
 
-test("límite de diez y once etapas",()=>{assert.equal(dossierOffer({project}).amountCLP,7990);assert.equal(dossierOffer({project:{...project,stageCount:11}}).amountCLP,19990)})
-test("aviso de precio integral según tamaño, sin cambiar precio parcial",()=>{for(const n of [2,10,11,50]){const p={...project,stageCount:n};const q=dossierOffer({project:p,stageNo:1});assert.equal(q.amountCLP,4990);assert.equal(q.fullProjectPriceCLP,n<=10?7990:19990)}})
+test("límite de diez y once etapas",()=>{assert.equal(dossierOffer({project}).amountCLP,7990);assert.equal(dossierOffer({project:{...project,stageCount:11}}).amountCLP,12990)})
+test("aviso de precio integral según tamaño, sin cambiar precio parcial",()=>{for(const n of [2,10,11,20,21,50]){const p={...project,stageCount:n};const q=dossierOffer({project:p,stageNo:1});assert.equal(q.amountCLP,4990);assert.equal(q.fullProjectPriceCLP,n<=10?7990:n<=20?12990:19990)}})
+
+test('tramos completos y compra durante ejecución',()=>{for(let n=1;n<=50;n++){const p={...project,stageCount:n,formal:true};const q=dossierOffer({project:p});assert.equal(q.amountCLP,n===1?4990:n<=10?7990:n<=20?12990:19990);assert.equal(q.available,true);assert.equal(dossierOffer({project:p,stageNo:n}).available,true)}})

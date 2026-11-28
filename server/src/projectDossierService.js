@@ -1,3 +1,4 @@
+import {dossierOffer} from './dossierCatalog.js'
 import {listDossierOriginals,readDossierOriginal} from './projectDossierOriginals.js'
 import {AuthError} from './identityAccounts.js'
 import {readDocumentGrants} from './documentEntitlements.js'
@@ -24,7 +25,7 @@ async function projectContext(q,actor,id){
  try{grants=await readDocumentGrants(q,id,actor.id)}
  catch(e){if(['42P01','42501'].includes(e.code))fail(503,'Los derechos documentales aún no están disponibles');throw e}
  const access=documentPermissions({actor:{profileId:actor.id},project:p,document:{id,projectId:id,type:'project-dossier',visibility:'shared'},grants})
- return {project:{...p,clientName:'Cliente'},access}
+ return {project:{...p,clientName:'Cliente'},access,grants}
 }
 // All reads run in the same read-only repeatable-read transaction. Missing optional
 // sources are explicitly reported, not guessed. No grant or checkout is created.
@@ -120,4 +121,21 @@ export async function readProjectDossierFile(db,actor,id,fileId,options={}){
   await tx.query('COMMIT');return file
  }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}
  finally{tx.release()}
+}
+
+export async function readDossierOffers(db,actor,id,{zipEnabled=false}={}){
+ const tx=await db.connect()
+ try{
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+  const {project,grants,access}=await projectContext(tx,actor,id)
+  const workflow=await readWorkflow(tx,actor,id)
+  if(!workflow.stagesAvailable||!workflow.contract||!workflow.agreement){await tx.query('COMMIT');return {available:false,reason:'Disponible después de formalizar el contrato.'}}
+  const tracking=await readStageDemo(tx,actor,id)
+  if(tracking.agreementVersion!==workflow.contract.agreementVersion||tracking.contractRevision!==workflow.contract.revision||tracking.digest!==workflow.contract.digest)fail(409,'El contrato cambió')
+  const stages=tracking.stages||[],acceptedStages=stages.filter(s=>tracking.paymentMode==='direct'?!!s.acceptedAt:!!(s.deliveredAt&&s.releasedAt)).map(s=>s.stageNo)
+  const snapshot={id,stageCount:stages.length,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,acceptedStages,formal:true,final:tracking.complete===true&&acceptedStages.length===stages.length}
+  const permission=stageNo=>documentPermissions({actor:{profileId:actor.id},project,document:{id:'stage:'+snapshot.agreementVersion+':'+snapshot.contractRevision+':'+stageNo,projectId:id,type:'stage-dossier',visibility:'shared',agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,stageNo},grants})
+  const result={available:true,demo:workflow.demo===true,checkoutEnabled:false,stageCount:snapshot.stageCount,acceptedStages,final:snapshot.final,agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,full:{...dossierOffer({project:snapshot}),download:access.download===true,zipEnabled:access.download===true&&zipEnabled},stages:stages.map(s=>({...dossierOffer({project:snapshot,stageNo:s.stageNo}),stageNo:s.stageNo,title:s.title,accepted:acceptedStages.includes(s.stageNo),download:(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,zipEnabled:false})),premium:grants.some(g=>g.kind==='premium'&&g.scopeId===id&&g.profileId===actor.id&&g.status==='active'&&g.verified===true)}
+  await tx.query('COMMIT');return result
+ }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}
 }

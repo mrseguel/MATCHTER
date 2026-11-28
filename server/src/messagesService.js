@@ -1,6 +1,6 @@
 import {readDirectStagePayments,changeDirectStagePayment,readDirectStageReceipt} from './directStagePaymentService.js'
 import {readMyProjects} from './myProjectsService.js'
-import {readProjectDossier,readProjectDossierAccess,readProjectDossierFile} from './projectDossierService.js'
+import {readProjectDossier,readProjectDossierAccess,readProjectDossierFile,readDossierOffers} from './projectDossierService.js'
 import {readWalletReceipt} from './walletReceipt.js'
 import {readWalletHistory} from './walletHistory.js'
 import {readCoordination,changeCoordination,coordinationContext,coordinationView,chileTime} from './projectCoordination.js'
@@ -69,6 +69,7 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async review(header,query){const a=await actor(header,query.role);return readReviewDemo(db,a,id(query.requestId))},
   async changeReview(header,body){const a=await actor(header,body?.role);return changeReviewDemo(db,a,id(body.requestId),body)},
   async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);if(directStagePaymentsEnabled&&result.stagesAvailable&&result.contract?.paymentMode==='direct'){const payments=await readDirectStagePayments(db,a,rid);if(payments.agreementVersion===result.contract.agreementVersion&&payments.contractRevision===result.contract.revision&&payments.digest===result.contract.digest){result.events=[...result.events,...payments.cards].sort((x,y)=>x.createdAt.localeCompare(y.createdAt)||x.id.localeCompare(y.id));result.directStagePaymentsAvailable=true}}return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
+  async dossierOffers(header,query){if(!dossierEnabled)throw new AuthError(404,'Expedientes aún no disponibles');const a=await actor(header,query.role);return readDossierOffers(db,a,id(query.requestId),{zipEnabled})},
   async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled})},
   async dossierFile(header,query){if(!dossierEnabled||!zipEnabled)throw new AuthError(404,'Originales aún no disponibles');const a=await actor(header,query.role);return readProjectDossierFile(db,a,id(query.requestId),query.fileId,{claimsEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled})},
   async claims(header,query){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,query.role);return listStageClaims(db,a,id(query.requestId))},
