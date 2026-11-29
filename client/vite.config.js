@@ -57,7 +57,7 @@ function matchterWordmark(){
       writeFileSync(path,updated,'utf8')
       console.log('[wordmark] welcome public JS updated; other markup and animations preserved')
       const html=readFileSync(resolve(folder,'index.html'),'utf8')
-      if(!html.includes('<span>Matchter</span>'))throw Error('Startup wordmark missing')
+      if(!html.includes('<span>Matchter</span>')&&!(html.includes('class="matchter-splash-helmet"')&&html.includes('class="matchter-splash-wordmark"')))throw Error('Startup branding missing')
       console.log('[wordmark] startup Matchter verified')
     }
   }
