@@ -14,7 +14,7 @@ import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
 import './realMyProjects.css'
 
 const threadOf=p=>({id:p.id,project:p.title,peerName:p.person,peerRole:p.peerRole})
-const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',stages:'Etapas y pagos',progress:'Avances del proyecto',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
+const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',contractDocument:'Contrato escrito',stages:'Etapas y pagos',progress:'Avances del proyecto',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
 function ProgressView({context,project,workflow}){
  const [tracking,setTracking]=useState(null),[error,setError]=useState(''),[reload,setReload]=useState(0);
  useEffect(()=>{let live=true;setError('');setTracking(null);if(workflow.stagesAvailable)messagesRequest(context.client,'stages',context.role,undefined,{requestId:project.id}).then(r=>{if(r.digest!==workflow.contract?.digest)throw Error('El contrato cambió. Actualiza el proyecto.');if(live)setTracking(r)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[context.client,context.role,project.id,workflow.contract?.digest,workflow.stagesAvailable,reload]);
@@ -34,10 +34,11 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  const context={client,role,requestId:project.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,providerLabel:workflow?.providerLabel||project.peerRole,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined}
  if(screen==='chat'||screen==='coordination')return <Thread client={client} role={role} thread={thread} onBack={onBack}/>
  return <Overlay title={titles[screen]||'Proyecto'} onBack={onBack}>
- <div className="card"><b>{project.title}</b><p className="mut">{workflow?.next?.title||'Consultando estado del proyecto'}</p></div>
+ <div className="card"><b>{project.title}</b>{!['progress','contractDocument'].includes(screen)&&<p className="mut">{workflow?.next?.title||'Consultando estado del proyecto'}</p>}</div>
  {error&&<div role="alert"><p>{error}</p><button className="btn out" onClick={refresh}>Reintentar</button></div>}
  {!workflow?(busy?<p role="status" className="mut">Cargando documentación…</p>:null):
  screen==='agreement'?<RealProjectAgreement context={context} project={project.title} standalone onAdvance={update}/>:
+ screen==='contractDocument'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone documentOnly/>:
  screen==='contract'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone onAdvance={update}/>:
  screen==='progress'?<ProgressView context={context} project={project} workflow={workflow}/>:
  screen==='stages'&&workflow.stagesAvailable&&workflow.contract?<RealStageDemo context={context} contract={workflow.contract} onAdvance={update} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/>:

@@ -6,6 +6,7 @@ if(original.split(needle).length!==2)throw Error('Unexpected old functional buil
 const overlay=`const fsQA=require('node:fs'),modelQA='client/src/features/contracts/model.js';
 const generatedQA=fsQA.readFileSync(modelQA,'utf8');
 require('./overlay-functional-qa.cjs');
+for(const p of ["server/src/dossierCatalog.js","server/src/dossierCatalog.test.js","server/src/projectDossierService.js","client/src/features/auth/dossierDownloadPolicy.js","client/src/features/auth/dossierDownloadPolicy.test.js","client/src/features/auth/ProjectDossierPanel.jsx","client/src/features/auth/DossierPermanentAccess.jsx","client/src/features/auth/DossierTestOrderPanel.jsx","client/src/features/auth/DossierOfferCards.jsx","client/src/features/projects/MyProjects.jsx","client/src/features/auth/RealMyProjects.jsx","client/src/features/auth/dossierDownload.js","client/src/features/auth/RealContractDemo.jsx"])fsQA.copyFileSync('.matchter-functional-source/'+p,p);
 fsQA.copyFileSync('.matchter-functional-source/scripts/khipu-sandbox-probe.mjs','scripts/khipu-sandbox-probe.mjs');
 const functionalQA=fsQA.readFileSync(modelQA,'utf8');
 const markerQA='export function documentTerms(';

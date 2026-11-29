@@ -79,7 +79,7 @@ function CounterpartyFeeStatus({party,confirmed,canContact}){
   </div>}
  </div>
 }
-export function RealContractDemo({context,agreement,onAdvance,standalone=false,notaryOnly=false}){
+export function RealContractDemo({context,agreement,onAdvance,standalone=false,notaryOnly=false,documentOnly=false}){
  const {client,role,requestId}=context,side=role==='Cliente'?'client':'provider'
  const [upgrade,setUpgrade]=useState(false),[fee,setFee]=useState(null),[contract,setContract]=useState(null),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const [feeCheckout,setFeeCheckout]=useState(null)
@@ -114,6 +114,7 @@ export function RealContractDemo({context,agreement,onAdvance,standalone=false,n
  const bilateral=fee?.version===2,providerPending=bilateral&&(direct?!contract?.providerFeePaidAt:(!contract?.providerFeeMode||contract.providerFeeMode==='upfront'&&!contract.providerFeePaidAt))
  const feePending=!!fee&&(!contract?.serviceFeePaidAt||providerPending)
  const pos=e=>{const r=cv.current.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*200/r.height]}
+ if(documentOnly)return <div className="ct-form">{error&&<p role="alert">{error}</p>}{!loaded?<p role="status">Consultando contrato…</p>:!contract?<p className="mut">Todavía no existe un contrato escrito. Puedes prepararlo desde Ver proyecto.</p>:<><ContractDocument job={job} client={{name:terms.client}} provider={{name:terms.provider}} stages={agreement.data.stages}/>{['client','provider'].map(k=><div className="ct-status" key={k}><CheckCircle2 size={19} color={contract.confirmed[k]?'#16934a':'#a5a5a5'}/><span>{k==='client'?'Cliente':(context.providerLabel||'Contraparte')}</span><b>{contract.confirmed[k]?'Firma registrada · demo':'Firma pendiente'}</b></div>)}</>}<button type="button" className="btn out" onClick={load}>Actualizar contrato</button></div>;
  return <div className="card ct-sign"><div className="row sp"><h3><ShieldCheck size={21}/> Respaldo del acuerdo</h3><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>
  <p className="mut">Beta de prueba · acuerdo versión {agreement.version}. El contrato escrito es obligatorio. No constituye firma legal, autorización notarial ni orden de pago. Usa exclusivamente antecedentes y trazos ficticios.</p>
  {!loaded?<p className="mut">Cargando documento…</p>:<>
