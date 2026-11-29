@@ -4,7 +4,7 @@ const clean=v=>String(v??'').replace(/[\x00-\x08\x0b-\x1f\x7f]/g,' ').replace(/[
 const dates=v=>v?new Date(v).toLocaleString('es-CL',{timeZone:'America/Santiago'}):'No registrado'
 const money=v=>v==null?'No registrado':Number(v).toLocaleString('es-CL',{style:'currency',currency:'CLP'})
 const status={reported:'Informado por participante',confirmed:'Confirmado por contraparte (no bancario)',observed:'Con observación',released:'Liberado por entidad financiera',demo:'Simulación',pending:'Sin pago acreditado'}
-const labels={contracts:'Contratos',coordination:'Visitas y cotizaciones',milestones:'Hitos',stages:'Etapas',payments:'Pagos',claims:'Reclamos',mediation:'Mediación',inspection:'Inspección técnica',attachments:'Archivos',communications:'Comunicaciones',closure:'Cierre'}
+const labels={contracts:'Contratos',coordination:'Visitas y cotizaciones',milestones:'Hitos',stages:'Etapas',payments:'Pagos',claims:'Reclamos',mediation:'Mediación',inspection:'Inspección técnica',attachments:'Archivos',stageEvidence:'Evidencias de avance',communications:'Comunicaciones',closure:'Cierre'}
 function validate(r){if(r?.format!=='matchter-project-dossier-v1'||!r.project?.id||!Array.isArray(r.files))throw Error('Registro documental no válido')}
 export function buildProjectPdf(r){
  validate(r)
@@ -33,7 +33,7 @@ export function buildProjectPdf(r){
  heading('4. '+sections[3]);if(!r.cases.length)lines('Sin casos disponibles en las fuentes consultadas.')
  for(const c of r.cases){lines('Caso '+c.id+' · Etapa '+(c.stageNo??'No indicada')+(c.demo?' · PRUEBA':''),{bold:true});lines(dates(c.createdAt)+' · '+c.status+'\n'+c.description+'\nSolución solicitada: '+c.requestedResolution+'\nResolución: '+c.resolution);if(c.mediationReport)lines('Informe de mediación: '+c.mediationReport);if(c.technicalReport)lines('Informe técnico: '+c.technicalReport)}
  heading('5. '+sections[4]);if(!r.files.length)lines('Sin originales adjuntos en las fuentes disponibles.')
- for(const f of r.files)lines(f.id+' · '+f.filename+' · '+f.category+(f.stageNo?' · Etapa '+f.stageNo:'')+'\n'+f.size+' bytes · '+dates(f.createdAt)+'\nSHA-256: '+f.sha256)
+ for(const f of r.files)lines(f.id+' · '+f.filename+' · '+f.category+(f.stageNo?' · Etapa '+f.stageNo:'')+'\n'+(f.author?f.author+' · ':'')+(f.description?f.description+'\n':'')+f.size+' bytes · '+dates(f.createdAt)+'\nSHA-256: '+f.sha256)
  heading('6. '+sections[5]);for(const note of r.limitations)lines(note);if(r.missingSections.length)lines('Pendiente de integración: '+r.missingSections.map(k=>labels[k]||k).join(', '))
  for(let i=1;i<=pdf.getNumberOfPages();i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(110);pdf.text('MATCHTER · '+i+'/'+pdf.getNumberOfPages(),18,289)}
  return new Uint8Array(pdf.output('arraybuffer'))

@@ -15,7 +15,7 @@ export function buildProjectDossierRecord(input){
   if(!identity(f.id)||seen.has(f.id)||!categorySet.has(f.category)||!Number.isSafeInteger(f.size)||f.size<1||!/^[a-f0-9]{64}$/.test(f.sha256)||!text(f.filename)||!time(f.createdAt))fail('Archivo o referencia no válida');
   seen.add(f.id);
   if(f.stageNo!=null&&(!Number.isInteger(f.stageNo)||f.stageNo<1||f.stageNo>50))fail('Etapa de archivo no válida');
-  return {id:f.id,filename:text(f.filename),category:f.category,stageNo:f.stageNo??null,agreementVersion:f.agreementVersion??null,contractRevision:f.contractRevision??null,size:f.size,sha256:f.sha256,createdAt:time(f.createdAt)};
+  return {id:f.id,filename:text(f.filename),description:text(f.description),author:text(f.author),category:f.category,stageNo:f.stageNo??null,agreementVersion:f.agreementVersion??null,contractRevision:f.contractRevision??null,size:f.size,sha256:f.sha256,createdAt:time(f.createdAt)};
  });
  const versions=list(agreements).filter(a=>time(a.createdAt)&&(!scope||a.version===scope.agreementVersion)).map(a=>({version:a.version,title:text(a.data?.title),scope:text(a.data?.scope),start:text(a.data?.start),end:text(a.data?.end),totalCLP:num(a.data?.totalAmount),createdAt:time(a.createdAt),clientConfirmedAt:time(a.clientConfirmedAt),providerConfirmedAt:time(a.providerConfirmedAt),stages:(a.data?.stages||[]).map((s,i)=>({stageNo:i+1,title:text(s[0]),dueDate:text(s[1]),amountCLP:num(s[2]),physicalPercent:num(s[3])}))})).sort((a,b)=>a.version-b.version);
  if(scope)for(const a of versions){a.stages=a.stages.filter(s=>s.stageNo===scope.stageNo);a.scope='Antecedentes de la etapa seleccionada';a.totalCLP=a.stages[0]?.amountCLP??null;}
@@ -30,7 +30,7 @@ export function buildProjectDossierRecord(input){
   return {...s,progressPercent:progress!==null&&progress>=0&&progress<=100?progress:null,startedAt:time(track?.startedAt),deliveredAt:time(track?.deliveredAt),acceptedAt,payment:{status:state,amountCLP:state==='pending'?null:num(p?.amountCLP),at:state==='pending'?null:time(p?.at),source:state==='pending'?null:source||null,method:state==='pending'?null:text(p?.method)||null,demo:p?.demo===true},attachmentIds:fileIndex.filter(f=>f.stageNo===s.stageNo&&(f.agreementVersion==null||f.agreementVersion===current.version)&&(f.contractRevision==null||f.contractRevision===track?.contractRevision)).map(f=>f.id)};
  });
  const caseRows=scoped(cases).filter(c=>time(c.createdAt)).map(c=>({id:text(c.id),stageNo:c.stageNo??null,createdAt:time(c.createdAt),status:text(c.status),description:text(c.description),requestedResolution:text(c.requestedResolution),resolution:text(c.resolution),mediationReport:text(c.mediationReport),technicalReport:text(c.technicalReport),demo:c.demo!==false}));
- const sections=['contracts','coordination','milestones','stages','payments','claims','mediation','inspection','attachments','communications','closure'];
+ const sections=['contracts','coordination','milestones','stages','payments','claims','mediation','inspection','attachments','communications','closure','stageEvidence'];
  const missing=sections.filter(k=>coverage[k]!==true);
  if(scope&&stageRows.length!==1)fail('Etapa no disponible para este expediente');
  const definitive=scope?!!stageRows[0]?.acceptedAt:coverage.closure===true&&project.closureConfirmed===true&&stageRows.length>0&&stageRows.every(s=>s.acceptedAt);

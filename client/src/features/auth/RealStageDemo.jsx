@@ -1,3 +1,4 @@
+import {StageEvidencePanel} from './StageEvidencePanel.jsx'
 import {StageMessageEntry} from './StageMessageEntry.jsx'
 import {DossierCompletionOffer} from './DossierOfferCards.jsx'
 import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
@@ -77,6 +78,7 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  {s.fundedAt&&!s.deliveredAt&&(side==='provider'?<button type="button" className="btn" disabled={busy} onClick={()=>save('deliver',s)}>Notificar entrega de etapa {s.stageNo}</button>:<p className="mut">Depósito de prueba registrado. Esperando entrega de los trabajos.</p>)}
  {s.deliveredAt&&(side==='client'?<><label className="wf-confirm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> {s.stageNo===state.stages.length?'Recibí conforme el trabajo completo, según el contrato.':'Verifiqué la etapa y recibí conforme los trabajos acordados.'}</label><p className="mut">Al confirmar, autorizas la liberación simulada de {clp(s.amount)}.{s.pendingProviderFeeDeduction>0?' Se descontará la tarifa propia del ejecutor, dejando '+clp(s.amount-s.pendingProviderFeeDeduction)+' a su favor.':''} No se transferirá dinero real.</p><button type="button" className="btn gr" disabled={busy||!accepted} onClick={()=>save('release',s)}>Confirmar entrega de etapa {s.stageNo} y liberar pago · demo</button></>:<p className="mut">Entrega notificada. En el flujo definitivo, los fondos de esta etapa se liberarán a tu cuenta bancaria cuando el cliente confirme la recepción conforme de los trabajos. En esta beta, la liberación es simulada.</p>)}
  </>}</>}
+ {state&&context.stageEvidenceAvailable&&<StageEvidencePanel key={state.digest} context={context} state={state}/>}
  {state&&context.stageMessagesAvailable&&<StageMessageEntry key={state.digest} context={context} state={state} onSaved={onAdvance}/>}
  {state&&context.onClaim&&<div style={{marginTop:12}}><button type="button" className="btn out" onClick={()=>context.onClaim(state.currentStage)}> {state.complete?'Consultar reclamos':'Presentar un reclamo'}</button></div>}
  {celebration&&<DossierCompletionOffer {...celebration} offer={celebration.finished?offers?.full:offers?.stages?.find(t=>t.stageNo===celebration.stageNo)} full={offers?.full} premium={offers?.premium===true} loading={offerBusy} error={offerError} onClose={dismissOffer} onObtain={o=>{setCelebration(null);setShowDossier(o.kind==='stage-dossier'?o.stageNo:'full')}}/>}
