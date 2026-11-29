@@ -6,8 +6,9 @@ const safeAmount=x=>Number.isSafeInteger(x)&&x>0
 const sameAmount=(raw,expected)=>(typeof raw==='number'||typeof raw==='string'&&/^\d+(?:\.0+)?$/.test(raw))&&Number(raw)===expected
 const merchantId=x=>typeof x==='string'&&/^\d{1,20}$/.test(x)
 const providers=['khipu','mercadopago']
+const purposes=Object.freeze({'service-fee':{id:'matchter-service-fee-test',title:'MATCHTER - tarifa de prueba'},'dossier':{id:'matchter-dossier-test',title:'MATCHTER - expediente integral de prueba'},'stage-dossier':{id:'matchter-stage-dossier-test',title:'MATCHTER - expediente de etapa de prueba'}})
 function validOrder(o){
- if(!o||o.environment!=='sandbox'||!providers.includes(o.provider)||!validId(o.reference)||!safeAmount(o.amountCLP)||!merchantId(o.merchantId))fail()
+ if(!o||o.environment!=='sandbox'||!providers.includes(o.provider)||!validId(o.reference)||!safeAmount(o.amountCLP)||!merchantId(o.merchantId)||!Object.hasOwn(purposes,o.purpose??'service-fee'))fail()
 }
 function safeUrl(raw,hosts){
  if(typeof raw!=='string')fail()
@@ -22,12 +23,13 @@ export function buildCheckoutRequest(order,origin){
  const url=new URL(origin)
  if(url.protocol!=='https:'||url.username||url.password||url.port||url.href!==url.origin+'/')fail()
  const back=url.origin+'/payment-test-return'
+ const purpose=purposes[order.purpose??'service-fee']
  if(order.provider==='khipu')return {
   url:'https://payment-api.khipu.com/v3/payments',method:'POST',auth:'x-api-key',
-  body:{subject:'MATCHTER - tarifa de prueba',amount:order.amountCLP,currency:'CLP',transaction_id:order.reference,return_url:back,cancel_url:back}
+  body:{subject:purpose.title,amount:order.amountCLP,currency:'CLP',transaction_id:order.reference,return_url:back,cancel_url:back}
  }
  return {url:'https://api.mercadopago.com/checkout/preferences',method:'POST',auth:'Bearer',
-  body:{items:[{id:'matchter-service-fee-test',title:'MATCHTER - tarifa de prueba',quantity:1,currency_id:'CLP',unit_price:order.amountCLP}],external_reference:order.reference,back_urls:{success:back,pending:back,failure:back},payment_methods:{excluded_payment_types:[{id:'ticket'},{id:'atm'},{id:'bank_transfer'}]}}}
+  body:{items:[{id:purpose.id,title:purpose.title,quantity:1,currency_id:'CLP',unit_price:order.amountCLP}],external_reference:order.reference,back_urls:{success:back,pending:back,failure:back},payment_methods:{excluded_payment_types:[{id:'ticket'},{id:'atm'},{id:'bank_transfer'}]}}}
 }
 export function readCheckoutResponse(order,body){
  validOrder(order)
