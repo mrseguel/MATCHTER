@@ -111,3 +111,7 @@ Lectura del último evento por fuente (legacy o purchase:UUID), no por expedient
 ## Laboratorio común de expedientes: Khipu y Mercado Pago
 
 Adaptadores de prueba reutilizados con propósito explícito de tarifa, expediente integral o etapa. Preparación calcula precio y derechos; conciliación valida referencia, comercio, importe, moneda, entorno y vínculo preferencia/orden Mercado Pago. Seis pruebas con respuestas ficticias ejecutadas en V8 y sustituto URL limitado a fixtures; falta ejecutar Node con URL real. Ninguna respuesta de laboratorio activa un derecho real. Pendientes almacenamiento transaccional de intentos por expediente, transporte autenticado con credenciales de prueba verificadas, webhooks, integración Neon y beta; no se conecta a producción ni se habilita custodia.
+
+## Compatibilidad de compilación funcional
+
+El despliegue Gcs5gWCg5WEDSkwssCyR2j7kC8Pr falló porque la superposición de model.js reemplazaba las funciones payNotaryFee/bothNotaryFeesPaid generadas por los scripts del demo, mientras conservaba sus pruebas. El wrapper de QA preserva el modelo generado de firmas y pagos notariales y combina únicamente documentTerms del modelo funcional. Mantiene la suite original y añade ejecución de todos los tests de cliente, incluidos los de autorización documental. No modifica CSS, componentes visuales, ni permisos o datos. Validación Vercel pendiente.
