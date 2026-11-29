@@ -10,7 +10,7 @@ function Plan({p}){return <span className={'mp-plan '+(p.plan==='Premium'?'premi
 function State({p}){return <span className={'mp-state '+(p.final?'complete':'')}>{p.final?<CheckCircle size={15}/>:<Clock size={15}/>} {p.state}</span>}
 function Progress({p}){return <div className="mp-progress"><div><span>Avance físico</span><b>{p.progress==null?'Por registrar':p.progress+'%'}</b></div><div className="mp-bar"><i style={{width:(p.progress??0)+'%',background:p.final?'#16a34a':p.plan==='Premium'?'#e88821':'var(--mp-navy-ink)'}}/></div><small>{received(p)}</small></div>}
 function DocRow({children,note}){return <div className="mp-docrow"><FileText size={15}/><div>{children}{note&&<small>{note}</small>}</div></div>}
-export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier}){
+export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier,renderStageDownloads}){
  const real=Array.isArray(realProjects),projects=real?realProjects:jobs.map(j=>demoProjectSummary(j,contacts.find(c=>c.id===j.id)))
  const [filter,setFilter]=useState('Todos'),[selected,setSelected]=useState(null),[expanded,setExpanded]=useState([])
  const p=projects.find(x=>x.id===selected),peer=role==='Cliente'?'Prestador':'Cliente'
@@ -24,7 +24,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
    switch(id){
     case 'contract':return <><DocRow note={p.contractSigned?'Firmas de prueba registradas':p.canContract?'Acuerdo confirmado':'Acuerdo pendiente de confirmación'}>Antecedentes del acuerdo y contrato</DocRow>{control('agreement','Consultar acuerdo')}{p.canContract&&control('contract','Consultar contrato')}</>
     case 'quotes':return control('coordination','Consultar visitas y cotizaciones')
-    case 'stages':return <><DocRow note={received(p)}>{p.stageCount||0} etapas pactadas</DocRow>{p.formal?control('stages','Consultar seguimiento'):<p className="mut">Disponible después de formalizar el contrato.</p>}</>
+    case 'stages':return <><DocRow note={received(p)}>{p.stageCount||0} etapas pactadas</DocRow>{p.formal?control('stages','Consultar seguimiento'):<p className="mut">Disponible después de formalizar el contrato.</p>}{p.formal&&renderStageDownloads?.(p)}</>
     case 'payments':return <><DocRow note={p.paymentMode==='direct'?'Pagos externos, sin custodia':p.paymentMode==='legacy_demo'?'Simulación, sin movimiento de dinero':'Modalidad pendiente de verificar'}>Registro de pagos</DocRow>{p.formal&&control('stages','Consultar etapas y pagos')}<p className="mut">Comprobantes originales pendientes de integración.</p></>
     case 'mediation':return control('claims','Consultar reclamos y mediación')
     case 'inspection':return <><p className="mut">Los informes técnicos se consultan en sus respectivos casos de mediación.</p>{control('claims','Consultar casos e inspecciones')}</>

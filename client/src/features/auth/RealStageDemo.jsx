@@ -1,3 +1,4 @@
+import {useDossierAccess,FullDossierOffer,DossierDownloadButtons} from './DossierPermanentAccess.jsx'
 import {StageEvidencePanel} from './StageEvidencePanel.jsx'
 import {StageMessageEntry} from './StageMessageEntry.jsx'
 import {DossierCompletionOffer} from './DossierOfferCards.jsx'
@@ -40,6 +41,8 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[accepted,setAccepted]=useState(false)
  const [celebration,setCelebration]=useState(null),[offers,setOffers]=useState(null),[offerError,setOfferError]=useState(''),[offerBusy,setOfferBusy]=useState(false),[showDossier,setShowDossier]=useState(null)
  const alive=useRef(false),saving=useRef(false),loading=useRef(false),seq=useRef(0)
+ const access=useDossierAccess({client,role,requestId,enabled:context.dossierEnabled&&!!state,agreementVersion:state?.agreementVersion,contractRevision:state?.contractRevision,refreshKey:state?.stages.map(t=>[t.stageNo,t.acceptedAt,t.releasedAt].join(':')).join('|')});
+ const renderDownload=t=><DossierDownloadButtons client={client} role={role} requestId={requestId} offers={access.offers} selection={t.stageNo}/>;
  async function celebrate(r,s){
   setCelebration({stageNo:s.stageNo,stageCount:r.stages.length,completed:r.stages.filter(t=>r.paymentMode==='direct'?!!t.acceptedAt:!!(t.deliveredAt&&t.releasedAt)).length,finished:r.complete===true})
   setOffers(null);setOfferError('');setOfferBusy(true)
@@ -66,11 +69,13 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
   }catch(e){if(alive.current)setError(e.message)}finally{saving.current=false;if(alive.current)setBusy(false)}
  }
  const s=state?.stages.find(x=>x.stageNo===state.currentStage)
- return <section className="card wf-execution" aria-label="Seguimiento del proyecto"><div className="row sp"><h3>Seguimiento del proyecto</h3><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>
+ return <section className="card wf-execution" aria-label="Seguimiento del proyecto"><div className="row sp"><h3>Seguimiento del proyecto</h3><button type="button" className="chip" disabled={busy} onClick={()=>{load();access.refresh()}}>Actualizar</button></div>
+ {state&&context.dossierEnabled&&<FullDossierOffer offers={access.offers} onAcquire={()=>setShowDossier('full')}/>}
+ {access.error&&<small role="alert">{access.error}</small>}
  {state?.paymentMode!=='direct'&&<p className="mut">Pago protegido · simulación. No existe custodia ni transferencia de fondos reales. </p>}
- {!state?<p className="mut">Cargando hitos...</p>:state.paymentMode==='direct'?<DirectStagePanel state={state} side={side} busy={busy} save={save} accepted={accepted} setAccepted={setAccepted}/>:<>
+ {!state?<p className="mut">Cargando hitos...</p>:state.paymentMode==='direct'?<DirectStagePanel state={state} side={side} busy={busy} save={save} accepted={accepted} setAccepted={setAccepted} renderDownload={renderDownload}/>:<>
  <div className="wf-progress"><div><CheckCircle2 size={18} color="#16934a"/><span>Contrato formalizado · demo</span></div><ExecutionProgress stages={state.stages}/><div><CheckCircle2 size={18} color={state.complete?'#16934a':'#a5aab4'}/><span>Recepción conforme</span></div></div>
- {state.stages.map(t=><StageCard key={t.stageNo} stage={t} currentStage={state.currentStage} complete={state.complete}/>)}
+ {state.stages.map(t=><React.Fragment key={t.stageNo}><StageCard stage={t} currentStage={state.currentStage} complete={state.complete}/>{renderDownload(t)}</React.Fragment>)}
  {state.serviceFee&&<div className="ct-fee-summary"><b>Tarifa del ejecutor</b><p className="mut">{state.serviceFee.providerPaidAt?'Registrada · '+clp(state.serviceFee.amount):'Descuento autorizado: '+clp(state.serviceFee.amount)+' del primer pago que permita cubrirla completa.'}</p>{s?.pendingProviderFeeDeduction>0&&<p>En esta etapa: monto contractual {clp(s.amount)} · tarifa {clp(s.pendingProviderFeeDeduction)} · neto al ejecutor {clp(s.amount-s.pendingProviderFeeDeduction)}.</p>}</div>}
  <div className="row sp"><span>Total contractual</span><b>{clp(state.stages.reduce((n,t)=>n+t.amount,0))}</b></div>
  {state.complete?<div className="wf-done"><CheckCircle2 size={21}/> Proyecto recibido conforme · pagos de prueba liberados.</div>:s&&<>
@@ -78,10 +83,11 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  {s.fundedAt&&!s.deliveredAt&&(side==='provider'?<button type="button" className="btn" disabled={busy} onClick={()=>save('deliver',s)}>Notificar entrega de etapa {s.stageNo}</button>:<p className="mut">Depósito de prueba registrado. Esperando entrega de los trabajos.</p>)}
  {s.deliveredAt&&(side==='client'?<><label className="wf-confirm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> {s.stageNo===state.stages.length?'Recibí conforme el trabajo completo, según el contrato.':'Verifiqué la etapa y recibí conforme los trabajos acordados.'}</label><p className="mut">Al confirmar, autorizas la liberación simulada de {clp(s.amount)}.{s.pendingProviderFeeDeduction>0?' Se descontará la tarifa propia del ejecutor, dejando '+clp(s.amount-s.pendingProviderFeeDeduction)+' a su favor.':''} No se transferirá dinero real.</p><button type="button" className="btn gr" disabled={busy||!accepted} onClick={()=>save('release',s)}>Confirmar entrega de etapa {s.stageNo} y liberar pago · demo</button></>:<p className="mut">Entrega notificada. En el flujo definitivo, los fondos de esta etapa se liberarán a tu cuenta bancaria cuando el cliente confirme la recepción conforme de los trabajos. En esta beta, la liberación es simulada.</p>)}
  </>}</>}
+ {state&&context.dossierEnabled&&<DossierDownloadButtons client={client} role={role} requestId={requestId} offers={access.offers}/>}
  {state&&context.stageEvidenceAvailable&&<StageEvidencePanel key={state.digest} context={context} state={state}/>}
  {state&&context.stageMessagesAvailable&&<StageMessageEntry key={state.digest} context={context} state={state} onSaved={onAdvance}/>}
  {state&&context.onClaim&&<div style={{marginTop:12}}><button type="button" className="btn out" onClick={()=>context.onClaim(state.currentStage)}> {state.complete?'Consultar reclamos':'Presentar un reclamo'}</button></div>}
  {celebration&&<DossierCompletionOffer {...celebration} offer={celebration.finished?offers?.full:offers?.stages?.find(t=>t.stageNo===celebration.stageNo)} full={offers?.full} premium={offers?.premium===true} loading={offerBusy} error={offerError} onClose={dismissOffer} onObtain={o=>{setCelebration(null);setShowDossier(o.kind==='stage-dossier'?o.stageNo:'full')}}/>}
- {showDossier!==null&&<><ProjectDossierPanel client={client} role={role} requestId={requestId} initialSelection={showDossier} access={offers?.full}/><button className="btn out" onClick={()=>{setShowDossier(null);if(state?.complete)onComplete?.()}}>Continuar</button></>}
+ {showDossier!==null&&<><ProjectDossierPanel client={client} role={role} requestId={requestId} initialSelection={showDossier} access={offers?.full}/><button className="btn out" onClick={()=>{setShowDossier(null);access.refresh();if(state?.complete)onComplete?.()}}>Continuar</button></>}
  {error&&<p className="wf-error" role="alert">{error}</p>}</section>
 }

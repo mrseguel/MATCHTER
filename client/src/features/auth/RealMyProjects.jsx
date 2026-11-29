@@ -1,3 +1,4 @@
+import {ProjectStageDownloads} from './DossierPermanentAccess.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {Overlay} from '../../approved/visual.js'
 import {MyProjects} from '../projects/MyProjects.jsx'
@@ -56,7 +57,7 @@ export function RealMyProjects({client,role,onPublic}){
  return <div className="real-my-projects">
  <MyProjects realProjects={projects} role={role} busy={busy} error={error} hasMore={!!cursor} onMore={()=>load(cursor)} onRetry={()=>load()} onPublic={onPublic}
  onOpen={v=>setDocument({project:v.project,target:v.t})}
- renderDossier={p=><ProjectDossierPanel key={p.id} compact client={client} role={role} requestId={p.id} access={{download:p.canDossier===true,zipEnabled:p.canZip===true}}/>}/>
+ renderStageDownloads={p=><ProjectStageDownloads key={p.id} client={client} role={role} requestId={p.id} enabled={p.formal&&p.documentAccessAvailable}/>} renderDossier={p=><ProjectDossierPanel key={p.id} compact client={client} role={role} requestId={p.id} access={{download:p.canDossier===true,zipEnabled:p.canZip===true}}/>}/>
  {document&&<ProjectDocument key={document.project.id+':'+document.target} client={client} role={role} project={document.project} target={document.target} onUpdated={refresh} onBack={()=>{setDocument(null);refresh()}}/>}
  </div>
 }
