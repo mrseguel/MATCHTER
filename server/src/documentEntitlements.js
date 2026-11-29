@@ -1,12 +1,12 @@
 import {documentPermissions} from './documentPermissions.js'
-// Read-only authorization adapter. Writes are reserved for a separately authorized,
-// audited process. Never read entitlement claims from HTTP request parameters.
+// Read-only authorization adapter. The latest decision is per source, not per scope.
+// Independent active sources survive reversal of any other purchase. Never use HTTP grant claims.
 export async function readDocumentGrants(q,projectId,profileId){
- const {rows}=await q.query(`SELECT DISTINCT ON (kind,scope_id) request_id::text AS "projectId",
+ const {rows}=await q.query(`SELECT DISTINCT ON (kind,scope_id,source_key) request_id::text AS "projectId",
  profile_id::text AS "profileId",kind,scope_id AS "scopeId",status
  FROM matchter.project_document_entitlements
  WHERE request_id=$1 AND profile_id=$2
- ORDER BY kind,scope_id,entitlement_id DESC`,[projectId,profileId])
+ ORDER BY kind,scope_id,source_key,entitlement_id DESC`,[projectId,profileId])
  return rows.map(r=>({...r,verified:true}))
 }
 export async function caseExportAccess(q,{actor,caseRecord}){

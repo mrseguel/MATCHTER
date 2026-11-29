@@ -1,0 +1,14 @@
+import test from 'node:test'
+import {dossierGrantEvent} from './dossierGrantEvent.js'
+const order={id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',projectId:'p',kind:'dossier',scopeId:'p',currency:'CLP',totalCLP:7990,environment:'live',approved:true,contributions:[{id:'ob',profileId:'c',amountCLP:7990}]};
+const project={id:'p',clientProfileId:'c',providerProfileId:'m',stageCount:2,agreementVersion:1,contractRevision:1,formal:true,acceptedStages:[]};
+const receipt={orderId:order.id,obligationId:'ob',profileId:'c',amountCLP:7990,currency:'CLP',environment:'live',reconciled:true,paymentId:'bank1',provider:'khipu',status:'settled'};
+const run=(o={})=>dossierGrantEvent({order,project,settlements:[receipt],sequence:1,...o});
+const equal=(a,b)=>{if(a!==b)throw Error('Expected '+b+' got '+a)},reject=f=>{let did=false;try{f()}catch{did=true}if(!did)throw Error('Expected rejection')};
+test('verified individual purchase activates one source',()=>{const g=run();equal(g.status,'active');equal(g.profileId,'c');equal(g.sourceKey,'purchase:'+order.id);equal(g.scopeId,'p')});
+test('no grants for pending, no reconciliation, or sandbox',()=>{equal(run({settlements:[]}).status,'revoked');equal(run({settlements:[{...receipt,status:'pending'}]}).status,'revoked');reject(()=>run({order:{...order,environment:'sandbox'}}));reject(()=>run({settlements:[{...receipt,environment:'sandbox'}]}))});
+test('refund affects same source, not another right',()=>{const r=run({sequence:2,previous:{sequence:1,status:'active'},settlements:[{...receipt,status:'refunded'}]});equal(r.status,'revoked');equal(r.sourceKey,run().sourceKey);equal(r.verificationReference,'purchase:'+order.id+':2')});
+test('retries are idempotent and earlier observations rejected',()=>{equal(run({previous:{sequence:1,status:'active'}}).unchanged,true);reject(()=>run({previous:{sequence:2,status:'revoked'}}));reject(()=>run({previous:{sequence:1,status:'revoked'}}))});
+test('wrong price, wrong participant, duplicate payment rejected',()=>{for(const x of [{amountCLP:4990},{profileId:'m'},{reconciled:false}])reject(()=>run({settlements:[{...receipt,...x}]}));reject(()=>run({settlements:[receipt,receipt]}))});
+test('stage-only purchase retains exact scope',()=>{const s={...order,kind:'stage-dossier',scopeId:'stage:1:1:2',totalCLP:4990,contributions:[{...order.contributions[0],amountCLP:4990}]};const g=run({order:s,scope:{kind:'stage-dossier',projectId:'p',stageNo:2},settlements:[{...receipt,amountCLP:4990}]});equal(g.scopeId,'stage:1:1:2');equal(g.kind,'stage-dossier')});
+test('grant persists when the project finishes without another charge',()=>{const a=run(),b=run({project:{...project,acceptedStages:[1,2],final:true},previous:{sequence:1,status:'active'}});equal(b.sourceKey,a.sourceKey);equal(b.unchanged,true);equal(b.covered,true)});

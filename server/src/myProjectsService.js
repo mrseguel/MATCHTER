@@ -24,9 +24,9 @@ export async function readMyProjects(db,actor,query={},options={}){
    // A missing optional migration must not abort the read-only transaction.
    await tx.query('SAVEPOINT project_grants')
    try{
-    grants=(await tx.query(`SELECT DISTINCT ON (request_id,kind,scope_id) request_id::text AS "projectId",profile_id::text AS "profileId",kind,scope_id AS "scopeId",status
+    grants=(await tx.query(`SELECT DISTINCT ON (request_id,kind,scope_id,source_key) request_id::text AS "projectId",profile_id::text AS "profileId",kind,scope_id AS "scopeId",status
     FROM matchter.project_document_entitlements WHERE profile_id=$1 AND request_id=ANY($2::uuid[])
-    ORDER BY request_id,kind,scope_id,entitlement_id DESC`,[actor.id,ids])).rows.map(g=>({...g,verified:true}))
+    ORDER BY request_id,kind,scope_id,source_key,entitlement_id DESC`,[actor.id,ids])).rows.map(g=>({...g,verified:true}))
     grantsAvailable=true
    }catch(e){await tx.query('ROLLBACK TO SAVEPOINT project_grants');if(!['42P01','42501'].includes(e.code))throw e}
    await tx.query('RELEASE SAVEPOINT project_grants')
