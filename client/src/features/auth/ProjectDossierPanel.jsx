@@ -1,11 +1,12 @@
+import {DossierTestOrderPanel} from './DossierTestOrderPanel.jsx'
 import {DossierProvisionalOffer} from './DossierOfferCards.jsx'
 import React,{useEffect,useState} from 'react'
 import {FolderOpen,Download,Clock,ShieldCheck,CheckCircle2} from 'lucide-react'
 import {messagesRequest} from './messagesApi.js'
 export function ProjectDossierPanel({client,role,requestId,access,compact=false,initialSelection='full'}){
- const [provisionalOpen,setProvisionalOpen]=useState(false)
+ const [provisionalOpen,setProvisionalOpen]=useState(false),[offerRevision,setOfferRevision]=useState(0)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[offers,setOffers]=useState(null),[offerError,setOfferError]=useState(''),[selected,setSelected]=useState(String(initialSelection))
- useEffect(()=>{let live=true;setOffers(null);setOfferError('');setSelected(String(initialSelection));messagesRequest(client,'dossier/offers',role,undefined,{requestId}).then(q=>{if(live)setOffers(q)}).catch(e=>{if(live)setOfferError(e.message)});return()=>{live=false}},[client,role,requestId,initialSelection])
+ useEffect(()=>{let live=true;setOffers(null);setOfferError('');setSelected(String(initialSelection));messagesRequest(client,'dossier/offers',role,undefined,{requestId}).then(q=>{if(live)setOffers(q)}).catch(e=>{if(live)setOfferError(e.message)});return()=>{live=false}},[client,role,requestId,initialSelection,offerRevision])
  const chosen=selected==='full'?offers?.full:offers?.stages?.find(s=>String(s.stageNo)===selected)
  const rights=chosen||(selected==='full'?access:null)
  const scopeAvailable=selected==='full'||chosen?.stageExportEnabled===true
@@ -29,6 +30,7 @@ export function ProjectDossierPanel({client,role,requestId,access,compact=false,
  {offers.premium&&<small style={{display:'flex',gap:6,alignItems:'center',color:'#a65200'}}><ShieldCheck size={17}/> Incluido en MATCHTER Premium</small>}
  </>}</div>}{offerError&&<small role="status">{offerError}</small>}
  {canDownload?<><p>Acuerdos, contratos, cronología, avance, pagos registrados y antecedentes compartidos de reclamos.</p><p className="mut">El informe indica las fuentes pendientes. Los pagos y firmas de prueba se identifican como tales. El archivo ZIP reúne los originales disponibles en las fuentes integradas, cuando esté habilitado.</p><button className="btn" style={{background:'#13202d'}} disabled={busy} onClick={()=>chosen?.edition==='provisional'?setProvisionalOpen(true):download('pdf')}><Download size={18}/> {busy?'Preparando informe…':'Descargar informe (PDF)'}</button>{rights?.zipEnabled===true&&<button className="btn out" disabled={busy} onClick={()=>download('zip')}><Download size={18}/> Descargar expediente y originales (ZIP)</button>}</>:<p className="mut">{rights?.download&&!scopeAvailable?'Tu derecho está reconocido. La exportación específica por etapa está en preparación.':chosen?'Compra individual aún no habilitada en esta versión de prueba.':'Disponible con Premium o contratando el expediente individual.'} Puedes seguir consultando los documentos compartidos de tu proyecto.</p>}
+ {chosen&&offers?.reservationEnabled&&!canDownload&&<DossierTestOrderPanel client={client} role={role} requestId={requestId} offers={offers} chosen={chosen} selected={selected} onIncluded={()=>setOfferRevision(n=>n+1)}/>}
  {chosen?.edition==='provisional'&&!canDownload&&<button type="button" className="btn" style={{background:'#13202d',color:'#fff'}} onClick={()=>setProvisionalOpen(true)}>Ver expediente provisional</button>}
  {provisionalOpen&&chosen&&<DossierProvisionalOffer offer={chosen} premium={offers?.premium===true} onClose={()=>setProvisionalOpen(false)} onObtain={()=>{setProvisionalOpen(false);download('pdf')}}/>}
  {error&&<p role="alert">{error}</p>}

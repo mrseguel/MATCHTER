@@ -152,7 +152,7 @@ export async function readProjectDossierFile(db,actor,id,fileId,options={}){
  finally{tx.release()}
 }
 
-export async function readDossierOffers(db,actor,id,{zipEnabled=false}={}){
+export async function readDossierOffers(db,actor,id,{zipEnabled=false,reservationEnabled=false}={}){
  const tx=await db.connect()
  try{
   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
@@ -164,7 +164,7 @@ export async function readDossierOffers(db,actor,id,{zipEnabled=false}={}){
   const stages=tracking.stages||[],acceptedStages=stages.filter(s=>tracking.paymentMode==='direct'?!!s.acceptedAt:!!(s.deliveredAt&&s.releasedAt)).map(s=>s.stageNo)
   const snapshot={id,stageCount:stages.length,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,acceptedStages,formal:true,final:tracking.complete===true&&acceptedStages.length===stages.length}
   const permission=stageNo=>documentPermissions({actor:{profileId:actor.id},project,document:{id:'stage:'+snapshot.agreementVersion+':'+snapshot.contractRevision+':'+stageNo,projectId:id,type:'stage-dossier',visibility:'shared',agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,stageNo},grants})
-  const result={available:true,demo:workflow.demo===true,checkoutEnabled:false,asOf:iso((await tx.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf),stageCount:snapshot.stageCount,acceptedStages,final:snapshot.final,agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,full:{...dossierOffer({project:snapshot}),download:access.download===true,zipEnabled:access.download===true&&zipEnabled},stages:stages.map(s=>({...dossierOffer({project:snapshot,stageNo:s.stageNo}),stageNo:s.stageNo,title:s.title,accepted:acceptedStages.includes(s.stageNo),download:(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,zipEnabled:zipEnabled===true&&(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,stageExportEnabled:true})),premium:grants.some(g=>g.kind==='premium'&&g.scopeId===id&&g.profileId===actor.id&&g.status==='active'&&g.verified===true)}
+  const result={available:true,demo:workflow.demo===true,checkoutEnabled:false,reservationEnabled,asOf:iso((await tx.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf),stageCount:snapshot.stageCount,acceptedStages,final:snapshot.final,agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,full:{...dossierOffer({project:snapshot}),reservationEnabled,download:access.download===true,zipEnabled:access.download===true&&zipEnabled},stages:stages.map(s=>({...dossierOffer({project:snapshot,stageNo:s.stageNo}),stageNo:s.stageNo,title:s.title,accepted:acceptedStages.includes(s.stageNo),download:(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,zipEnabled:zipEnabled===true&&(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,stageExportEnabled:true,reservationEnabled})),premium:grants.some(g=>g.kind==='premium'&&g.scopeId===id&&g.profileId===actor.id&&g.status==='active'&&g.verified===true)}
   await tx.query('COMMIT');return result
  }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}
 }

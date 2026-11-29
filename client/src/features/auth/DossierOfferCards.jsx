@@ -6,7 +6,7 @@ const items=['Acuerdos y antecedentes contractuales','Avances, fotografías y ev
 function OfferDialog({children,onClose,label}){const ref=useRef(null);useEffect(()=>{const el=ref.current;el.showModal();return()=>{if(el.open)el.close()}},[]);return <dialog ref={ref} className="mdo-dialog" aria-label={label} onCancel={e=>{e.preventDefault();onClose()}}><div className="mdo-card">{children}</div></dialog>}
 function PremiumNote({premium}){return <div className="mdo-premium"><ShieldCheck size={17}/><span>{premium?'Incluido en tu MATCHTER Premium':'Incluido en MATCHTER Premium'}</span></div>}
 export function DossierCompletionOffer({stageNo,stageCount,completed,finished,offer,full,premium=false,loading=false,error='',onClose,onObtain}){
- const canObtain=offer?.download===true&&(offer.kind==='dossier'||offer.stageExportEnabled===true)
+ const canObtain=offer?.reservationEnabled===true&&offer?.available===true||offer?.download===true&&(offer.kind==='dossier'||offer.stageExportEnabled===true)
  return <OfferDialog label="Recepción conforme" onClose={onClose}>
  <div className="mdo-close-row"><button type="button" className="mdo-close" aria-label="Cerrar" onClick={onClose}><X size={20}/></button></div>
  <div className="mdo-success"><div className="mdo-success-icon"><CheckCircle2 size={35}/></div><h2>{finished?'¡Proyecto finalizado!':'¡Etapa '+stageNo+' finalizada!'}</h2><p>Recepción conforme registrada correctamente.</p><div className="mdo-progress"><i style={{width:(100*completed/stageCount)+'%'}}/></div><small>{completed} de {stageCount} etapas completadas</small></div>
@@ -19,7 +19,7 @@ export function DossierCompletionOffer({stageNo,stageCount,completed,finished,of
  {!finished&&<div className="mdo-wait"><div><FolderOpen size={20}/><b>¿Prefieres esperar por el expediente completo?</b></div><p>Al finalizar tu proyecto podrás obtener el expediente integral de tus {stageCount} etapas por tan solo:</p><strong>{full?.download?'Incluido':money(full?.amountCLP)}</strong><small>{premium?'Las descargas por etapa están incluidas en tu modalidad.':'Las descargas individuales tienen un valor de $4.990 por etapa.'}</small></div>}
  <PremiumNote premium={premium}/>
  <small className="mdo-note">Desde <b>Mis proyectos</b> puedes seleccionar cualquier etapa y {premium?'descargar su expediente sin costo adicional, o descargar el expediente completo.':'obtener su expediente de respaldo.'}</small>
- {loading&&<small role="status">Consultando tu expediente…</small>}{error&&<small role="alert">{error}</small>}{!loading&&!error&&!canObtain&&<small>{offer?.download?'Exportación específica por etapa en preparación.':'Compra aún no habilitada en esta versión de prueba.'}</small>}
+ {offer?.reservationEnabled&&!offer?.download&&<small>Orden de prueba disponible, sin cobro ni descarga automática.</small>}{loading&&<small role="status">Consultando tu expediente…</small>}{error&&<small role="alert">{error}</small>}{!loading&&!error&&!canObtain&&<small>{offer?.download?'Exportación específica por etapa en preparación.':'Compra aún no habilitada en esta versión de prueba.'}</small>}
  <button type="button" className="mdo-secondary" onClick={onClose}>{finished?'Cerrar':'Continuar sin adquirir'}</button>
  </OfferDialog>
 }

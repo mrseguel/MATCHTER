@@ -1,3 +1,4 @@
+import {reserveDossierTestOrder,cancelDossierTestOrder,listDossierTestOrders} from './dossierTestOrders.js'
 import {listStageEvidence,addStageEvidence,readStageEvidenceFile} from './stageEvidenceService.js'
 import {validateStageMessageScope,sameStageMessageScope,stageMessageMatchesContract} from './stageMessageScope.js'
 import {contractContext} from './projectContractDemo.js'
@@ -51,7 +52,7 @@ export function validateMessage(body){
  return {...ids,body:message,...(stage?{stage}:{})}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false,directStagePaymentsEnabled=false,stageMessagesEnabled=false,stageEvidenceEnabled=false}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false,directStagePaymentsEnabled=false,stageMessagesEnabled=false,stageEvidenceEnabled=false,dossierTestOrdersEnabled=false}){
  const stageCols=',m.stage_no AS "stageNo",m.agreement_version AS "agreementVersion",m.contract_revision AS "contractRevision"';
  const messageCols=cols+(stageMessagesEnabled?stageCols:'');
  async function actor(header,expected){
@@ -77,7 +78,10 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async review(header,query){const a=await actor(header,query.role);return readReviewDemo(db,a,id(query.requestId))},
   async changeReview(header,body){const a=await actor(header,body?.role);return changeReviewDemo(db,a,id(body.requestId),body)},
   async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);if(directStagePaymentsEnabled&&result.stagesAvailable&&result.contract?.paymentMode==='direct'){const payments=await readDirectStagePayments(db,a,rid);if(payments.agreementVersion===result.contract.agreementVersion&&payments.contractRevision===result.contract.revision&&payments.digest===result.contract.digest){result.events=[...result.events,...payments.cards].sort((x,y)=>x.createdAt.localeCompare(y.createdAt)||x.id.localeCompare(y.id));result.directStagePaymentsAvailable=true}}return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(stageMessagesEnabled&&result.stagesAvailable?{stageMessagesAvailable:true}:{}),...(stageEvidenceEnabled&&result.stagesAvailable?{stageEvidenceAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
-  async dossierOffers(header,query){if(!dossierEnabled)throw new AuthError(404,'Expedientes aún no disponibles');const a=await actor(header,query.role);return readDossierOffers(db,a,id(query.requestId),{zipEnabled})},
+  async dossierOffers(header,query){if(!dossierEnabled)throw new AuthError(404,'Expedientes aún no disponibles');const a=await actor(header,query.role);return readDossierOffers(db,a,id(query.requestId),{zipEnabled,reservationEnabled:dossierTestOrdersEnabled})},
+  async dossierTestOrders(header,query){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return listDossierTestOrders(db,await actor(header,query.role),id(query.requestId))},
+  async reserveDossierTestOrder(header,body){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return reserveDossierTestOrder(db,await actor(header,body?.role),id(body.requestId),body)},
+  async cancelDossierTestOrder(header,body){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return cancelDossierTestOrder(db,await actor(header,body?.role),id(body.requestId),body)},
   async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,stageMessagesEnabled,stageEvidenceEnabled,selection:parseDossierStageQuery(query)})},
   async dossierFile(header,query){if(!dossierEnabled||!zipEnabled)throw new AuthError(404,'Originales aún no disponibles');const a=await actor(header,query.role);return readProjectDossierFile(db,a,id(query.requestId),query.fileId,{claimsEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,stageMessagesEnabled,stageEvidenceEnabled,selection:parseDossierStageQuery(query)})},
   async claims(header,query){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,query.role);return listStageClaims(db,a,id(query.requestId))},
