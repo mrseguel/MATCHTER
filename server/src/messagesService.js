@@ -1,3 +1,6 @@
+import {validateStageMessageScope,sameStageMessageScope,stageMessageMatchesContract} from './stageMessageScope.js'
+import {contractContext} from './projectContractDemo.js'
+import {stageReady} from './projectStageDemo.js'
 import {parseDossierStageQuery} from './dossierStageScope.js'
 import {readDirectStagePayments,changeDirectStagePayment,readDirectStageReceipt} from './directStagePaymentService.js'
 import {readMyProjects} from './myProjectsService.js'
@@ -32,10 +35,11 @@ function readMessage(row){
  return {...row,kind:'text'}
 }
 export function validateMessage(body){
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['role','requestId','clientMessageId','body','request'].includes(k)))throw new AuthError(400,'Mensaje no válido')
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['role','requestId','clientMessageId','body','request','stage'].includes(k)))throw new AuthError(400,'Mensaje no válido')
  const ids={requestId:id(body.requestId),clientMessageId:id(body.clientMessageId)}
+ const stage=validateStageMessageScope(body.stage)
  if(body.request!==undefined){
-  if(body.body!==undefined)throw new AuthError(400,'Envía un mensaje o una solicitud, no ambos')
+  if(body.body!==undefined||stage)throw new AuthError(400,'Las solicitudes iniciales no se vinculan a etapas')
   const request=structuredRequest(body.request)
   const encoded=requestPrefix+JSON.stringify(request)
   if(encoded.length>3000)throw new AuthError(400,'Solicitud demasiado extensa')
@@ -43,10 +47,12 @@ export function validateMessage(body){
  }
  const message=typeof body.body==='string'?body.body.trim():''
  if(!message||message.length>3000||message.startsWith(requestPrefix))throw new AuthError(400,'Escribe un mensaje válido de 1 a 3000 caracteres')
- return {...ids,body:message}
+ return {...ids,body:message,...(stage?{stage}:{})}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false,directStagePaymentsEnabled=false}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false,directStagePaymentsEnabled=false,stageMessagesEnabled=false}){
+ const stageCols=',m.stage_no AS "stageNo",m.agreement_version AS "agreementVersion",m.contract_revision AS "contractRevision"';
+ const messageCols=cols+(stageMessagesEnabled?stageCols:'');
  async function actor(header,expected){
   const identity=await verifyIdentity(header)
   if(!PROFILE_ROLES.includes(expected))throw new AuthError(400,'Perfil no válido')
@@ -69,10 +75,10 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async changeCoordination(header,body){const a=await actor(header,body?.role);id(body.messageId);return changeCoordination(db,a,id(body.requestId),body)},
   async review(header,query){const a=await actor(header,query.role);return readReviewDemo(db,a,id(query.requestId))},
   async changeReview(header,body){const a=await actor(header,body?.role);return changeReviewDemo(db,a,id(body.requestId),body)},
-  async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);if(directStagePaymentsEnabled&&result.stagesAvailable&&result.contract?.paymentMode==='direct'){const payments=await readDirectStagePayments(db,a,rid);if(payments.agreementVersion===result.contract.agreementVersion&&payments.contractRevision===result.contract.revision&&payments.digest===result.contract.digest){result.events=[...result.events,...payments.cards].sort((x,y)=>x.createdAt.localeCompare(y.createdAt)||x.id.localeCompare(y.id));result.directStagePaymentsAvailable=true}}return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
+  async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);if(directStagePaymentsEnabled&&result.stagesAvailable&&result.contract?.paymentMode==='direct'){const payments=await readDirectStagePayments(db,a,rid);if(payments.agreementVersion===result.contract.agreementVersion&&payments.contractRevision===result.contract.revision&&payments.digest===result.contract.digest){result.events=[...result.events,...payments.cards].sort((x,y)=>x.createdAt.localeCompare(y.createdAt)||x.id.localeCompare(y.id));result.directStagePaymentsAvailable=true}}return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(stageMessagesEnabled&&result.stagesAvailable?{stageMessagesAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
   async dossierOffers(header,query){if(!dossierEnabled)throw new AuthError(404,'Expedientes aún no disponibles');const a=await actor(header,query.role);return readDossierOffers(db,a,id(query.requestId),{zipEnabled})},
-  async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,selection:parseDossierStageQuery(query)})},
-  async dossierFile(header,query){if(!dossierEnabled||!zipEnabled)throw new AuthError(404,'Originales aún no disponibles');const a=await actor(header,query.role);return readProjectDossierFile(db,a,id(query.requestId),query.fileId,{claimsEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,selection:parseDossierStageQuery(query)})},
+  async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,stageMessagesEnabled,selection:parseDossierStageQuery(query)})},
+  async dossierFile(header,query){if(!dossierEnabled||!zipEnabled)throw new AuthError(404,'Originales aún no disponibles');const a=await actor(header,query.role);return readProjectDossierFile(db,a,id(query.requestId),query.fileId,{claimsEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,stageMessagesEnabled,selection:parseDossierStageQuery(query)})},
   async claims(header,query){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,query.role);return listStageClaims(db,a,id(query.requestId))},
   async submitClaim(header,body){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,body?.role);return submitStageClaim(db,a,id(body.requestId),body)},
   async directStagePayments(header,query){if(!directStagePaymentsEnabled)throw new AuthError(404,'Registro de pagos aún no disponible');const a=await actor(header,query.role);return readDirectStagePayments(db,a,id(query.requestId))},
@@ -99,29 +105,33 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async history(header,query){const a=await actor(header,query.role),rid=await match(a,query.requestId)
    let before=null
    if(query.before!==undefined&&query.before!==''){before=id(query.before);const cursor=(await db.query('SELECT id FROM matchter.swipe_messages WHERE id=$1 AND request_id=$2',[before,rid])).rows[0];if(!cursor)throw new AuthError(404,'Mensaje no disponible')}
-   const rows=(await db.query('SELECT '+cols+' FROM matchter.swipe_messages m WHERE m.request_id=$1 AND ($3::uuid IS NULL OR (m.created_at,m.id)<(SELECT created_at,id FROM matchter.swipe_messages WHERE request_id=$1 AND id=$3)) ORDER BY m.created_at DESC,m.id DESC LIMIT 101',[rid,a.id,before])).rows
+   const rows=(await db.query('SELECT '+messageCols+' FROM matchter.swipe_messages m WHERE m.request_id=$1 AND ($3::uuid IS NULL OR (m.created_at,m.id)<(SELECT created_at,id FROM matchter.swipe_messages WHERE request_id=$1 AND id=$3)) ORDER BY m.created_at DESC,m.id DESC LIMIT 101',[rid,a.id,before])).rows
    const more=rows.length>100,items=rows.slice(0,100).reverse()
    return {messages:items.map(readMessage),hasMore:more}
   },
   async send(header,body){const a=await actor(header,body?.role),d=validateMessage(body),rid=await match(a,d.requestId)
    if(d.request?.kind==='quote'&&a.role!=='Cliente')throw new AuthError(403,'Solo el cliente puede solicitar una cotización')
+   if(d.stage&&!stageMessagesEnabled)throw new AuthError(404,'Mensajes por etapa aún no disponibles')
    const write=async(q)=>{
-   const row=(await q.query(`INSERT INTO matchter.swipe_messages(request_id,sender_profile_id,client_message_id,body)
+   const row=d.stage?(await q.query(`INSERT INTO matchter.swipe_messages(request_id,sender_profile_id,client_message_id,body,agreement_version,contract_revision,stage_no)
+    SELECT r.id,$2,$3,$4,$5,$6,$7 FROM matchter.swipe_requests r WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
+    ON CONFLICT(request_id,sender_profile_id,client_message_id) DO NOTHING RETURNING id,body,created_at AS "createdAt",true AS me,agreement_version AS "agreementVersion",contract_revision AS "contractRevision",stage_no AS "stageNo"`,[rid,a.id,d.clientMessageId,d.body,d.stage.agreementVersion,d.stage.contractRevision,d.stage.stageNo])).rows[0]:(await q.query(`INSERT INTO matchter.swipe_messages(request_id,sender_profile_id,client_message_id,body)
     SELECT r.id,$2,$3,$4 FROM matchter.swipe_requests r WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
     ON CONFLICT(request_id,sender_profile_id,client_message_id) DO NOTHING RETURNING id,body,created_at AS "createdAt",true AS me`,[rid,a.id,d.clientMessageId,d.body])).rows[0]
    if(row)return {message:readMessage(row)}
-   const saved=(await q.query('SELECT '+cols+' FROM matchter.swipe_messages m WHERE request_id=$1 AND sender_profile_id=$2 AND client_message_id=$3',[rid,a.id,d.clientMessageId])).rows[0]
+   const saved=(await q.query('SELECT '+messageCols+' FROM matchter.swipe_messages m WHERE request_id=$1 AND sender_profile_id=$2 AND client_message_id=$3',[rid,a.id,d.clientMessageId])).rows[0]
    if(!saved)throw new AuthError(404,'Conversación no disponible')
-   if(saved.body!==d.body)throw new AuthError(409,'El identificador corresponde a otro mensaje')
+   if(saved.body!==d.body||!sameStageMessageScope(saved,d.stage))throw new AuthError(409,'El identificador corresponde a otro mensaje')
    return {message:readMessage(saved)}
    }
+   if(d.stage){const tx=await db.connect();try{await tx.query('BEGIN');const {agreement,current}=await contractContext(tx,a,rid,true);if(!stageReady(current)||!stageMessageMatchesContract(d.stage,agreement,current))throw new AuthError(409,'La etapa o el contrato cambiaron');const result=await write(tx);await tx.query('COMMIT');return result}catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}}
    if(!d.request)return write(db)
    const tx=await db.connect()
    try{
     await tx.query('BEGIN')
     const ctx=await coordinationContext(tx,a,rid,true)
-    const saved=(await tx.query('SELECT '+cols+' FROM matchter.swipe_messages m WHERE request_id=$1 AND sender_profile_id=$2 AND client_message_id=$3',[rid,a.id,d.clientMessageId])).rows[0]
-    if(saved){if(saved.body!==d.body)throw new AuthError(409,'El identificador corresponde a otro mensaje');await tx.query('COMMIT');return {message:readMessage(saved)}}
+    const saved=(await tx.query('SELECT '+messageCols+' FROM matchter.swipe_messages m WHERE request_id=$1 AND sender_profile_id=$2 AND client_message_id=$3',[rid,a.id,d.clientMessageId])).rows[0]
+    if(saved){if(saved.body!==d.body||!sameStageMessageScope(saved,d.stage))throw new AuthError(409,'El identificador corresponde a otro mensaje');await tx.query('COMMIT');return {message:readMessage(saved)}}
     const flags=coordinationView(ctx)
     if(d.request.kind==='quote'?!flags.canQuote:!flags.canVisit)throw new AuthError(409,'Esta solicitud ya existe o la coordinación inicial está cerrada')
     if(d.request.kind==='visit'&&d.request.date&&d.request.time&&Date.parse(chileTime(d.request.date,d.request.time))<=Date.now())throw new AuthError(400,'Selecciona una fecha de visita futura')

@@ -83,3 +83,7 @@ API de expediente y originales admite stageNo, agreementVersion y contractRevisi
 ## Comprobantes y pagos externos en expedientes (QA)
 
 Reparación del borrador SQL 030, no aplicado. Cronología de pago informado, confirmado, observado y comprobante adjunto; estado documental de revisión exacta. Todo marcado PRUEBA, no conciliación bancaria. Originales privados con evento attach, hash y alcance exactos. Seis pruebas puras ejecutadas y sintaxis JS comprobada. Feature flag desactivado; pendientes Node/Neon, interfaz de registro de pagos, chats y evidencias de avance. No se altera diseño ni producción.
+
+## Comunicaciones explícitas por etapa (QA)
+
+Mensajes normales se conservan intactos. Un registro opcional desde Seguimiento permite enviar un mensaje a la misma conversación, ligado a una etapa elegida, con versión/revisión/digest validados bajo bloqueo de contrato formalizado. No autoasignar chats antiguos ni por fecha. Dedupe incluye alcance; exportación parcial consulta solo alcance exacto; integral conserva todos. En el chat se identifica el número de etapa; el expediente preserva fecha y autor por rol. Feature flag MATCHTER_STAGE_MESSAGES_QA_ENABLED desactivado; migración 032 borrador sin aplicar. Cinco pruebas puras de alcance y sintaxis de servidor ejecutadas; faltan pruebas de integración SQL, UI navegador y adjuntos fotográficos. No cambia las tarjetas aprobadas.

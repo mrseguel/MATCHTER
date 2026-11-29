@@ -83,15 +83,15 @@ export async function collectProjectDossier(q,actor,id,options={}){
  }
  // Shared messages in this exact match only. Structured requests are represented by a
  // readable label, not by internal JSON. Limit is explicit in coverage.
- const communications=scope?[]:(await q.query(`SELECT body,created_at AS "at",sender_profile_id AS "senderId" FROM matchter.swipe_messages
- WHERE request_id=$1 ORDER BY created_at,id LIMIT $2`,[id,MAX_ROWS+1])).rows
+ const stageMessagesEnabled=options.stageMessagesEnabled===true;
+ const communications=scope&&!stageMessagesEnabled?[]:(await q.query('SELECT body,created_at AS "at",sender_profile_id AS "senderId"'+(stageMessagesEnabled?',stage_no AS "stageNo",agreement_version AS "agreementVersion",contract_revision AS "contractRevision"':'')+' FROM matchter.swipe_messages WHERE request_id=$1'+(scope?' AND agreement_version=$3 AND contract_revision=$4 AND stage_no=$5':'')+' ORDER BY created_at,id LIMIT $2',scope?[id,MAX_ROWS+1,scope.agreementVersion,scope.contractRevision,scope.stageNo]:[id,MAX_ROWS+1])).rows
  for(const m of communications.slice(0,MAX_ROWS)){
   let body=cleanText(m.body)
   if(body.startsWith('MATCHTER_REQUEST_V1:')){
    try{const d=JSON.parse(body.slice('MATCHTER_REQUEST_V1:'.length));body=(d.kind==='quote'?'Solicitud de cotización':'Solicitud de visita')+(d.note?' · '+cleanText(d.note):'')+(d.date?' · '+cleanText(d.date):'')+(d.time?' '+cleanText(d.time):'')}
    catch{body='Solicitud estructurada no legible'}
   }
-  events.push(withShared({kind:'communication',at:iso(m.at),title:m.senderId===project.clientProfileId?'Cliente · Mensaje':'Prestador · Mensaje',detail:body,demo:false}))
+  events.push(withShared({kind:'communication',at:iso(m.at),title:m.senderId===project.clientProfileId?'Cliente · Mensaje':'Prestador · Mensaje',detail:body,demo:false,stageNo:m.stageNo??null,agreementVersion:m.agreementVersion??null,contractRevision:m.contractRevision??null}))
  }
  const cases=[]
  let claimCount=0,caseHistoryComplete=true
@@ -119,7 +119,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
  // Legacy release simulations are never counted as actual closure or payment.
  project.closureConfirmed=workflow.complete===true&&stages.length>0&&stages.every(s=>s.acceptedAt)
  const originals=zipEnabled?await listDossierOriginals(q,id,{...options,stageScope:scope}):{files:[],truncated:false,available:false}
- return buildProjectDossierRecord({project,access,asOf,scope,agreements,contracts,events,stages,cases,files:originals.files,coverage:{contracts:true,coordination:!scope&&coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,payments:paymentCoverage,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:!scope&&communications.length<=MAX_ROWS,attachments:originals.available&&!originals.truncated&&options.claimEvidenceEnabled===true&&options.inspectionFilesEnabled===true&&options.directStagePaymentsEnabled===true,closure:project.closureConfirmed}})
+ return buildProjectDossierRecord({project,access,asOf,scope,agreements,contracts,events,stages,cases,files:originals.files,coverage:{contracts:true,coordination:!scope&&coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,payments:paymentCoverage,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:(!scope||stageMessagesEnabled)&&communications.length<=MAX_ROWS,attachments:originals.available&&!originals.truncated&&options.claimEvidenceEnabled===true&&options.inspectionFilesEnabled===true&&options.directStagePaymentsEnabled===true,closure:project.closureConfirmed}})
 }
 export async function readProjectDossier(db,actor,id,options){
  const tx=await db.connect()
