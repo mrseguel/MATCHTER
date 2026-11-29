@@ -1,0 +1,3 @@
+## Pantalla de carga — casco aprobado
+
+Reemplaza exclusivamente el texto de carga en client/index.html. Recurso extraído de la imagen aprobada emblema_naranja_del_casco_minimalista.png, recortado al casco, reducido a 184×154 px para densidad 2x y convertido a naranja corporativo #FF5A00 con transparencia en tarjetas, ranuras y sonrisa; sin regeneración ni redibujo. Ancho visible CSS 72–92 px (aprox. 90 px en teléfono), centro de viewport blanco, sin texto visible, sin retraso artificial. Se conserva observador de montaje y transición existentes, pantalla de bienvenida y demás módulos. Validar visualmente en teléfono. El ícono de instalación no se modifica.
