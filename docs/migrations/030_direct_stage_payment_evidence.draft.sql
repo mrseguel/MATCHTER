@@ -28,13 +28,7 @@ CREATE TABLE IF NOT EXISTS matchter.project_direct_stage_receipts (
  filename text NOT NULL CHECK(char_length(filename) BETWEEN 1 AND 180),
  media_type text NOT NULL CHECK(media_type IN ('application/pdf','image/jpeg','image/png')),
  bytes bytea NOT NULL CHECK(octet_length(bytes) BETWEEN 1 AND 512000),
- sha256 text NOT NULL CHECK(sha256 ~ '^[a-f0-9]{64}
--- No UPDATE or DELETE grants; access must go through participant-scoped services.
-GRANT SELECT ON matchter.project_direct_stage_payment_events TO matchter_auth_app;
-GRANT INSERT(request_id,agreement_version,contract_revision,stage_no,actor_profile_id,event_key,action,payload) ON matchter.project_direct_stage_payment_events TO matchter_auth_app;
-GRANT USAGE ON SEQUENCE matchter.project_direct_stage_payment_events_event_id_seq TO matchter_auth_app;
-COMMIT;
-),
+ sha256 text NOT NULL CHECK(sha256 ~ '^[a-f0-9]{64}$'),
  created_at timestamptz NOT NULL DEFAULT now(),
  FOREIGN KEY(request_id,agreement_version,contract_revision) REFERENCES matchter.project_contract_demos(request_id,agreement_version,revision),
  UNIQUE(request_id,agreement_version,contract_revision,stage_no,sha256)

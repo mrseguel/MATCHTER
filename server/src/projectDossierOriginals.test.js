@@ -7,7 +7,7 @@ const opts={claimsEnabled:true,claimEvidenceEnabled:true,inspectionsEnabled:true
 const bytes=Buffer.from('fixture'),row={id,filename:'recibo.pdf',size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),createdAt:'2026-11-28T12:00:00Z',stageNo:1,agreementVersion:2,contractRevision:1,bytes}
 test('file identifier allows only known sources and a UUID',()=>{
  assert.deepEqual(parseDossierFileId('claim-'+id),{kind:'claim',id})
- for(const x of [id,'payment-'+id,'claim-../'+id,'claim-'+id+'x',null])assert.equal(parseDossierFileId(x),null)
+ for(const x of [id,'unknown-'+id,'claim-../'+id,'claim-'+id+'x',null])assert.equal(parseDossierFileId(x),null)
 })
 test('listing is project-scoped and only selected inspections are included',async()=>{
  const calls=[];const q={async query(sql,args){calls.push(sql);assert.deepEqual(args,[project]);assert.ok(sql.includes('c.request_id=$1'));const {bytes,...meta}=row;return {rows:[meta]}}}
@@ -20,3 +20,5 @@ test('original is checked against source and project, with integrity validation'
  assert.equal(await readDossierOriginal(q,project,'claim-'+id,{}),null)
  await assert.rejects(readDossierOriginal({async query(){return {rows:[{...row,sha256:'a'.repeat(64)}]}}},project,'claim-'+id,opts),/integridad/)
 })
+
+test('payment receipt requires linked attach event and exact stage scope',async()=>{const scope={stageNo:1,agreementVersion:2,contractRevision:1};const opts={directStagePaymentsEnabled:true,stageScope:scope};const q={async query(sql,args){assert.ok(sql.includes('EXISTS'));assert.ok(sql.includes('f.request_id=$1'));assert.deepEqual(args,[project,id,2,1,1]);return {rows:[row]}}};const f=await readDossierOriginal(q,project,'payment-'+id,opts);assert.equal(f.id,'payment-'+id);assert.equal(await readDossierOriginal(q,project,'payment-'+id,{}),null);assert.equal(await readDossierOriginal({async query(){return {rows:[{...row,stageNo:2}]}}},project,'payment-'+id,opts),null)})

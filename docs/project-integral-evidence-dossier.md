@@ -79,3 +79,7 @@ DossierOfferCards.jsx y dossierOffer.css contienen componentes separados para re
 ## Exportación individual por etapa — implementación QA
 
 API de expediente y originales admite stageNo, agreementVersion y contractRevision como selección indivisible; reautoriza cada solicitud por participante y derecho exacto, rechaza revisiones desactualizadas y limita reclamos, informes técnicos y archivos a ese alcance. El informe declara provisional/definitivo según recepción de ese alcance; conserva numeración original. Contrato compartido completo y chats generales sin etiqueta explícita quedan fuera del parcial (disponibles por separado o en el integral); no se atribuyen por fecha. Selector habilita PDF/ZIP por etapa si existe derecho activo y el módulo está habilitado. Pruebas puras del constructor ejecutadas (incluye aislamiento de etapas). Pendientes etiquetado de conversaciones, comprobantes de pagos directos, historial completo de revisiones, ejecución Node/Neon y QA visual. Sin checkout ni despliegue de producción.
+
+## Comprobantes y pagos externos en expedientes (QA)
+
+Reparación del borrador SQL 030, no aplicado. Cronología de pago informado, confirmado, observado y comprobante adjunto; estado documental de revisión exacta. Todo marcado PRUEBA, no conciliación bancaria. Originales privados con evento attach, hash y alcance exactos. Seis pruebas puras ejecutadas y sintaxis JS comprobada. Feature flag desactivado; pendientes Node/Neon, interfaz de registro de pagos, chats y evidencias de avance. No se altera diseño ni producción.

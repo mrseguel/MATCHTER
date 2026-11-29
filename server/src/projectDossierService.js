@@ -1,3 +1,4 @@
+import {dossierPaymentHistory} from './dossierPaymentHistory.js'
 import {dossierOffer} from './dossierCatalog.js'
 import {listDossierOriginals,readDossierOriginal} from './projectDossierOriginals.js'
 import {AuthError} from './identityAccounts.js'
@@ -49,12 +50,24 @@ export async function collectProjectDossier(q,actor,id,options={}){
  const contracts=(await q.query('SELECT agreement_version AS "agreementVersion",revision,mode,terms,digest,created_at AS "createdAt",client_signed_at AS "clientSignedAt",provider_signed_at AS "providerSignedAt" FROM matchter.project_contract_demos WHERE request_id=$1 ORDER BY agreement_version,revision',[id])).rows.map(r=>withShared({agreementVersion:r.agreementVersion,revision:r.revision,mode:r.mode,paymentMode:r.terms?.paymentMode||'legacy_demo',digest:r.digest,createdAt:iso(r.createdAt),clientSignedAt:iso(r.clientSignedAt),providerSignedAt:iso(r.providerSignedAt),clauses:r.terms?.clauses||[],demo:true}))
  const workflow=await readWorkflow(q,actor,id),events=(scope?[]:workflow.events||[]).map(e=>withShared({kind:targetKind[e.event?.target]||'stage',at:iso(e.createdAt),title:e.event?.title||e.body,detail:e.event?.detail||'',demo:true}))
  const stages=[]
+ let paymentCoverage=false
  if(workflow.stagesAvailable){
   const tracking=scopedTracking||await readStageDemo(q,actor,id)
+  let payments={}
+  if(options.directStagePaymentsEnabled===true&&tracking.paymentMode==='direct'){
+   const agreement=agreements.find(a=>a.version===tracking.agreementVersion)
+   if(agreement){
+    const args=scope?[id,scope.agreementVersion,scope.contractRevision,scope.stageNo]:[id];
+    const rows=(await q.query('SELECT agreement_version AS "agreementVersion",contract_revision AS "contractRevision",stage_no AS "stageNo",event_key AS "eventKey",action,payload,recorded_at AS "at" FROM matchter.project_direct_stage_payment_events WHERE request_id=$1'+(scope?' AND agreement_version=$2 AND contract_revision=$3 AND stage_no=$4':'')+' ORDER BY event_id LIMIT 10001',args)).rows;
+    const evidence=dossierPaymentHistory({agreement,revision:tracking.contractRevision,rows:rows.slice(0,10000),scope,asOf});
+    for(const e of evidence.events)events.push(withShared(e));
+    if(rows.length<=10000&&evidence.complete){payments=evidence.payments;paymentCoverage=true;}
+   }
+  }
   for(const t of tracking.stages||[]){
    if(scope&&t.stageNo!==scope.stageNo)continue;
    for(const e of t.history||[])events.push(withShared({kind:'stage',at:iso(e.at),title:({start:'Inicio de trabajos',progress:'Avance registrado',deliver:'Entrega notificada',accept:'Recepción conforme'})[e.action]||'Hito',detail:e.action==='progress'?String(e.progressPercent)+' %':'',stageNo:t.stageNo,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,demo:true}));
-   stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null}))
+   stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:payments[t.stageNo]|| (t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null)}))
   }
  }
  // Include the recorded coordination revisions, not private inspector conversations.
@@ -106,7 +119,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
  // Legacy release simulations are never counted as actual closure or payment.
  project.closureConfirmed=workflow.complete===true&&stages.length>0&&stages.every(s=>s.acceptedAt)
  const originals=zipEnabled?await listDossierOriginals(q,id,{...options,stageScope:scope}):{files:[],truncated:false,available:false}
- return buildProjectDossierRecord({project,access,asOf,scope,agreements,contracts,events,stages,cases,files:originals.files,coverage:{contracts:true,coordination:!scope&&coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:!scope&&communications.length<=MAX_ROWS,attachments:originals.available&&!originals.truncated&&options.claimEvidenceEnabled===true&&options.inspectionFilesEnabled===true,closure:project.closureConfirmed}})
+ return buildProjectDossierRecord({project,access,asOf,scope,agreements,contracts,events,stages,cases,files:originals.files,coverage:{contracts:true,coordination:!scope&&coordination.length<=MAX_ROWS,milestones:true,stages:workflow.stagesAvailable===true,payments:paymentCoverage,claims:claimsEnabled&&claimCount<=100,mediation:mediationEnabled&&claimCount<=100&&caseHistoryComplete,inspection:inspectionsEnabled&&claimCount<=100,communications:!scope&&communications.length<=MAX_ROWS,attachments:originals.available&&!originals.truncated&&options.claimEvidenceEnabled===true&&options.inspectionFilesEnabled===true&&options.directStagePaymentsEnabled===true,closure:project.closureConfirmed}})
 }
 export async function readProjectDossier(db,actor,id,options){
  const tx=await db.connect()
