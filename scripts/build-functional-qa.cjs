@@ -6,6 +6,7 @@ if(original.split(needle).length!==2)throw Error('Unexpected old functional buil
 const overlay=`const fsQA=require('node:fs'),modelQA='client/src/features/contracts/model.js';
 const generatedQA=fsQA.readFileSync(modelQA,'utf8');
 require('./overlay-functional-qa.cjs');
+fsQA.copyFileSync('.matchter-functional-source/scripts/khipu-sandbox-probe.mjs','scripts/khipu-sandbox-probe.mjs');
 const functionalQA=fsQA.readFileSync(modelQA,'utf8');
 const markerQA='export function documentTerms(';
 if(generatedQA.split(markerQA).length!==2||functionalQA.split(markerQA).length!==2||!generatedQA.includes('export const bothNotaryFeesPaid=')||!generatedQA.includes('export function payNotaryFee('))throw Error('Contract model integration mismatch');
