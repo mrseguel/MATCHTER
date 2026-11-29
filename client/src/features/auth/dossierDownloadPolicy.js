@@ -11,5 +11,5 @@ export function dossierDownloadAction(offers,selection='full',format='pdf'){
  const full=selection==='full',item=full?offers.full:offers.stages?.find(s=>s.stageNo===selection);
  if(!item||item.download!==true||!full&&item.stageExportEnabled!==true||format==='zip'&&item.zipEnabled!==true)return null;
  if(!full&&(!Number.isSafeInteger(selection)||selection<1||selection>50||![offers.agreementVersion,offers.contractRevision].every(n=>Number.isSafeInteger(n)&&n>0)))return null;
- return {label:full?'Descargar expediente integral':'Descargar expediente '+(item.edition==='definitive'?'definitivo':'provisional'),edition:item.edition==='definitive'?'definitive':'provisional',query:full?{}:{stageNo:selection,agreementVersion:offers.agreementVersion,contractRevision:offers.contractRevision},format};
+ return {label:full?'Descargar expediente integral':item.edition==='definitive'?'Descargar expediente definitivo':item.stageStatus==='not_started'?'Descargar antecedentes de la etapa':'Descargar expediente provisional',edition:item.edition==='definitive'?'definitive':'provisional',query:full?{}:{stageNo:selection,agreementVersion:offers.agreementVersion,contractRevision:offers.contractRevision},format};
 }

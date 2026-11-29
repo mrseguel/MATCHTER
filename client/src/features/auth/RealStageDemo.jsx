@@ -41,7 +41,7 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[accepted,setAccepted]=useState(false)
  const [celebration,setCelebration]=useState(null),[offers,setOffers]=useState(null),[offerError,setOfferError]=useState(''),[offerBusy,setOfferBusy]=useState(false),[showDossier,setShowDossier]=useState(null)
  const alive=useRef(false),saving=useRef(false),loading=useRef(false),seq=useRef(0)
- const access=useDossierAccess({client,role,requestId,enabled:context.dossierEnabled&&!!state,agreementVersion:state?.agreementVersion,contractRevision:state?.contractRevision,refreshKey:state?.stages.map(t=>[t.stageNo,t.acceptedAt,t.releasedAt].join(':')).join('|')});
+ const access=useDossierAccess({client,role,requestId,enabled:context.dossierEnabled&&!!state,agreementVersion:state?.agreementVersion,contractRevision:state?.contractRevision,refreshKey:state?.stages.map(t=>[t.stageNo,t.startedAt,t.deliveredAt,t.progressPercent>0,t.acceptedAt,t.releasedAt].join(':')).join('|')});
  const renderDownload=t=><DossierDownloadButtons client={client} role={role} requestId={requestId} offers={access.offers} selection={t.stageNo}/>;
  async function celebrate(r,s){
   setCelebration({stageNo:s.stageNo,stageCount:r.stages.length,completed:r.stages.filter(t=>r.paymentMode==='direct'?!!t.acceptedAt:!!(t.deliveredAt&&t.releasedAt)).length,finished:r.complete===true})
