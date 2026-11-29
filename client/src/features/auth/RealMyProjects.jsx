@@ -1,5 +1,6 @@
 import {ProjectStageDownloads} from './DossierPermanentAccess.jsx'
 import React,{useEffect,useRef,useState} from 'react'
+import {CheckCircle2,Clock3,Circle} from 'lucide-react'
 import {Overlay} from '../../approved/visual.js'
 import {MyProjects} from '../projects/MyProjects.jsx'
 import {messagesRequest} from './messagesApi.js'
@@ -13,7 +14,16 @@ import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
 import './realMyProjects.css'
 
 const threadOf=p=>({id:p.id,project:p.title,peerName:p.person,peerRole:p.peerRole})
-const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',stages:'Etapas y pagos',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
+const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',stages:'Etapas y pagos',progress:'Avances del proyecto',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
+function ProgressView({context,project,workflow}){
+ const [tracking,setTracking]=useState(null),[error,setError]=useState(''),[reload,setReload]=useState(0);
+ useEffect(()=>{let live=true;setError('');setTracking(null);if(workflow.stagesAvailable)messagesRequest(context.client,'stages',context.role,undefined,{requestId:project.id}).then(r=>{if(r.digest!==workflow.contract?.digest)throw Error('El contrato cambió. Actualiza el proyecto.');if(live)setTracking(r)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[context.client,context.role,project.id,workflow.contract?.digest,workflow.stagesAvailable,reload]);
+ const stages=tracking?.stages||[],direct=tracking?.paymentMode==='direct',accepted=t=>direct?!!t.acceptedAt:!!(t.deliveredAt&&t.fundedAt&&t.releasedAt),received=stages.filter(accepted).length;
+ const weighted=direct&&stages.length>0&&stages.every(t=>Number.isFinite(t.physicalPercent)&&Number.isFinite(t.progressPercent))&&Math.abs(stages.reduce((n,t)=>n+t.physicalPercent,0)-100)<.00001;
+ const physical=weighted?Math.round(stages.reduce((n,t)=>n+t.physicalPercent*t.progressPercent/100,0)*100)/100:null;
+ const completion=stages.length?Math.round(received/stages.length*100):0,percent=physical??completion;
+ return <section className="mp-root"><div className="mp-card"><div className="mp-row"><h3>Avance del proyecto</h3><button className="chip" onClick={()=>setReload(n=>n+1)}>Actualizar</button></div>{!workflow.stagesAvailable?<p className="mut">Disponible al formalizar el contrato.</p>:error?<p role="alert">{error}</p>:!tracking?<p role="status">Consultando avances…</p>:<><div className="mp-ringrow"><svg viewBox="0 0 100 100" width="92" height="92" aria-label={weighted?'Avance físico informado':'Etapas recibidas'}><circle cx="50" cy="50" r="42" stroke="#e6e9ef" strokeWidth="8" fill="none"/><circle cx="50" cy="50" r="42" stroke={tracking.complete?'#16934a':'var(--mp-navy-ink)'} strokeWidth="8" fill="none" strokeLinecap="round" strokeDasharray={264*percent/100+' 264'} transform="rotate(-90 50 50)"/><text x="50" y="56" fontSize="20" textAnchor="middle" fontWeight="600" fill="currentColor">{percent}%</text></svg><div><b>{weighted?'Avance físico informado':'Etapas recibidas conforme'}</b><span>{received} de {stages.length} etapas</span><span>{tracking.complete?'Proyecto recibido conforme':'Etapa actual: '+(tracking.currentStage??'Por registrar')}</span></div></div>{!weighted&&<small>Porcentaje de etapas recibidas, no una medición del avance físico.</small>}{tracking.demo&&<small>Registros de prueba; no acreditan ejecución ni pagos reales.</small>}</>}</div>{stages.map(t=>{const done=accepted(t),status=done?'Recibida conforme':t.deliveredAt?'Entrega notificada':t.startedAt?'En ejecución':direct?'Pendiente de inicio':t.fundedAt?'Depósito de prueba registrado':'Pendiente';const Icon=done?CheckCircle2:t.startedAt||t.deliveredAt?Clock3:Circle;return <article className="mp-card" key={t.stageNo}><div className="mp-row"><Icon color={done?'#16934a':'var(--mp-navy-ink)'} size={20}/><b style={{flex:1}}>Etapa {t.stageNo} · {t.title}</b></div><small>{status}</small><small>Entrega pactada: {t.date||'Por registrar'}</small>{Number.isFinite(t.progressPercent)&&<div className="mp-progress"><div><span>Avance informado</span><b>{t.progressPercent}%</b></div><div className="mp-bar"><i style={{width:t.progressPercent+'%',background:'#13202d'}}/></div></div>}{[['Inicio registrado',t.startedAt],['Entrega registrada',t.deliveredAt],['Recepción registrada',direct?t.acceptedAt:done?t.releasedAt:null]].filter(x=>x[1]).map(([label,value])=><small key={label}>{label}: {new Date(value).toLocaleString('es-CL')}</small>)}{Array.isArray(t.history)&&t.history.filter(e=>e.action==='progress').map((e,i)=><small key={i}>Avance informado: {e.progressPercent}% · {new Date(e.at).toLocaleString('es-CL')}</small>)}</article>})}</section>
+}
 function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  const [screen,setScreen]=useState(target),[workflow,setWorkflow]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[claimStage,setClaimStage]=useState(null)
  const alive=useRef(true),seq=useRef(0)
@@ -29,6 +39,7 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  {!workflow?(busy?<p role="status" className="mut">Cargando documentación…</p>:null):
  screen==='agreement'?<RealProjectAgreement context={context} project={project.title} standalone onAdvance={update}/>:
  screen==='contract'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone onAdvance={update}/>:
+ screen==='progress'?<ProgressView context={context} project={project} workflow={workflow}/>:
  screen==='stages'&&workflow.stagesAvailable&&workflow.contract?<RealStageDemo context={context} contract={workflow.contract} onAdvance={update} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/>:
  screen==='claims'&&workflow.claimsAvailable&&workflow.stagesAvailable?<StageClaimsPanel client={client} role={role} thread={thread} initialStage={claimStage} onBack={onBack}/>:
  screen==='review'&&workflow.complete&&workflow.contract?<RealProjectReview context={context} contract={workflow.contract} providerName={project.person} onSaved={update} onLater={onBack}/>:

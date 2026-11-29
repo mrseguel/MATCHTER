@@ -56,7 +56,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  <div><h3>{x.title}</h3><small>{peer}: {x.person}</small><small>{date(x.date)}</small></div>
  <div className="mp-row"><State p={x}/><b>{clp(x.amount)}</b></div><Progress p={x}/>
  <button className="mp-primary" onClick={()=>open(x.id)}>Ver proyecto <ChevronRight size={17}/></button>
- <div className="mp-actions"><button onClick={()=>open(x.id,'contract')}><FileText size={16}/> Contrato</button><button onClick={()=>{if(real&&x.canDossier)onOpen({t:'dossier',id:x.id,project:x});else open(x.id,'payments')}}><Files size={16}/> {x.canDossier?'Expediente':'Documentos'}</button></div>
+ <div className="mp-actions"><button onClick={()=>onOpen({t:'contract',id:x.id,project:x})}><FileText size={16}/> Contrato</button><button onClick={()=>real?onOpen({t:'progress',id:x.id,project:x}):open(x.id,'stages')}><ClipboardCheck size={16}/> Ver avances</button></div>
  </article>)}
  {real&&hasMore&&<button className="btn out" disabled={busy} onClick={onMore}>Cargar más proyectos</button>}{onPublic&&<button className="btn out" onClick={onPublic}>{role==='Cliente'?'Publicar o gestionar encargos públicos':'Explorar proyectos públicos'}</button>}
  </>:<>

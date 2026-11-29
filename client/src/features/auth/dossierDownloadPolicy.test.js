@@ -1,5 +1,5 @@
 import test from 'node:test'
-import {dossierDownloadAction,fullDossierBenefits} from './dossierDownloadPolicy.js'
+import {dossierSelection,dossierDownloadAction,fullDossierBenefits} from './dossierDownloadPolicy.js'
 const q={available:true,agreementVersion:2,contractRevision:3,full:{download:true,zipEnabled:true,edition:'provisional'},stages:[{stageNo:1,download:true,stageExportEnabled:true,zipEnabled:true,edition:'provisional',stageStatus:'not_started',progressPercent:0},{stageNo:2,download:true,stageExportEnabled:true,zipEnabled:true,edition:'definitive',progressPercent:100},{stageNo:3,download:false,stageExportEnabled:true,edition:'provisional'}]};
 const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('Expected '+JSON.stringify(b)+' got '+JSON.stringify(a))};
 test('download exists at zero progress and after reception',()=>{eq(dossierDownloadAction(q,1).label,'Descargar antecedentes de la etapa');eq(dossierDownloadAction(q,2).label,'Descargar expediente definitivo')});
@@ -10,3 +10,5 @@ test('downloads do not consume the grant',()=>{for(let i=0;i<100;i++)eq(dossierD
 test('approved copy explains progressive access and repeated downloads',()=>{eq(fullDossierBenefits[0],'Acceso a los expedientes de todas las etapas a medida que avanza tu proyecto.');eq(fullDossierBenefits[4],'Acceso permanente y descargas ilimitadas sin costo adicional.')});
 
 test('an initiated stage at zero percent still has a provisional dossier',()=>{eq(dossierDownloadAction({...q,stages:[{...q.stages[0],stageStatus:'in_progress'}]},1).label,'Descargar expediente provisional')})
+
+test('single stage collapses to full, and incorrect construction amounts fail closed',()=>{const full={kind:'dossier',amountCLP:4990,currency:'CLP',stageCount:1};const one={available:true,stageCount:1,full,stages:[{...full,stageNo:1,amountCLP:100000}]};eq(dossierSelection(one,'1').selection,'full');eq(dossierSelection(one,'full').item.amountCLP,4990);const three={available:true,stageCount:3,full:{...full,stageCount:3,amountCLP:7990},stages:[{...full,kind:'stage-dossier',stageCount:3,stageNo:1,amountCLP:100000},{...full,kind:'stage-dossier',stageCount:3,stageNo:2,amountCLP:4990,contractAmountCLP:200000}]};eq(dossierSelection(three,'1'),null);eq(dossierSelection(three,'2').item.amountCLP,4990);eq(dossierSelection(three,'full').item.amountCLP,7990)});

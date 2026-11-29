@@ -10,3 +10,11 @@ export function dossierOffer({project,stageNo}={}){
  if(n===1)return full;
  return {kind:'stage-dossier',scopeId:'stage:'+project.agreementVersion+':'+project.contractRevision+':'+stageNo,amountCLP:4990,currency:'CLP',available:available||project.acceptedStages.includes(stageNo),stageNo,stageCount:n,fullProjectPriceCLP:full.amountCLP,final:project.acceptedStages.includes(stageNo),edition:project.acceptedStages.includes(stageNo)?'definitive':'provisional',updatesIncluded:true};
 }
+
+// The contractual amount is metadata only. Never overwrite the authoritative offer price.
+export function stageDossierOffer({project,stage,status,download=false,zipEnabled=false,reservationEnabled=false}){
+ const offer=dossierOffer({project,stageNo:stage.stageNo});
+ return {...offer,stageNo:stage.stageNo,title:stage.title,stageStatus:status,progressPercent:stage.progressPercent??null,dueDate:stage.date,contractAmountCLP:stage.amount,accepted:project.acceptedStages.includes(stage.stageNo),download:download===true,zipEnabled:zipEnabled===true&&download===true,stageExportEnabled:true,reservationEnabled:reservationEnabled===true};
+}
+// Legacy demo releases include a client reception event, not a verified real payment.
+export const dossierReceptionAt=(tracking,stage)=>tracking.paymentMode==='direct'?stage.acceptedAt||null:stage.deliveredAt&&stage.fundedAt&&stage.releasedAt?stage.releasedAt:null;

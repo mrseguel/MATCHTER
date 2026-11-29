@@ -24,13 +24,13 @@ export function DossierCompletionOffer({stageNo,stageCount,completed,finished,of
  </OfferDialog>
 }
 export function DossierProvisionalOffer({offer,premium=false,onClose,onObtain}){
- const full=offer.kind==='dossier',canObtain=offer.download===true&&(full||offer.stageExportEnabled===true)
+ const full=offer.kind==='dossier',canObtain=offer.download===true&&(full||offer.stageExportEnabled===true)||offer.reservationEnabled===true&&offer.available===true
  return <OfferDialog label="Expediente provisional" onClose={onClose}>
  <div className="mdo-heading"><FolderOpen size={30}/><div><h2 className="mdo-provisional-title">Expediente de respaldo</h2><small>{full?'Proyecto completo':('Etapa '+offer.stageNo+' · '+offer.title)}</small></div></div><hr/>
  <div className="mdo-warning"><b><Clock size={20}/> Expediente provisional</b><p>{full?'Tu proyecto aún no ha finalizado.':'Esta etapa aún no ha finalizado.'} El expediente incluirá los antecedentes disponibles hasta la fecha y hora de su emisión.</p></div>
  <div className="mdo-updates"><CheckCircle2 size={25}/><div><b>Actualizaciones sin costo adicional</b><p>Podrás descargar el expediente actualizado y su versión definitiva una vez registrada la recepción conforme.</p></div></div><hr/>
  <div className="mdo-price"><div><small>{offer.download?'Derecho de descarga incluido':full?'Pago único por este proyecto':'Pago único por esta etapa'}</small><strong>{offer.download?'Sin costo adicional':money(offer.amountCLP)}</strong></div></div>
- <button type="button" className="mdo-primary" disabled={!canObtain} onClick={onObtain}>{offer.download?'Descargar expediente provisional':'Obtener expediente provisional'}</button>
- <PremiumNote premium={premium}/>{!canObtain&&<small>{offer.download?'Exportación específica por etapa en preparación.':'Compra aún no habilitada en esta versión de prueba.'}</small>}
+ <button type="button" className="mdo-primary" disabled={!canObtain} onClick={onObtain}>{offer.download?'Descargar expediente provisional':'Adquirir expediente'}</button>
+ <PremiumNote premium={premium}/>{offer.reservationEnabled&&!offer.download&&<small>Modo de prueba: se prepara una orden sin realizar cobros.</small>}{!canObtain&&<small>{offer.download?'Exportación específica por etapa en preparación.':'Compra aún no habilitada en esta versión de prueba.'}</small>}
  <button type="button" className="mdo-secondary" onClick={onClose}>Cancelar</button></OfferDialog>
 }

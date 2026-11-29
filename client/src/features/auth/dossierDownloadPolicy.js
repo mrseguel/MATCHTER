@@ -13,3 +13,13 @@ export function dossierDownloadAction(offers,selection='full',format='pdf'){
  if(!full&&(!Number.isSafeInteger(selection)||selection<1||selection>50||![offers.agreementVersion,offers.contractRevision].every(n=>Number.isSafeInteger(n)&&n>0)))return null;
  return {label:full?'Descargar expediente integral':item.edition==='definitive'?'Descargar expediente definitivo':item.stageStatus==='not_started'?'Descargar antecedentes de la etapa':'Descargar expediente provisional',edition:item.edition==='definitive'?'definitive':'provisional',query:full?{}:{stageNo:selection,agreementVersion:offers.agreementVersion,contractRevision:offers.contractRevision},format};
 }
+
+// Canonical selection and fail-closed display. Price still comes from the server.
+export function dossierSelection(offers,selection='full'){
+ if(offers?.available!==true||!Number.isSafeInteger(offers.stageCount)||offers.stageCount<1||offers.stageCount>50)return null;
+ const n=offers.stageCount,full=selection==='full'||n===1&&String(selection)==='1',stageNo=full?null:Number(selection);
+ if(!full&&(!Number.isSafeInteger(stageNo)||stageNo<1||stageNo>n||String(stageNo)!==String(selection)))return null;
+ const item=full?offers.full:offers.stages?.find(s=>s.stageNo===stageNo),price=full?(n===1?4990:n<=10?7990:n<=20?12990:19990):4990;
+ if(!item||item.kind!==(full?'dossier':'stage-dossier')||item.amountCLP!==price||item.currency!=='CLP'||item.stageCount!==n)return null;
+ return {selection:full?'full':String(stageNo),item};
+}

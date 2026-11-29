@@ -1,6 +1,6 @@
 import {stageDossierStatus} from './stageDossierStatus.js'
 import {dossierPaymentHistory} from './dossierPaymentHistory.js'
-import {dossierOffer} from './dossierCatalog.js'
+import {dossierOffer,stageDossierOffer,dossierReceptionAt} from './dossierCatalog.js'
 import {listDossierOriginals,readDossierOriginal} from './projectDossierOriginals.js'
 import {AuthError} from './identityAccounts.js'
 import {readDocumentGrants} from './documentEntitlements.js'
@@ -68,7 +68,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
   for(const t of tracking.stages||[]){
    if(scope&&t.stageNo!==scope.stageNo)continue;
    for(const e of t.history||[])events.push(withShared({kind:'stage',at:iso(e.at),title:({start:'Inicio de trabajos',progress:'Avance registrado',deliver:'Entrega notificada',accept:'Recepción conforme'})[e.action]||'Hito',detail:e.action==='progress'?String(e.progressPercent)+' %':'',stageNo:t.stageNo,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,demo:true}));
-   stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(t.acceptedAt),payment:payments[t.stageNo]|| (t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null)}))
+   stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(dossierReceptionAt(tracking,t)),payment:payments[t.stageNo]|| (t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null)}))
   }
  }
  // Include the recorded coordination revisions, not private inspector conversations.
@@ -162,10 +162,10 @@ export async function readDossierOffers(db,actor,id,{zipEnabled=false,reservatio
   if(!workflow.stagesAvailable||!workflow.contract||!workflow.agreement){await tx.query('COMMIT');return {available:false,reason:'Disponible después de formalizar el contrato.'}}
   const tracking=await readStageDemo(tx,actor,id)
   if(tracking.agreementVersion!==workflow.contract.agreementVersion||tracking.contractRevision!==workflow.contract.revision||tracking.digest!==workflow.contract.digest)fail(409,'El contrato cambió')
-  const stages=tracking.stages||[],acceptedStages=stages.filter(s=>!!s.acceptedAt).map(s=>s.stageNo)
+  const stages=tracking.stages||[],acceptedStages=stages.filter(s=>!!dossierReceptionAt(tracking,s)).map(s=>s.stageNo)
   const snapshot={id,stageCount:stages.length,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,acceptedStages,formal:true,final:tracking.complete===true&&acceptedStages.length===stages.length}
   const permission=stageNo=>documentPermissions({actor:{profileId:actor.id},project,document:{id:'stage:'+snapshot.agreementVersion+':'+snapshot.contractRevision+':'+stageNo,projectId:id,type:'stage-dossier',visibility:'shared',agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,stageNo},grants})
-  const result={available:true,demo:workflow.demo===true,checkoutEnabled:false,reservationEnabled,asOf:iso((await tx.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf),stageCount:snapshot.stageCount,acceptedStages,final:snapshot.final,agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,full:{...dossierOffer({project:snapshot}),reservationEnabled,download:access.download===true,zipEnabled:access.download===true&&zipEnabled},stages:stages.map(s=>({...dossierOffer({project:snapshot,stageNo:s.stageNo}),stageNo:s.stageNo,title:s.title,stageStatus:stageDossierStatus(s),progressPercent:s.progressPercent??null,dueDate:s.date,amountCLP:s.amount,accepted:acceptedStages.includes(s.stageNo),download:(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,zipEnabled:zipEnabled===true&&(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,stageExportEnabled:true,reservationEnabled})),premium:grants.some(g=>g.kind==='premium'&&g.scopeId===id&&g.profileId===actor.id&&g.status==='active'&&g.verified===true)}
+  const result={available:true,demo:workflow.demo===true,checkoutEnabled:false,reservationEnabled,asOf:iso((await tx.query('SELECT transaction_timestamp() AS "asOf"')).rows[0].asOf),stageCount:snapshot.stageCount,acceptedStages,final:snapshot.final,agreementVersion:snapshot.agreementVersion,contractRevision:snapshot.contractRevision,full:{...dossierOffer({project:snapshot}),reservationEnabled,download:access.download===true,zipEnabled:access.download===true&&zipEnabled},stages:stages.map(s=>stageDossierOffer({project:snapshot,stage:s,status:stageDossierStatus({...s,acceptedAt:dossierReceptionAt(tracking,s)}),download:(snapshot.stageCount===1?access:permission(s.stageNo)).download===true,zipEnabled,reservationEnabled})),premium:grants.some(g=>g.kind==='premium'&&g.scopeId===id&&g.profileId===actor.id&&g.status==='active'&&g.verified===true)}
   await tx.query('COMMIT');return result
  }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}
 }
