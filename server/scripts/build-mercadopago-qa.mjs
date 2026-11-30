@@ -19,12 +19,12 @@ export function assess(o,now=Date.now()){
  if(!o||o.id!==ID||!isTest(o.id)||o.external_reference!==REF||o.currency!=='CLP'||o.country_code!=='CHL'||o.type!=='online'||o.processing_mode!=='manual'||!amount(o.total_amount,'4990')||o.live_mode===true)return result('identity_not_verified')
  const payments=o.transactions?.payments
  if(o.status==='processed'&&o.status_detail==='accredited'&&amount(o.total_paid_amount,'4990')&&Array.isArray(payments)&&payments.length===1&&payments[0].status==='processed'&&payments[0].status_detail==='accredited'&&amount(payments[0].paid_amount,'4990'))return result('test_payment_confirmed',{sandboxOrderVerified:true})
- if(o.status!=='created'||o.status_detail!=='created')return result('not_open',{sandboxOrderVerified:true})
+ if(o.status!=='created'||(o.status_detail!==undefined&&o.status_detail!==null&&o.status_detail!=='created'))return result('not_open',{sandboxOrderVerified:true,providerStatus:['created','processed','processing','action_required','failed','canceled','refunded','expired'].includes(o.status)?o.status:'other',providerDetailPresent:o.status_detail!=null,providerDetail:['created','accredited','canceled','expired','in_process','waiting_capture','pending_review_manual','partially_refunded','refunded'].includes(o.status_detail)?o.status_detail:'other_or_missing'})
  if(o.total_paid_amount!==undefined&&!amount(o.total_paid_amount,'0'))return result('unexpected_paid_amount')
  if(payments!==undefined&&(!Array.isArray(payments)||payments.length!==0))return result('unexpected_transactions')
  if(o.expiration_time!==undefined&&o.expiration_time!=='P1D')return result('expiry_not_verified')
  const created=Date.parse(o.created_date)
- if(Number.isFinite(created)&&(now<created-300000||now>=created+86400000))return result('expired_or_invalid_time')
+ if(!Number.isFinite(created)||now<created-300000||now>=created+86400000)return result('expired_or_invalid_time',{createdDatePresent:Number.isFinite(created)})
  let u;try{u=new URL(o.checkout_url)}catch{return result('checkout_missing')}
  if(u.origin!==ORIGIN||u.pathname!==PATH||u.username||u.password||u.hash||u.searchParams.getAll('order_id').length!==1||u.searchParams.get('order_id')!==ID)return result('checkout_not_bound')
  // Official Checkout Pro Orders redirect example uses only order_id.
@@ -36,6 +36,7 @@ function localTest(){
  const o={id:ID,external_reference:REF,currency:'CLP',country_code:'CHL',type:'online',processing_mode:'manual',total_amount:'4990',status:'created',status_detail:'created',checkout_url:ORIGIN+PATH+'?order_id='+ID+'&opaque=example',expiration_time:'P1D',created_date:'2026-11-30T02:00:00Z'}
  const now=Date.parse('2026-11-30T02:10:00Z')
  const a=assess(o,now)
+ if(assess({...o,status_detail:undefined},now).status!=='test_order_ready')throw Error('optional detail fixture failed')
  if(a.status!=='test_order_ready'||a.checkoutUrl!==ORIGIN+PATH+'?order_id='+ID)throw Error('fixture failed')
  for(const bad of [{id:'ORD123'},{live_mode:true},{total_amount:'1'},{total_paid_amount:'4990'},{transactions:{payments:[{}]}},{status:'processed'},{status_detail:'accredited'},{checkout_url:'https://example.com/?order_id='+ID},{checkout_url:o.checkout_url+'&order_id='+ID},{created_date:'2026-11-28T00:00:00Z'}])if(assess({...o,...bad},now).checkoutUrl)throw Error('unsafe fixture')
  console.log('MP_QA_REDIRECT_SELF_TEST_OK')
