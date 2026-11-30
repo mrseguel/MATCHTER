@@ -1,4 +1,4 @@
 {
   "framework": "express",
-  "buildCommand": "node scripts/mercadopago-sandbox-probe.mjs --self-test && node scripts/mercadopago-orders-qa.mjs --self-test && if [ \"$VERCEL_ENV\" = preview ] && [ \"$VERCEL_GIT_COMMIT_REF\" = feat/mercadopago-connectivity-qa ]; then MATCHTER_MP_QA_CONFIRMED=yes node scripts/mercadopago-sandbox-probe.mjs --check && MATCHTER_MP_QA_CONFIRMED=yes node scripts/mercadopago-orders-qa.mjs --create-test-order; fi"
+  "buildCommand": "node scripts/build-mercadopago-qa.mjs"
 }
