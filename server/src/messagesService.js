@@ -1,4 +1,4 @@
-import {reserveDossierTestOrder,cancelDossierTestOrder,listDossierTestOrders} from './dossierTestOrders.js'
+import {reserveDossierTestOrder,cancelDossierTestOrder,listDossierTestOrders,selectDossierTestMethod} from './dossierTestOrders.js'
 import {listStageEvidence,addStageEvidence,readStageEvidenceFile} from './stageEvidenceService.js'
 import {validateStageMessageScope,sameStageMessageScope,stageMessageMatchesContract} from './stageMessageScope.js'
 import {contractContext} from './projectContractDemo.js'
@@ -81,6 +81,7 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async dossierOffers(header,query){if(!dossierEnabled)throw new AuthError(404,'Expedientes aún no disponibles');const a=await actor(header,query.role);return readDossierOffers(db,a,id(query.requestId),{zipEnabled,reservationEnabled:dossierTestOrdersEnabled})},
   async dossierTestOrders(header,query){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return listDossierTestOrders(db,await actor(header,query.role),id(query.requestId))},
   async reserveDossierTestOrder(header,body){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return reserveDossierTestOrder(db,await actor(header,body?.role),id(body.requestId),body)},
+  async selectDossierTestMethod(header,body){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return selectDossierTestMethod(db,await actor(header,body?.role),id(body.requestId),body)},
   async cancelDossierTestOrder(header,body){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return cancelDossierTestOrder(db,await actor(header,body?.role),id(body.requestId),body)},
   async dossier(header,query){if(!dossierEnabled)throw new AuthError(404,'Expediente aún no disponible');const a=await actor(header,query.role);return readProjectDossier(db,a,id(query.requestId),{claimsEnabled,mediationEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,stageMessagesEnabled,stageEvidenceEnabled,selection:parseDossierStageQuery(query)})},
   async dossierFile(header,query){if(!dossierEnabled||!zipEnabled)throw new AuthError(404,'Originales aún no disponibles');const a=await actor(header,query.role);return readProjectDossierFile(db,a,id(query.requestId),query.fileId,{claimsEnabled,inspectionsEnabled,zipEnabled,claimEvidenceEnabled,inspectionFilesEnabled,directStagePaymentsEnabled,stageMessagesEnabled,stageEvidenceEnabled,selection:parseDossierStageQuery(query)})},
