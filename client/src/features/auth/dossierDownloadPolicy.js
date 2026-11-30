@@ -23,3 +23,8 @@ export function dossierSelection(offers,selection='full'){
  if(!item||item.kind!==(full?'dossier':'stage-dossier')||item.amountCLP!==price||item.currency!=='CLP'||item.stageCount!==n)return null;
  return {selection:full?'full':String(stageNo),item};
 }
+
+// Approved compact offer. Only canonical server-priced selections may be acquired.
+export const compactDossierBenefits=Object.freeze(['Contratos, acuerdos y conversaciones (historial de chats).','Avances, pagos y evidencias.','Expedientes por etapa y expediente final.','Acceso permanente y actualizaciones ilimitadas.']);
+export function dossierStageChoices(offers){return offers?.stageCount>1&&Array.isArray(offers.stages)?offers.stages.map(s=>dossierSelection(offers,String(s.stageNo))).filter(Boolean):[];}
+export function matchesReservedDossier(order,offers,selection){const selected=dossierSelection(offers,selection);return !!selected&&!!order&&typeof order.id==='string'&&order.kind===selected.item.kind&&order.scopeId===selected.item.scopeId&&order.amountCLP===selected.item.amountCLP&&order.currency==='CLP'&&order.stageCount===offers.stageCount&&order.agreementVersion===offers.agreementVersion&&order.contractRevision===offers.contractRevision&&order.environment==='sandbox'&&order.state==='reserved'&&order.realPayment===false&&order.downloadGranted===false;}

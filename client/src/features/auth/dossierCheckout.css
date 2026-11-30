@@ -1,0 +1,23 @@
+/* Scoped to approved compact dossier offer and independent payment dialog. */
+.mdx-offer,.mdx-pay{display:flex;flex-direction:column;gap:12px;min-width:0;font-size:14px;line-height:1.4}
+.mdx-offer h3,.mdx-offer p,.mdx-pay h3{margin:0;line-height:1.35}
+.mdx-offer hr,.mdx-pay hr{width:100%;border:0;border-top:1px solid var(--line,#e1e5e9);margin:0}
+.mdx-heading{display:flex;align-items:center;gap:12px}.mdx-heading>svg{flex:none}.mdx-heading>div{min-width:0}.mdx-heading h3{font-size:17px;font-weight:700}
+.mdx-price{display:flex;align-items:center;justify-content:space-between;gap:12px}.mdx-price strong{font-size:24px;font-weight:750;white-space:nowrap}.mdx-price small{display:block;color:var(--mut,#66717c);font-size:12px}
+.mdx-benefits{display:grid;gap:8px}.mdx-benefits>div{display:flex;align-items:flex-start;gap:8px;font-size:13px}.mdx-benefits svg{flex:none;margin-top:1px}
+.mdx-offer .mdx-primary,.mdx-pay .mdx-primary,.mdx-offer .mdx-secondary{width:100%;min-height:44px;border-radius:11px;padding:11px 8px;font:inherit;font-weight:650;cursor:pointer;box-sizing:border-box}
+.mdx-offer .mdx-primary,.mdx-pay .mdx-primary{background:#13202d;color:#fff;border:1px solid #13202d}.mdx-offer .mdx-secondary{background:transparent;color:var(--mp-navy-ink,#13202d);border:1px solid currentColor}
+.mdx-offer button:disabled,.mdx-pay button:disabled{opacity:.55;cursor:default}.mdx-premium{display:flex;align-items:center;justify-content:center;gap:6px;color:#b96b12;font-size:12px;font-weight:600}
+.mdx-offer .mdx-select{box-sizing:border-box;width:100%;min-height:44px;border:1px solid var(--line,#dce1e6);border-radius:10px;padding:9px;background:var(--card,#fff);color:inherit;font:inherit}
+.mdx-pay-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(450px,calc(100% - 28px));max-height:calc(100dvh - 28px);border:0;border-radius:20px;padding:0;overflow:auto;background:#fff;color:#13202d;color-scheme:light;box-shadow:0 16px 60px #0005}
+.mdx-pay-dialog::backdrop{background:#13202daa}.mdx-pay{padding:18px;gap:12px;color:#13202d;font-family:system-ui,sans-serif}.mdx-pay header{display:flex;align-items:center;justify-content:space-between;gap:8px}.mdx-pay h3{font-size:19px;font-weight:750}
+.mdx-pay .mdx-close,.mdx-pay .mdx-link{background:transparent;border:0;color:#66717c;font:inherit;cursor:pointer}.mdx-pay .mdx-close{min-width:36px;min-height:36px;display:grid;place-items:center;padding:0}.mdx-pay .mdx-link{padding:6px;font-size:13px;text-align:center}
+.mdx-pay-summary{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:4px 0 8px}.mdx-pay-summary strong{font-size:28px;line-height:1.25}.mdx-pay small{color:#66717c;font-size:12px}.mdx-pay-label{font-size:13px}
+.mdx-methods{display:grid;gap:9px}.mdx-pay .mdx-method{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:10px;min-height:74px;padding:11px;border:2px solid #dce1e6;border-radius:12px;background:#fff;color:#13202d;cursor:pointer;font:inherit}
+.mdx-pay .mdx-method.is-selected{border-color:#13202d;background:#f1f5f9}.mdx-pay .mdx-method input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.mdx-pay .mdx-method:focus-within{outline:2px solid #59718c;outline-offset:2px}
+.mdx-mark{display:grid;place-items:center;width:40px;height:40px;border:1px solid #dce1e6;background:#fff;border-radius:9px;flex:none}.mdx-method-copy{display:grid;gap:4px;flex:1;min-width:0}.mdx-method-copy strong{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}
+.mdx-method-copy .mw-provider-logo{display:inline-flex;align-items:center;justify-content:center;width:46px;height:22px;flex:none;overflow:hidden;background:transparent;border:0;padding:0}.mdx-method-copy .mw-provider-logo img{display:block;width:100%;height:100%;max-width:46px;max-height:22px;object-fit:contain}.mdx-method-copy .mw-provider-logo svg{width:16px;height:16px}
+.mdx-tick{width:24px;height:24px;flex:none;box-sizing:border-box;border:2px solid #a5adb7;border-radius:50%;display:grid;place-items:center}.is-selected .mdx-tick{background:#13202d;color:#fff;border-color:#13202d}
+.mdx-pay .mdx-warning{background:#fff2e6;color:#744000;padding:9px;border-radius:9px}.mdx-security{display:flex;justify-content:center;align-items:center;gap:5px;color:#66717c}.mdx-pay .mdx-test{text-align:center;font-size:11px}.mdx-pay [role=alert]{color:#b42318}
+@media(max-width:350px){.mdx-pay{padding:12px}.mdx-pay .mdx-method{gap:7px;padding:8px}.mdx-mark{width:32px;height:32px}}
+[data-matchter-theme=dark] .mdx-offer .mdx-secondary{color:#b7c9fa}

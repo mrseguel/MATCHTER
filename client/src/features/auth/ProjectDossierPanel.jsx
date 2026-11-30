@@ -1,41 +1,34 @@
-import {FullDossierOffer} from './DossierPermanentAccess.jsx'
-import {dossierSelection} from './dossierDownloadPolicy.js'
+import React,{useEffect,useRef,useState} from 'react'
+import {FolderOpen,Check,ShieldCheck} from 'lucide-react'
+import {compactDossierBenefits,dossierSelection,dossierStageChoices} from './dossierDownloadPolicy.js'
 import {downloadAuthorizedDossier} from './dossierDownload.js'
 import {DossierTestOrderPanel} from './DossierTestOrderPanel.jsx'
-import {DossierProvisionalOffer} from './DossierOfferCards.jsx'
-import React,{useEffect,useState} from 'react'
-import {FolderOpen,Download,Clock,ShieldCheck,CheckCircle2} from 'lucide-react'
 import {messagesRequest} from './messagesApi.js'
-export function ProjectDossierPanel({client,role,requestId,access,compact=false,initialSelection='full'}){
- const [provisionalOpen,setProvisionalOpen]=useState(false),[offerRevision,setOfferRevision]=useState(0)
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[offers,setOffers]=useState(null),[offerError,setOfferError]=useState(''),[selected,setSelected]=useState(String(initialSelection))
- useEffect(()=>{let live=true;setOffers(null);setOfferError('');setSelected(String(initialSelection));messagesRequest(client,'dossier/offers',role,undefined,{requestId}).then(q=>{if(live)setOffers(q)}).catch(e=>{if(live)setOfferError(e.message)});return()=>{live=false}},[client,role,requestId,initialSelection,offerRevision])
- const validSelection=dossierSelection(offers,selected),selection=validSelection?.selection||selected,chosen=validSelection?.item
- const rights=chosen
- const scopeAvailable=selection==='full'||chosen?.stageExportEnabled===true
- const canDownload=rights?.download===true&&scopeAvailable
- async function download(format='pdf',view=false,forceFull=false){
-  if(busy||(!forceFull&&!canDownload)||forceFull&&offers?.full?.download!==true||format==='zip'&&rights?.zipEnabled!==true)return
-  setBusy(true);setError('')
-  try{
-   await downloadAuthorizedDossier({client,role,requestId,offers,selection:forceFull||selection==='full'?'full':Number(selection),format,view})
-  }catch(e){setError(e.message)}finally{setBusy(false)}
- }
- const acquire=()=>{if(offers?.reservationEnabled)document.getElementById('dossier-order-'+requestId)?.scrollIntoView({block:'nearest'});else setOfferError('La contratación aún no está habilitada en esta beta.')};
- const acquired=offers?.full?.download===true&&!!dossierSelection(offers,'full');
- return <section className={compact?'mp-dossier':'card ct-form'}><div className="row" style={{gap:12,alignItems:'center'}}><FolderOpen size={36} color="#e88821"/><div><h3>Expediente integral de respaldo</h3><p className="mut">La historia documental de tu proyecto.</p></div></div>
- {acquired?<><button type="button" className="btn" style={{background:'#13202d',color:'#fff'}} disabled={busy} onClick={()=>download('pdf',true,true)}>{busy?'Abriendo expediente…':'Ver expediente'}</button>{error&&<p role="alert">{error}</p>}</>:<> 
- {selection==='full'&&<FullDossierOffer nested offers={offers} onAcquire={acquire}/>}
- {offers?.available&&<div style={{display:'grid',gap:9}}>{offers.stageCount>1&&<><div style={{display:'grid',gap:4}}><b>¿Solo necesitas una etapa?</b><p className="mut">Puedes adquirir el expediente de una etapa específica por $4.990, sin necesidad de comprar el expediente completo.</p></div><label>Seleccionar expediente<select disabled={busy} value={selection} onChange={e=>setSelected(e.target.value)}><option value="full">Proyecto completo · {offers.stageCount} etapas</option>{offers.stages.map(s=><option key={s.stageNo} value={s.stageNo}>Etapa {s.stageNo} · {s.title}</option>)}</select></label></>}
- {offers.available&&!chosen&&<small role="alert">No se pudo verificar el precio del expediente. Actualiza la página antes de continuar.</small>}
- {chosen&&!canDownload&&<>{selection!=='full'&&<div className="row sp"><span>Valor del expediente</span><b>{'$'+chosen.amountCLP.toLocaleString('es-CL')}</b></div>}
- {chosen.edition==='provisional'?<div style={{background:'#fff2e6',color:'#744000',borderRadius:10,padding:12,display:'grid',gap:6}}><b style={{display:'flex',gap:7,alignItems:'center'}}><Clock size={18}/> {chosen.stageStatus==='not_started'?'Antecedentes de la etapa · pendiente de inicio':'Expediente provisional'}</b><small>{chosen.stageStatus==='not_started'?'Incluye lo pactado para esta etapa: trabajos, fecha de entrega, monto, especificaciones disponibles y comunicaciones vinculadas.':(selection==='full'?'Tu proyecto aún no ha finalizado.':'Esta etapa aún no ha finalizado.')+' El expediente contiene los antecedentes disponibles hasta la fecha y hora de emisión.'}</small><small>Podrás descargar sus actualizaciones y su versión definitiva tras la recepción conforme, sin costo adicional.</small></div>:<div style={{display:'flex',gap:7,alignItems:'center',color:'#16934a'}}><CheckCircle2 size={18}/> Expediente definitivo · Recepción conforme</div>}
- {offers.premium&&<small style={{display:'flex',gap:6,alignItems:'center',color:'#a65200'}}><ShieldCheck size={17}/> Incluido en MATCHTER Premium</small>}
- </>}</div>}{offerError&&<small role="status">{offerError}</small>}
- {canDownload?<><button className="btn" style={{background:'#13202d'}} disabled={busy} onClick={()=>download('pdf',true)}>{busy?'Abriendo expediente…':'Ver expediente de la etapa'}</button>{rights?.zipEnabled===true&&<button className="btn out" disabled={busy} onClick={()=>download('zip')}><Download size={18}/> Descargar expediente y originales (ZIP)</button>}</>:<p className="mut">{rights?.download&&!scopeAvailable?'Tu derecho está reconocido. La exportación específica por etapa está en preparación.':chosen?offers?.reservationEnabled?'Puedes adquirir el expediente en modo de prueba.':'Compra individual aún no habilitada en esta versión de prueba.':'Disponible con Premium o contratando el expediente individual.'} Puedes seguir consultando los documentos compartidos de tu proyecto.</p>}
- {chosen&&offers?.reservationEnabled&&!canDownload&&<div id={'dossier-order-'+requestId}><DossierTestOrderPanel client={client} role={role} requestId={requestId} offers={offers} chosen={chosen} selected={selection} onIncluded={()=>setOfferRevision(n=>n+1)}/></div>}
- {chosen?.edition==='provisional'&&!canDownload&&<button type="button" className="btn" style={{background:'#13202d',color:'#fff'}} onClick={()=>setProvisionalOpen(true)}>Ver detalles del expediente provisional</button>}
- {provisionalOpen&&chosen&&<DossierProvisionalOffer offer={chosen} premium={offers?.premium===true} onClose={()=>setProvisionalOpen(false)} onObtain={()=>{setProvisionalOpen(false);if(canDownload)download('pdf');else acquire()}}/>}
- {error&&<p role="alert">{error}</p>}</>}
+import './dossierCheckout.css'
+const money=n=>'$'+n.toLocaleString('es-CL')
+export function ProjectDossierPanel({client,role,requestId,compact=false,initialSelection='full'}){
+ const [offers,setOffers]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[stage,setStage]=useState(''),[checkout,setCheckout]=useState(null),[revision,setRevision]=useState(0),[notice,setNotice]=useState('')
+ const running=useRef(false)
+ useEffect(()=>{let live=true;setOffers(null);setError('');setStage('');setCheckout(null);setNotice('');messagesRequest(client,'dossier/offers',role,undefined,{requestId}).then(q=>{if(!live)return;setOffers(q);const choices=dossierStageChoices(q);setStage(choices.find(x=>x.selection===String(initialSelection))?.selection||choices[0]?.selection||'')}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[client,role,requestId,initialSelection,revision])
+ const full=dossierSelection(offers,'full')?.item,choices=dossierStageChoices(offers),individual=choices.find(x=>x.selection===stage)?.item,selected=dossierSelection(offers,checkout??'full')
+ const included=full?.download===true
+ const available=offers?.reservationEnabled===true
+ async function view(selection){const q=dossierSelection(offers,selection);if(running.current||!q?.item.download||q.selection!=='full'&&!q.item.stageExportEnabled)return;running.current=true;setBusy(true);setError('');try{await downloadAuthorizedDossier({client,role,requestId,offers,selection:q.selection==='full'?'full':Number(q.selection),format:'pdf',view:true})}catch(e){setError(e.message)}finally{running.current=false;setBusy(false)}}
+ function acquire(selection){const q=dossierSelection(offers,selection);if(!q||q.item.download||!available||!q.item.available)return;setNotice('');setCheckout(q.selection)}
+ return <section className={(compact?'mp-dossier':'card ct-form')+' mdx-offer'} aria-label="Expediente integral de respaldo">
+ <div className="mdx-heading"><FolderOpen size={36} color="#e88821"/><div><h3>Expediente integral de respaldo</h3><p className="mut">La historia documental de tu proyecto.</p></div></div>
+ {included?<button type="button" className="mdx-primary" disabled={busy} onClick={()=>view('full')}>Ver expediente</button>:!offers?<p className="mut" role="status">{error?'No se pudo consultar el expediente.':'Consultando expediente…'}</p>:!offers.available?<p className="mut">{offers.reason||'Disponible después de formalizar el contrato.'}</p>:!full?<p role="alert">No se pudo verificar el precio del expediente.</p>:<>
+ <hr/><div className="mdx-price"><div><b>Proyecto completo</b><small>{offers.stageCount} {offers.stageCount===1?'etapa':'etapas'} · Pago único</small></div><strong>{money(full.amountCLP)}</strong></div>
+ <div className="mdx-benefits">{compactDossierBenefits.map(text=><div key={text}><Check size={17} color="#16934a"/><span>{text}</span></div>)}</div>
+ <button type="button" className="mdx-primary" disabled={busy||!available||!full.available} onClick={()=>acquire('full')}>Adquirir expediente</button>
+ <div className="mdx-premium"><ShieldCheck size={17}/> Incluido en MATCHTER Premium</div>
+ {offers.stageCount>1&&<><hr/><div><b>¿Solo necesitas una etapa?</b><p className="mut">Adquiere únicamente el respaldo de la etapa que necesitas.</p></div>
+ <select className="mdx-select" aria-label="Seleccionar etapa" value={stage} disabled={busy||!choices.length} onChange={e=>setStage(e.target.value)}>{choices.map(({selection,item})=><option key={selection} value={selection}>Etapa {item.stageNo} · {item.title}</option>)}</select>
+ {individual?<><div className="mdx-price"><small>Valor por etapa</small><strong>{individual.download?'Incluido':money(individual.amountCLP)}</strong></div><button type="button" className="mdx-secondary" disabled={busy||(!individual.download&&(!available||!individual.available))||individual.download&&!individual.stageExportEnabled} onClick={()=>individual.download?view(stage):acquire(stage)}>{individual.download?'Ver expediente de la etapa':'Adquirir etapa'}</button></>:<small role="alert">No se pudo verificar el precio de esta etapa.</small>}</>}
+ {!available&&<small className="mut">La contratación aún no está habilitada en esta beta.</small>}
+ {notice&&<small role="status">{notice}</small>}
+ </>}
+ {error&&<><small role="alert">{error}</small>{!offers&&<button type="button" className="mdx-secondary" onClick={()=>setRevision(n=>n+1)}>Reintentar</button>}</>}
+ {checkout!==null&&selected&&!selected.item.download&&available&&<DossierTestOrderPanel key={requestId+':'+checkout} client={client} role={role} requestId={requestId} offers={offers} chosen={selected.item} selected={selected.selection} onClose={()=>setCheckout(null)} onSelected={provider=>{setCheckout(null);setNotice('Medio seleccionado: '+provider+'. Pago aún no iniciado.')}} onIncluded={()=>{setCheckout(null);setRevision(n=>n+1)}}/>}
  </section>
 }
