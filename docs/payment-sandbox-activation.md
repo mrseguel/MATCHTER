@@ -39,3 +39,7 @@ No se encontró un conector directo para administrar estas cuentas desde la sesi
 ## Selección de medio en expediente beta
 
 La reserva individual permanece en sandbox y puede seleccionar Khipu o Mercado Pago usando el selector Wallet aprobado. POST dossier/test-orders/method valida identidad, contrato vigente, alcance, precio de catálogo y pertenencia exacta de la orden; actualiza exclusivamente selected_provider y devuelve checkoutCreated:false/paymentStatus:not_started. No crea pago, no acepta afirmaciones de pago del cliente ni concede descargas. Credenciales de Mercado Pago aún no configuradas. La conexión externa deberá quedar en entorno aislado con verificación previa.
+
+## QA externo de expediente
+
+Laboratorio aislado `matchter_payment_qa` con reserva sintética de 3 etapas, $7.990, Khipu DemoBank, sin notificaciones ni acceso a datos de la beta. El script exige Preview, rol restringido, banco demo único, referencia fija y merchant exacto; registra creation_unknown antes del despacho y nunca repite POST ambiguo. La conciliación solo consulta la pasarela y no crea derechos. Mercado Pago requiere credenciales de prueba, vendedor y comprador de prueba y preflight independiente antes de habilitar POST.
