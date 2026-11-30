@@ -21,3 +21,5 @@
 .mdx-pay .mdx-warning{background:#fff2e6;color:#744000;padding:9px;border-radius:9px}.mdx-security{display:flex;justify-content:center;align-items:center;gap:5px;color:#66717c}.mdx-pay .mdx-test{text-align:center;font-size:11px}.mdx-pay [role=alert]{color:#b42318}
 @media(max-width:350px){.mdx-pay{padding:12px}.mdx-pay .mdx-method{gap:7px;padding:8px}.mdx-mark{width:32px;height:32px}}
 [data-matchter-theme=dark] .mdx-offer .mdx-secondary{color:#b7c9fa}
+
+.mdx-download-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.mdx-download-head h2{font-size:19px;font-weight:750}.mdx-download-summary{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:4px 0}.mdx-download-icon{position:relative;color:#e88821;display:grid;place-items:center;width:48px;height:44px}.mdx-download-icon svg+svg{position:absolute;right:0;bottom:0;background:#fff;border-radius:50%}.mdo-card .mdx-download-description{font-size:13px;line-height:1.5}.mdo-card .mdx-download-cta{display:flex;justify-content:center;align-items:center;gap:7px;min-height:44px}

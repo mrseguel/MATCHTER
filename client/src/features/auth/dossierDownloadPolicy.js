@@ -25,6 +25,14 @@ export function dossierSelection(offers,selection='full'){
 }
 
 // Approved compact offer. Only canonical server-priced selections may be acquired.
-export const compactDossierBenefits=Object.freeze(['Contratos, acuerdos y conversaciones (historial de chats).','Avances, pagos y evidencias.','Expedientes por etapa y expediente final.','Acceso permanente y actualizaciones ilimitadas.']);
+export const compactDossierBenefits=Object.freeze(['Contratos, acuerdos y conversaciones (historial de chats).','Avances, pagos y evidencias.','Expedientes actualizados durante la ejecución de cada etapa.','Expedientes definitivos por cada etapa finalizada.','Expediente integral al finalizar el proyecto.','Acceso permanente y descargas ilimitadas.']);
 export function dossierStageChoices(offers){return offers?.stageCount>1&&Array.isArray(offers.stages)?offers.stages.map(s=>dossierSelection(offers,String(s.stageNo))).filter(Boolean):[];}
 export function matchesReservedDossier(order,offers,selection){const selected=dossierSelection(offers,selection);return !!selected&&!!order&&typeof order.id==='string'&&order.kind===selected.item.kind&&order.scopeId===selected.item.scopeId&&order.amountCLP===selected.item.amountCLP&&order.currency==='CLP'&&order.stageCount===offers.stageCount&&order.agreementVersion===offers.agreementVersion&&order.contractRevision===offers.contractRevision&&order.environment==='sandbox'&&order.state==='reserved'&&order.realPayment===false&&order.downloadGranted===false;}
+
+export const compactStageDossierBenefits=Object.freeze([...compactDossierBenefits.slice(0,2),'Expediente actualizado según el avance de la etapa.','Expediente definitivo al finalizar la etapa.','Acceso permanente y descargas ilimitadas.']);
+// Advisory notice only; each fresh request is still authorized by the server.
+export function dossierDownloadNotice(offers,selection='full',format='pdf'){
+ const action=dossierDownloadAction(offers,selection,format);if(!action||action.edition!=='provisional')return null;
+ const full=selection==='full',item=full?offers.full:offers.stages.find(s=>s.stageNo===selection),pending=!full&&item.stageStatus==='not_started';
+ return {subtitle:full?'Proyecto completo':('Etapa '+selection+' · '+(item.title||'Etapa del proyecto')),description:full?'Tu proyecto aún no ha finalizado. Tu expediente incluirá los antecedentes y avances registrados hasta la fecha y hora de esta descarga.':pending?'Esta etapa aún no registra inicio. Tu expediente incluirá los antecedentes pactados y registrados hasta la fecha y hora de esta descarga.':'Esta etapa aún se encuentra en ejecución. Tu expediente incluirá los antecedentes y avances registrados hasta la fecha y hora de esta descarga.',updates:full?'Podrás volver a descargarlo cuando quieras y obtener su versión definitiva al finalizar el proyecto.':'Podrás volver a descargarlo cuando quieras y obtener su versión definitiva al finalizar la etapa.',format};
+}

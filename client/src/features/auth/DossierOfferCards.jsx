@@ -1,6 +1,7 @@
 import React,{useEffect,useRef} from 'react'
-import {CheckCircle2,FolderCheck,FolderOpen,Check,ShieldCheck,X,Clock} from 'lucide-react'
+import {CheckCircle2,FolderCheck,FolderOpen,Check,ShieldCheck,X,Clock,Download} from 'lucide-react'
 import './dossierOffer.css'
+import './dossierCheckout.css'
 const money=v=>Number.isSafeInteger(v)?'$'+v.toLocaleString('es-CL'):'—'
 const items=['Acuerdos y antecedentes contractuales','Avances, fotografías y evidencias','Pagos y comprobantes','Conversaciones y comunicaciones','Reclamos e informes técnicos, si existen','Registro de recepción conforme']
 function OfferDialog({children,onClose,label}){const ref=useRef(null);useEffect(()=>{const el=ref.current;el.showModal();return()=>{if(el.open)el.close()}},[]);return <dialog ref={ref} className="mdo-dialog" aria-label={label} onCancel={e=>{e.preventDefault();onClose()}}><div className="mdo-card">{children}</div></dialog>}
@@ -33,4 +34,15 @@ export function DossierProvisionalOffer({offer,premium=false,onClose,onObtain}){
  <button type="button" className="mdo-primary" disabled={!canObtain} onClick={onObtain}>{offer.download?'Descargar expediente provisional':'Adquirir expediente'}</button>
  <PremiumNote premium={premium}/>{offer.reservationEnabled&&!offer.download&&<small>Modo de prueba: se prepara una orden sin realizar cobros.</small>}{!canObtain&&<small>{offer.download?'Exportación específica por etapa en preparación.':'Compra aún no habilitada en esta versión de prueba.'}</small>}
  <button type="button" className="mdo-secondary" onClick={onClose}>Cancelar</button></OfferDialog>
+}
+
+// Approved advisory dialog: no payment, no new entitlement and no stale document caching.
+export function DossierDownloadNotice({notice,onClose,onDownload}){
+ return <OfferDialog label="Descargar expediente" onClose={onClose}>
+ <div className="mdx-download-head"><h2>Descargar expediente</h2><button type="button" className="mdo-close" aria-label="Cerrar" onClick={onClose}><X size={22}/></button></div>
+ <div className="mdx-download-summary"><div className="mdx-download-icon"><FolderOpen size={36}/><Clock size={17}/></div><b>Expediente provisional</b><small>{notice.subtitle}</small></div>
+ <p className="mdx-download-description">{notice.description}</p><hr/>
+ <div className="mdo-updates"><CheckCircle2 size={24}/><div><b>Actualizaciones sin costo adicional</b><p>{notice.updates}</p></div></div>
+ <button type="button" className="mdo-primary mdx-download-cta" onClick={onDownload}><Download size={18}/> Descargar expediente{notice.format==='zip'?' · ZIP':''}</button><button type="button" className="mdo-secondary" onClick={onClose}>Volver</button>
+ </OfferDialog>
 }
