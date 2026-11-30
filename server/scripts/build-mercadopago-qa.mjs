@@ -11,24 +11,43 @@ async function get(url,token){
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>262144)throw Error('response too large');raw+=d.decode(value,{stream:true})}raw+=d.decode()}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
  return {data:JSON.parse(raw)}
 }
+const ID='ORDTST01M8N6B2PAACBR1K5ST32V8M0Q'
+const ORIGIN='https://www.mercadopago.cl'
+const PATH='/checkout/v1/redirect'
+export function assess(o,now=Date.now()){
+ const result=(status,extra={})=>({status,orderId:ID,amountCLP:4990,...extra})
+ if(!o||o.id!==ID||!isTest(o.id)||o.external_reference!==REF||o.currency!=='CLP'||o.country_code!=='CHL'||o.type!=='online'||o.processing_mode!=='manual'||!amount(o.total_amount,'4990')||o.live_mode===true)return result('identity_not_verified')
+ const payments=o.transactions?.payments
+ if(o.status==='processed'&&o.status_detail==='accredited'&&amount(o.total_paid_amount,'4990')&&Array.isArray(payments)&&payments.length===1&&payments[0].status==='processed'&&payments[0].status_detail==='accredited'&&amount(payments[0].paid_amount,'4990'))return result('test_payment_confirmed',{sandboxOrderVerified:true})
+ if(o.status!=='created'||o.status_detail!=='created')return result('not_open',{sandboxOrderVerified:true})
+ if(o.total_paid_amount!==undefined&&!amount(o.total_paid_amount,'0'))return result('unexpected_paid_amount')
+ if(payments!==undefined&&(!Array.isArray(payments)||payments.length!==0))return result('unexpected_transactions')
+ if(o.expiration_time!==undefined&&o.expiration_time!=='P1D')return result('expiry_not_verified')
+ const created=Date.parse(o.created_date)
+ if(Number.isFinite(created)&&(now<created-300000||now>=created+86400000))return result('expired_or_invalid_time')
+ let u;try{u=new URL(o.checkout_url)}catch{return result('checkout_missing')}
+ if(u.origin!==ORIGIN||u.pathname!==PATH||u.username||u.password||u.hash||u.searchParams.getAll('order_id').length!==1||u.searchParams.get('order_id')!==ID)return result('checkout_not_bound')
+ // Official Checkout Pro Orders redirect example uses only order_id.
+ // Never copy opaque or undocumented query values to logs or the user.
+ const canonical=new URL(PATH,ORIGIN);canonical.searchParams.set('order_id',ID)
+ return result('test_order_ready',{sandboxOrderVerified:true,paid:false,checkoutUrl:canonical.href,expiryChecked:Number.isFinite(created),extraParameterCount:[...u.searchParams.keys()].filter(k=>k!=='order_id').length})
+}
+function localTest(){
+ const o={id:ID,external_reference:REF,currency:'CLP',country_code:'CHL',type:'online',processing_mode:'manual',total_amount:'4990',status:'created',status_detail:'created',checkout_url:ORIGIN+PATH+'?order_id='+ID+'&opaque=example',expiration_time:'P1D',created_date:'2026-11-30T02:00:00Z'}
+ const now=Date.parse('2026-11-30T02:10:00Z')
+ const a=assess(o,now)
+ if(a.status!=='test_order_ready'||a.checkoutUrl!==ORIGIN+PATH+'?order_id='+ID)throw Error('fixture failed')
+ for(const bad of [{id:'ORD123'},{live_mode:true},{total_amount:'1'},{total_paid_amount:'4990'},{transactions:{payments:[{}]}},{status:'processed'},{status_detail:'accredited'},{checkout_url:'https://example.com/?order_id='+ID},{checkout_url:o.checkout_url+'&order_id='+ID},{created_date:'2026-11-28T00:00:00Z'}])if(assess({...o,...bad},now).checkoutUrl)throw Error('unsafe fixture')
+ console.log('MP_QA_REDIRECT_SELF_TEST_OK')
+}
 try{
- await probeTest();await ordersTest()
+ await probeTest();await ordersTest();localTest()
  if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='feat/mercadopago-connectivity-qa'){
  const token=process.env.MERCADOPAGO_TEST_ACCESS_TOKEN??process.env.MERCADOPAGOTESTACCESSTOKEN
  if(typeof token!=='string'||token.length<8||token.length>512||/[^\x21-\x7e]/.test(token))throw Error('missing credential')
- const q=new URL(base);q.searchParams.set('begin_date','2026-11-29T00:00:00Z');q.searchParams.set('end_date','2026-12-01T00:00:00Z');q.searchParams.set('external_reference',REF);q.searchParams.set('limit','10')
- const s=await get(q,token)
- const candidates=s.data?.data
- if(!Array.isArray(candidates)||candidates.length!==1||candidates[0].external_reference!==REF||!isTest(candidates[0].id)){console.log('MP_QA_LOOKUP '+JSON.stringify({status:'not_uniquely_verified',httpStatus:s.httpStatus??200,matchCount:Array.isArray(candidates)?candidates.length:null}));throw Error('lookup failed')}
- const id=candidates[0].id
- const r=await get(base+'/'+id,token),o=r.data
- if(!o||o.id!==id||o.external_reference!==REF||o.currency!=='CLP'||o.country_code!=='CHL'||o.type!=='online'||o.processing_mode!=='manual'||!amount(o.total_amount,'4990')||o.live_mode===true){console.log('MP_QA_LOOKUP '+JSON.stringify({status:'identity_not_verified',httpStatus:r.httpStatus??200}));throw Error('identity failed')}
- let u;try{u=new URL(o.checkout_url)}catch{}
- const safeOrigin=u?.origin==='https://www.mercadopago.cl'&&u.pathname==='/checkout/v1/redirect'&&!u.username&&!u.password&&!u.hash
- const bound=safeOrigin&&u.searchParams.getAll('order_id').length===1&&u.searchParams.get('order_id')===id
- const onlyId=bound&&[...u.searchParams.keys()].every(k=>k==='order_id')
- const created=o.status==='created',unpaid=amount(o.total_paid_amount,'0')
- const approved=o.status==='processed'&&o.status_detail==='accredited'&&amount(o.total_paid_amount,'4990')&&Array.isArray(o.transactions?.payments)&&o.transactions.payments.filter(p=>p.status==='processed'&&p.status_detail==='accredited'&&amount(p.paid_amount,'4990')).length===1
- console.log('MP_QA_LOOKUP '+JSON.stringify({status:created&&unpaid&&onlyId?'test_order_ready':approved?'test_payment_confirmed':'test_order_verified_checkout_blocked',orderId:id,sandboxOrderVerified:true,amountCLP:4990,realPayment:false,created,unpaid,approved,checkoutPresent:!!u,checkoutBound:!!bound,checkoutOnlyOrderId:!!onlyId,paidAmountPresent:o.total_paid_amount!==undefined,...(created&&unpaid&&onlyId?{checkoutUrl:u.href}:{})}))
+ const r=await get(base+'/'+ID,token)
+ const outcome=r.data?assess(r.data):{status:'lookup_failed',httpStatus:r.httpStatus}
+ console.log('MP_QA_LOOKUP '+JSON.stringify(outcome))
+ if(!['test_order_ready','test_payment_confirmed'].includes(outcome.status))process.exitCode=1
  }
 }catch{console.error('MP_QA_LOOKUP_FAILED');process.exitCode=1}
