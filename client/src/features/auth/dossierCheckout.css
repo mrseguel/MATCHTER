@@ -23,3 +23,9 @@
 [data-matchter-theme=dark] .mdx-offer .mdx-secondary{color:#b7c9fa}
 
 .mdx-download-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.mdx-download-head h2{font-size:19px;font-weight:750}.mdx-download-summary{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:4px 0}.mdx-download-icon{position:relative;color:#e88821;display:grid;place-items:center;width:48px;height:44px}.mdx-download-icon svg+svg{position:absolute;right:0;bottom:0;background:#fff;border-radius:50%}.mdo-card .mdx-download-description{font-size:13px;line-height:1.5}.mdo-card .mdx-download-cta{display:flex;justify-content:center;align-items:center;gap:7px;min-height:44px}
+
+/* Individual-stage acquisition: independent of theme-dependent navy ink. */
+.mdx-offer button.mdx-stage-acquire{box-sizing:border-box;width:100%;min-height:44px;border-radius:11px;padding:11px 8px;background:#e88821;border:1px solid #e88821;color:#13202d;font:inherit;font-weight:650;cursor:pointer}
+.mdx-offer button.mdx-stage-acquire:not(:disabled):hover{background:#ed982f;border-color:#ed982f;color:#13202d}
+.mdx-offer button.mdx-stage-acquire:focus-visible{outline:2px solid #b56b16;outline-offset:3px}
+.mdx-offer button.mdx-stage-acquire:disabled{opacity:.55;cursor:default}
