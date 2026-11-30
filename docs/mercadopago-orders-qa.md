@@ -1,0 +1,3 @@
+# Mercado Pago Checkout Pro Orders QA
+Isolated branch only, one user-authorized test order for CLP 4990. Uses the existing preview-only test credential, manual processing, stable idempotency UUID and fixed external reference. No actual payment is submitted by this script; it exposes only a validated Chilean test order checkout URL (ORDTST). Do not enter real cards. No contract or database changes. This build hook is temporary and must be removed before merging; do not deploy production. A rebuild uses the same key, never a new attempt. Verify completed payment via authenticated GET /v1/orders/{id} before any state changes. Webhooks and custody remain separate pending steps.
+Official docs: https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/create-order
