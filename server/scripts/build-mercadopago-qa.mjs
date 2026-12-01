@@ -1,4 +1,4 @@
-import {createSecondTestOrder,secondCreationSelfTest} from './create-second-mp-qa-order.mjs'
+import {secondCreationSelfTest} from './create-second-mp-qa-order.mjs'
 import {secondOrderSelfTest} from '../src/mercadoPagoQaSecondOrder.test.js'
 import {readSecondBinding} from '../src/mercadoPagoQaSecondOrder.js'
 import {verifyMpQaAuthenticatedReads} from '../src/mercadoPagoQaAuthenticatedRead.test.js'
@@ -39,10 +39,10 @@ try{
  const outcome=await lookupExisting()
  console.log('MP_QA_LOOKUP '+JSON.stringify(publicStatus(outcome)))
  if(outcome.status!=='test_payment_confirmed')throw Error('baseline not verified')
- if(process.env.MATCHTER_MP_QA_CREATE_SECOND==='once-provider-20261201'){
- const created=await createSecondTestOrder({env:process.env,binding,baseline:outcome})
- console.log('MP_QA_SECOND_CREATE_RESULT '+JSON.stringify(created))
- if(created.status!=='second_test_order_ready')process.exitCode=1
+ if(binding){
+ const second=await lookupExisting(process.env,binding)
+ console.log('MP_QA_SECOND_LOOKUP '+JSON.stringify(publicStatus(second)))
+ if(paid)assert.equal(second.status,'test_payment_confirmed')
  }
  }
 }catch{console.error('MP_QA_LOOKUP_FAILED');process.exitCode=1}

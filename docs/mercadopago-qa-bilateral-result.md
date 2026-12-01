@@ -1,0 +1,2 @@
+# Bilateral sandbox payment result
+2026-12-01: second order's external webhook returned HTTP 200 test_payment_recorded. The isolated ledger contains 2 accredited sandbox payments, 2 receipts, 2 chat events, CLP 9,980 total. Both fees verified; no contract or stage mutations. The preview is a static synthetic snapshot, not a live authenticated app. Normal builds never invoke order creation. Production and Khipu are unchanged.
