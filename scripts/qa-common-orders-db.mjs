@@ -24,6 +24,8 @@ import {evaluateSandboxFees,makeSandboxFeeScope} from '../server/src/unifiedSand
 import {createAuthRouter} from '../server/src/authPreviewRoutes.js'
 import {createIdentityVerifier,createAccountService} from '../server/src/identityAccounts.js'
 import {createProfilesService} from '../server/src/accountProfiles.js'
+import {createSwipeService} from '../server/src/swipeService.js'
+import {createCommonJourneyFeeProjection} from './qa-common-journey-projection.mjs'
 import {createMessagesService} from '../server/src/messagesService.js'
 import {createPaymentAvailabilityService} from '../server/src/paymentAvailabilityService.js'
 import {createMediationService} from '../server/src/mediationService.js'
@@ -53,7 +55,7 @@ try{
  const {privateKey,publicKey}=await generateKeyPair('EdDSA')
  const verifyIdentity=createIdentityVerifier({issuer,audience:issuer,jwksUrl:issuer+'/.well-known/jwks.json',algorithms:['EdDSA']},publicKey)
  const paymentAvailability=createPaymentAvailabilityService({db,verifyIdentity})
- const service={caseNotices:createCaseNotices({db,verifyIdentity}),inspectorAdmin:createInspectorAdministration({db,verifyIdentity}),...createAccountService({db,verifyIdentity}),profiles:createProfilesService({db,verifyIdentity}),paymentAvailability,messages:createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true}),mediation:createMediationService({db,verifyIdentity,inspectionsEnabled:true,evidenceEnabled:true}),inspections:createInspectionService({db,verifyIdentity,attachmentsEnabled:true})}
+ const service={caseNotices:createCaseNotices({db,verifyIdentity}),inspectorAdmin:createInspectorAdministration({db,verifyIdentity}),...createAccountService({db,verifyIdentity}),profiles:createProfilesService({db,verifyIdentity}),swipe:createSwipeService({db,verifyIdentity}),paymentAvailability,messages:createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true}),mediation:createMediationService({db,verifyIdentity,inspectionsEnabled:true,evidenceEnabled:true}),inspections:createInspectionService({db,verifyIdentity,attachmentsEnabled:true})}
  const app=express();app.use(express.json({limit:'1mb'}));app.use('/api/auth-preview',createAuthRouter({MATCHTER_AUTH_TEST_ORIGIN:origin,MATCHTER_NEON_AUTH_URL:'https://qa.neon.tech/auth',MATCHTER_STAGE_CLAIMS_ENABLED:'true',MATCHTER_MEDIATION_ENABLED:'true',MATCHTER_INSPECTIONS_ENABLED:'true',MATCHTER_INSPECTION_ATTACHMENTS_ENABLED:'true',MATCHTER_CASE_COMPLETION_ENABLED:'true',MATCHTER_WALLET_HISTORY_ENABLED:'true'},{service}))
  server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve))
  const base='http://127.0.0.1:'+server.address().port+'/api/auth-preview'
@@ -79,15 +81,61 @@ try{
  const policy=await call('mediator','/admin/payments')
  assert.equal(policy.verifiedCustody,false);assert.equal(policy.availability,'direct-only')
  await call('mediator','/admin/payments',{availability:'both',revision:policy.revision,role:undefined},409)
- const requestId=randomUUID()
- await admin.query("INSERT INTO matchter.swipe_requests(id,sender_profile_id,recipient_profile_id,dedupe_key,details,status,responded_at) VALUES($1,$2,$3,repeat('a',64),$4,'accepted',now())",[requestId,actors.client.profileId,actors.provider.profileId,JSON.stringify({projectTitle:'Obra QA'})])
- const data={title:'Obra de prueba',scope:'Trabajos ficticios para validar el circuito.',start:'2026-12-01',end:'2026-12-31',totalAmount:100000,stages:[['Etapa QA','2026-12-31',100000,100]]}
+ // No SQL shortcut to an accepted Match: use the existing authenticated API.
+ const card={displayName:'Prestador QA',city:'Temuco',specialty:'Carpintería',bio:'Perfil ficticio de integración',workMode:'Independiente'}
+ await call('provider','/swipe/publish',{card})
+ const cards=await call('client','/swipe/cards',null,200,{city:'Temuco',search:'Carpintería'})
+ assert.equal(cards.cards.length,1);assert.equal(cards.cards[0].id,actors.provider.profileId)
+ await call('client','/swipe/favorite',{targetId:actors.provider.profileId,saved:true})
+ assert.equal((await call('client','/swipe/favorites')).cards.length,1)
+ const details={projectTitle:'Obra QA',description:'Remodelación ficticia para verificar el recorrido completo.',specifications:'Dos etapas de prueba',location:'Temuco',budget:100000,antecedents:'Datos privados de prueba'}
+ const invitation={targetId:actors.provider.profileId,details}
+ const first=await call('client','/swipe/invite',invitation)
+ assert.equal(first.request.status,'pending');assert.equal(first.duplicate,false)
+ const requestId=first.request.id
+ const repeat=await call('client','/swipe/invite',invitation)
+ assert.equal(repeat.request.id,requestId);assert.equal(repeat.duplicate,true)
+ assert.equal((await call('client','/messages')).threads.length,0)
+ assert.equal((await call('provider','/messages')).threads.length,0)
+ await call('client','/messages/send',{requestId,clientMessageId:randomUUID(),body:'No debe enviarse antes de aceptar'},404)
+ assert.equal((await call('alternative','/swipe/requests')).requests.length,0)
+ await call('alternative','/swipe/respond',{requestId,decision:'accepted'},409)
+ const incoming=await call('provider','/swipe/requests')
+ assert.equal(incoming.requests[0].id,requestId);assert.equal(incoming.requests[0].direction,'incoming');assert.deepEqual(incoming.requests[0].details,details)
+ const accepted=await call('provider','/swipe/respond',{requestId,decision:'accepted'})
+ assert.equal(accepted.match.requestId,requestId)
+ await call('provider','/swipe/respond',{requestId,decision:'accepted'},409)
+ for(const who of ['client','provider'])assert.equal((await call(who,'/messages')).threads.filter(x=>x.id===requestId).length,1)
+ await call('alternative','/messages/history',null,404,{requestId})
+ const textBody={requestId,clientMessageId:randomUUID(),body:'Hola, coordinemos los trabajos de prueba.'}
+ const message=await call('client','/messages/send',textBody)
+ assert.equal((await call('client','/messages/send',textBody)).message.id,message.message.id)
+ const peerHistory=await call('provider','/messages/history',null,200,{requestId})
+ assert.equal(peerHistory.messages.length,1);assert.equal(peerHistory.messages[0].body,textBody.body);assert.equal(peerHistory.messages[0].me,false)
+ const quote=await call('client','/messages/send',{requestId,clientMessageId:randomUUID(),request:{kind:'quote',note:'Cotización ficticia'}})
+ await call('client','/messages/send',{requestId,clientMessageId:randomUUID(),request:{kind:'quote',note:'No duplicar'}},409)
+ await call('provider','/messages/coordination',{requestId,messageId:quote.message.id,expectedRevision:0,action:'quote',amount:100000,detail:'Materiales y ejecución de dos etapas de prueba.'})
+ const visitDate=new Date(Date.now()+7*86400000).toISOString().slice(0,10)
+ const visit=await call('provider','/messages/send',{requestId,clientMessageId:randomUUID(),request:{kind:'visit',note:'Visita técnica ficticia',date:visitDate,time:'12:00'}})
+ await call('provider','/messages/coordination',{requestId,messageId:visit.message.id,expectedRevision:0,action:'accept'},409)
+ const scheduled=await call('client','/messages/coordination',{requestId,messageId:visit.message.id,expectedRevision:0,action:'accept'})
+ assert.equal(scheduled.cards[visit.message.id].status,'Visita agendada')
+ assert.equal(scheduled.cards[quote.message.id].quote.amount,100000)
+ console.log('MATCHTER_MATCH_CHAT_COORDINATION_QA_OK')
+ const data={title:'Obra de prueba',scope:'Trabajos ficticios para validar el circuito.',start:'2026-12-01',end:'2026-12-31',totalAmount:100000,stages:[['Preparación','2026-12-15',40000,40],['Terminaciones','2026-12-31',60000,60]]}
  await call('client','/messages/agreement',{requestId,action:'propose',expectedVersion:0,data})
  await call('provider','/messages/agreement',{requestId,action:'confirm',expectedVersion:1})
  const chosen=await call('client','/messages/contract',{requestId,action:'choose',agreementVersion:1,expectedRevision:0,mode:'simple'})
  const contract=chosen.contract;assert.equal(contract.terms.paymentMode,'direct')
  const signature={requestId,action:'confirm',agreementVersion:1,expectedRevision:contract.revision,digest:contract.digest,accepted:true,identityDemo:true,identityChecks:{front:true,back:true,selfie:true}}
+ await call('client','/messages/contract',{...signature,identityChecks:{front:true,back:true,selfie:false}},400)
  await call('client','/messages/contract',signature);await call('provider','/messages/contract',signature)
+ const scope=makeSandboxFeeScope({contractId:requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,amountCLP:contract.terms.serviceFee.amount,owners:{client:actors.client.profileId,provider:actors.provider.profileId}})
+ const sandboxFeeProjection=createCommonJourneyFeeProjection({db,scope,merchantId:'9876'})
+ service.messages=createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true,sandboxFeeProjection})
+ const stage={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,stageNo:1,accepted:true}
+ await call('provider','/messages/stages',{...stage,action:'start'},409)
+ assert.equal((await call('client','/messages/workflow',null,200,{requestId})).stagesAvailable,false)
 
  // Use the actual signed contract amount, not a hard-coded UI price.
  const amount=contract.terms.serviceFee.amount
@@ -143,16 +191,53 @@ try{
  assert.equal((await hook('khipu',kRaw,{'x-khipu-signature':ks})).status,200)
  assert.equal((await hook('mercadopago',mRaw,{'x-signature':ms,'x-request-id':mr},'?data.id='+mId.toLowerCase())).status,200)
  }
- const results=await Promise.all([lab.inbox.processOne(),lab.inbox.processOne()])
- assert.equal(results.filter(x=>x.processed&&x.state==='processed').length,2)
+ const one=await lab.inbox.processOne();assert.equal(one.state,'processed')
+ await call('provider','/messages/stages',{...stage,action:'start'},409)
+ assert.equal((await call('client','/messages/workflow',null,200,{requestId})).stagesAvailable,false)
+ const second=await lab.inbox.processOne();assert.equal(second.state,'processed')
  assert.equal((await lab.inbox.processOne()).processed,false)
  const state=(await db.query("SELECT a.owner_profile_id,a.provider,a.amount_clp,a.id,c.checkout_id,o.status,o.observed_at,EXISTS(SELECT 1 FROM matchter.sandbox_notification_inbox i WHERE i.provider=c.provider AND i.merchant_id=c.merchant_id AND i.resource_id=c.checkout_id AND i.state='processed') AS notified FROM matchter.sandbox_payment_attempts a JOIN matchter.sandbox_checkout_bindings c ON c.attempt_id=a.id JOIN matchter.sandbox_payment_bindings p ON p.attempt_id=a.id AND p.provider=c.provider AND p.merchant_id=c.merchant_id AND p.payment_id=c.checkout_id JOIN LATERAL (SELECT status,observed_at FROM matchter.sandbox_payment_observations WHERE attempt_id=a.id ORDER BY sequence DESC LIMIT 1)o ON true WHERE a.request_id=$1",[requestId])).rows
  assert.equal(state.length,2);assert.ok(state.every(x=>x.status==='verified_test'&&x.notified===true))
- const scope=makeSandboxFeeScope({contractId:requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,amountCLP:amount,owners:{client:actors.client.profileId,provider:actors.provider.profileId}})
  const observations=state.map(x=>({...scope,side:x.owner_profile_id===scope.owners.client?'client':'provider',ownerId:x.owner_profile_id,provider:x.provider,merchantId,resourceId:x.checkout_id,reference:x.id,amountCLP:x.amount_clp,currency:'CLP',environment:'sandbox',realPayment:false,status:x.status,bound:true,notified:x.notified,observedAt:new Date(x.observed_at).toISOString()}))
  assert.equal(evaluateSandboxFees(scope,observations,{mode:'isolated_test'}).bothFeesVerified,true)
  assert.equal((await db.query('SELECT count(*)::int AS n FROM matchter.sandbox_notification_inbox')).rows[0].n,2)
  assert.equal((await db.query('SELECT count(*)::int AS n FROM matchter.sandbox_payment_observations')).rows[0].n,2)
+ // Both verified obligations unlock only direct physical tracking, not payment custody.
+ const ready=await call('client','/messages/workflow',null,200,{requestId})
+ assert.equal(ready.stagesAvailable,true)
+ assert.equal(ready.events.filter(e=>e.id.endsWith(':service-fee')||e.id.endsWith(':provider-fee')).length,2)
+ await call('client','/messages/review',null,409,{requestId})
+ await call('client','/messages/stages',{...stage,action:'start'},403)
+ await call('provider','/messages/stages',{...stage,stageNo:2,action:'start'},409)
+ await call('provider','/messages/stages',{...stage,action:'start'})
+ const retry=await call('provider','/messages/stages',{...stage,action:'start'})
+ assert.equal(retry.stages[0].history.length,1)
+ await call('provider','/messages/stages',{...stage,action:'progress',progressPercent:50})
+ await call('provider','/messages/stages',{...stage,action:'progress',progressPercent:25},409)
+ await call('client','/messages/stages',{...stage,action:'accept'},409)
+ await call('provider','/messages/stages',{...stage,action:'deliver'})
+ const firstStage=await call('client','/messages/stages',{...stage,action:'accept'})
+ assert.equal(firstStage.currentStage,2);assert.equal(firstStage.financialCustody,false)
+ await call('provider','/messages/stages',{...stage,stageNo:2,action:'start'})
+ await call('provider','/messages/stages',{...stage,stageNo:2,action:'progress',progressPercent:75})
+ await call('provider','/messages/stages',{...stage,stageNo:2,action:'deliver'})
+ await call('provider','/messages/stages',{...stage,stageNo:2,action:'accept'},403)
+ const finished=await call('client','/messages/stages',{...stage,stageNo:2,action:'accept'})
+ assert.equal(finished.complete,true);assert.equal(finished.financialCustody,false)
+ const review={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,score:5,comment:'Calificación ficticia de cierre',expectedRevision:0}
+ await call('provider','/messages/review',review,403)
+ assert.equal((await call('client','/messages/review',review)).review.score,5)
+ const seen=await call('provider','/messages/review',null,200,{requestId})
+ assert.equal(seen.review.score,5);assert.equal(seen.review.editable,false)
+ for(const who of ['client','provider']){
+ const w=await call(who,'/messages/workflow',null,200,{requestId})
+ assert.equal(w.complete,true);assert.equal(w.events.filter(e=>e.id.startsWith('workflow:d:')).length,8)
+ assert.equal(w.events.filter(e=>e.id.startsWith('workflow:review:')).length,1)
+ }
+ await call('alternative','/messages/stages',null,404,{requestId})
+ const noFinancialWrites=(await db.query("SELECT service_fee_demo_paid_at IS NULL AND provider_fee_demo_paid_at IS NULL AS untouched,(SELECT count(*)::int FROM matchter.project_stage_demos WHERE request_id=$1) AS protected_stages FROM matchter.project_contract_demos WHERE request_id=$1",[requestId])).rows[0]
+ assert.deepEqual(noFinancialWrites,{untouched:true,protected_stages:0})
+ console.log('MATCHTER_FULL_JOURNEY_QA_OK '+JSON.stringify({realMatchApi:true,privateChat:true,quote:true,visitScheduled:true,bothSignatures:true,mixedFees:true,stages:2,physicalEvents:8,review:true,financialCustody:false,realPayment:false}))
  external.set(mId,{...external.get(mId),status:'refunded',status_detail:'refunded'})
  const nextRequest='fixture-refund-event',sig='ts='+stamp+',v1='+createHmac('sha256',secret).update('id:'+mId.toLowerCase()+';request-id:'+nextRequest+';ts:'+stamp+';').digest('hex')
  assert.equal((await hook('mercadopago',mRaw,{'x-signature':sig,'x-request-id':nextRequest},'?data.id='+mId.toLowerCase())).status,200)

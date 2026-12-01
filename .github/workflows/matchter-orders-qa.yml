@@ -5,6 +5,7 @@ on:
     paths:
       - 'server/**'
       - 'scripts/qa-common-orders-db.mjs'
+      - 'scripts/qa-common-journey-projection.mjs'
       - 'scripts/qa-orders-selector.mjs'
       - 'client/src/features/auth/AuthenticatedSandboxPaymentChoice.jsx'
       - 'client/src/features/auth/PaymentMethodChoice.jsx'
