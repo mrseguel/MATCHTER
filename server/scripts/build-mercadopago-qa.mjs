@@ -1,3 +1,4 @@
+import {verifyMpQaPresentation} from '../src/mercadoPagoQaPresentation.test.js'
 import {readQaContractFeeProjection} from '../src/mercadoPagoQaContractProjection.js'
 import {ledgerSelfTest} from '../src/mercadoPagoQaLedger.test.js'
 import {ledgerReadiness} from '../src/mercadoPagoQaLedger.js'
@@ -25,6 +26,7 @@ try{
  assert.equal(projection.state.both_fees_verified,false)
  assert.equal(projection.receipts.length,1)
  assert.equal(projection.events.length,1)
+ console.log('MP_QA_PRESENTATION_OK '+JSON.stringify(verifyMpQaPresentation(projection,process.env)))
  console.log('MP_QA_CONTRACT_PROJECTION_OK '+JSON.stringify({receipts:projection.receipts.length,events:projection.events.length,bothFeesVerified:projection.state.both_fees_verified,stageProgressChanged:projection.state.stage_progress_changed}))
  const outcome=await lookupExisting()
  console.log('MP_QA_LOOKUP '+JSON.stringify(publicStatus(outcome)))
