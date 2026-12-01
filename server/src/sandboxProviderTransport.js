@@ -1,3 +1,4 @@
+import {mpOrderCreateSpec,readMpOrderCheckout,verifyMpOrderPayment,sanitizeMpOrder,isSandboxMpOrderId} from './sandboxMpOrders.js'
 import {sandboxProviders} from './sandboxProviderSelection.js'
 import {buildCheckoutRequest,readCheckoutResponse,verifyProviderPayment} from './paymentProviderContracts.js'
 import {assertPreferenceLink} from './sandboxPaymentReconciliation.js'
@@ -12,8 +13,9 @@ const mFields=['id','live_mode','collector_id','external_reference','currency_id
 // Server-only, explicit injected HTTP transport. No automatic network or environment
 // discovery; no production mode. A future isolated worker must verify development
 // merchant credentials independently before providing a real HTTPS transport.
-export function createSandboxProviderTransport({mode,credentials,fetchImpl,origin,timeoutMs=8000,providers}={}){
+export function createSandboxProviderTransport({mode,credentials,fetchImpl,origin,timeoutMs=8000,providers,mpProtocol='preferences_legacy'}={}){
  if(mode!=='isolated_test'||typeof fetchImpl!=='function'||!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>15000)throw safeError()
+ if(!['preferences_legacy','orders_v1'].includes(mpProtocol))throw safeError()
  const config={}
  for(const provider of sandboxProviders(providers)){
   const c=credentials?.[provider]
@@ -24,10 +26,10 @@ export function createSandboxProviderTransport({mode,credentials,fetchImpl,origi
   if(!order||order.environment!=='sandbox'||!Object.hasOwn(config,order.provider)||order.merchantId!==config[order.provider].merchantId||!uuid.test(order.reference||'')||!Number.isSafeInteger(order.amountCLP)||order.amountCLP<1)throw safeError()
   return order
  }
- async function request(provider,url,method,body){
+ async function request(provider,url,method,body,idempotencyKey){
   const c=config[provider];if(!c)throw safeError()
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs)
-  const headers={Accept:'application/json',...(provider==='khipu'?{'x-api-key':c.secret}:{Authorization:'Bearer '+c.secret}),...(body?{'Content-Type':'application/json'}:{})}
+  const headers={Accept:'application/json',...(provider==='khipu'?{'x-api-key':c.secret}:{Authorization:'Bearer '+c.secret}),...(body?{'Content-Type':'application/json'}:{}),...(idempotencyKey?{'X-Idempotency-Key':idempotencyKey}:{})}
   try{
    const res=await fetchImpl(url,{method,headers,redirect:'error',cache:'no-store',signal:controller.signal,...(body?{body:JSON.stringify(body)}:{})})
    if(res?.redirected||!res?.ok||!/^application\/json(?:\s*;|$)/i.test(res.headers?.get('content-type')||''))throw safeError()
@@ -47,7 +49,18 @@ export function createSandboxProviderTransport({mode,credentials,fetchImpl,origi
   // Worker must persist creation_unknown before dispatch. A failure is ambiguous;
   // never retry creation automatically or switch providers.
   async createCheckout(input){
-   const order=orderFor(input),spec=buildCheckoutRequest(order,origin)
+   const order=orderFor(input)
+   if(order.provider==='mercadopago'&&mpProtocol==='orders_v1'){
+    const spec=mpOrderCreateSpec(order)
+    const created=await request(order.provider,spec.url,'POST',spec.body,spec.idempotencyKey)
+    if(!isSandboxMpOrderId(created.id)||created.live_mode===true||created.external_reference!==undefined&&created.external_reference!==order.reference)throw safeError()
+    const response=sanitizeMpOrder(await request(order.provider,spec.url+'/'+created.id,'GET'))
+    if(response.id!==created.id)throw safeError()
+    const checkout=readMpOrderCheckout(order,response)
+    if(checkout.checkoutUrl.includes(config.mercadopago.secret)||decodeURIComponent(checkout.checkoutUrl).includes(config.mercadopago.secret))throw safeError()
+    return {response,checkout}
+   }
+   const spec=buildCheckoutRequest(order,origin)
    const raw=await request(order.provider,spec.url,spec.method,spec.body)
    const response=order.provider==='khipu'?pick(raw,['payment_id','payment_url']):pick(raw,['id','collector_id','external_reference','sandbox_init_point'])
    const parsed=readCheckoutResponse(order,response)
@@ -57,6 +70,7 @@ export function createSandboxProviderTransport({mode,credentials,fetchImpl,origi
   // Resolve a notification with an authenticated GET; the reference is only a
   // candidate for lookup. A second verified GET must validate the saved checkout.
   async locateMercadoPagoPayment(paymentId){
+   if(mpProtocol==='orders_v1')throw safeError() // legacy payment notification cannot enter Orders mode
    const response=await getMP(paymentId)
    if(String(response.id)!==paymentId||response.live_mode!==false||String(response.collector_id)!==config.mercadopago.merchantId||response.currency_id!=='CLP'||typeof response.external_reference!=='string'||!uuid.test(response.external_reference))throw safeError()
    return {reference:response.external_reference}
@@ -68,6 +82,12 @@ export function createSandboxProviderTransport({mode,credentials,fetchImpl,origi
     const response=await getKhipu(checkoutId)
     verifyProviderPayment(order,checkoutId,response)
     return {response}
+   }
+   if(mpProtocol==='orders_v1'){
+    if(!isSandboxMpOrderId(checkoutId)||paymentId!==undefined&&paymentId!==checkoutId)throw safeError()
+    const response=sanitizeMpOrder(await request('mercadopago','https://api.mercadopago.com/v1/orders/'+checkoutId,'GET'))
+    verifyMpOrderPayment(order,checkoutId,response)
+    return {response,options:{paymentId:checkoutId}}
    }
    const response=await getMP(paymentId)
    // Verify amount, reference, environment and receiver BEFORE using the returned order ID.
