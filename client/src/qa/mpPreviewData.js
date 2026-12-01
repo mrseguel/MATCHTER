@@ -25,6 +25,7 @@ export function clientFor(side){
  }})
 }
 export const workflowEvent={id:'workflow:c:1:1:service-fee',createdAt:data.verifiedAt,kind:'workflow',body:'Tarifa MATCHTER registrada',event:{title:'Tarifa MATCHTER registrada',detail:'$'+data.amountCLP.toLocaleString('es-CL')+' CLP · tarifa del cliente · Mercado Pago (prueba)',target:'contract',demo:true,sandboxOnly:true}}
-export const workflowEvents=[workflowEvent,{...workflowEvent,id:'workflow:c:1:1:provider-fee',createdAt:data.providerVerifiedAt,event:{...workflowEvent.event,detail:'
+export const workflowEvents=[workflowEvent,{...workflowEvent,id:'workflow:c:1:1:provider-fee',createdAt:data.providerVerifiedAt,event:{...workflowEvent.event,detail:'.toLocaleString('es-CL')+' CLP · tarifa del prestador · Mercado Pago (prueba)'}}]
+export {data,actorRole}
 +data.amountCLP.toLocaleString('es-CL')+' CLP · tarifa del prestador · Mercado Pago (prueba)'}}]
 export {data,actorRole}
