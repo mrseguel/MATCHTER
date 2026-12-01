@@ -1,0 +1,3 @@
+-- Run only in dedicated QA database matchter_mp_qa on non-production Neon branch.
+CREATE SCHEMA IF NOT EXISTS mp_qa;
+CREATE TABLE IF NOT EXISTS mp_qa.verified_payments (provider text NOT NULL CHECK (provider = 'mercadopago'), environment text NOT NULL CHECK (environment = 'sandbox'), order_id text NOT NULL CHECK (order_id ~ '^ORDTST[A-Z0-9]{10,50}$'), external_reference text NOT NULL CHECK (external_reference ~ '^matchter-qa-[a-z0-9-]+$'), amount_clp integer NOT NULL CHECK (amount_clp > 0), currency text NOT NULL CHECK (currency = 'CLP'), status text NOT NULL CHECK (status = 'accredited'), first_verified_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (provider,environment,order_id), UNIQUE(provider,environment,external_reference));

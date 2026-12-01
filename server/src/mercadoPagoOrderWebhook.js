@@ -1,5 +1,6 @@
 import {createHmac,timingSafeEqual} from 'node:crypto'
 import {lookupExisting,qaEnabled} from './mercadoPagoQaRedirect.js'
+import {persistVerifiedQaPayment,ledgerConfigured} from './mercadoPagoQaLedger.js'
 const ID='ORDTST01M8N6B2PAACBR1K5ST32V8M0Q'
 const APP='7824558297497014'
 const SELLER='3886213261'
@@ -34,16 +35,22 @@ export function diagnoseOrderNotice({query,headers,body,secret,now=Date.now()}){
  return 'verified'
 }
 export function verifyOrderNotice(input){return diagnoseOrderNotice(input)==='verified'}
-export async function receiveOrderNotice({env=process.env,query,headers,body,now=Date.now(),lookup=lookupExisting}={}){
+export async function receiveOrderNotice({env=process.env,query,headers,body,now=Date.now(),lookup=lookupExisting,persist=persistVerifiedQaPayment}={}){
  if(!qaEnabled(env))return response(404,'disabled')
  const secret=env[SECRET]
  if(typeof secret!=='string'||secret.length<16||secret.length>512||/\s/.test(secret))return response(503,'webhook_secret_not_configured')
  const reason=diagnoseOrderNotice({query,headers,body,secret,now})
  if(reason!=='verified')return {...response(401,'invalid_notification'),reason}
- // Read-only, fixed order lookup; repeated deliveries cannot create payment or project records.
+ // Fetch the fixed order; a signed notification alone is not proof of payment.
  let result
  try{result=await lookup(env)}catch{return response(503,'provider_lookup_failed')}
- if(result?.status==='test_payment_confirmed'&&result.sandboxOrderVerified===true&&result.orderId===ID&&result.amountCLP===4990)return response(200,'test_payment_confirmed')
+ if(result?.status==='test_payment_confirmed'&&result.sandboxOrderVerified===true&&result.orderId===ID&&result.amountCLP===4990){
+ try{
+ const stored=await persist(result,env)
+ if(typeof stored?.inserted!=='boolean')return response(503,'ledger_unverified')
+ return response(200,stored.inserted?'test_payment_recorded':'test_payment_already_recorded')
+ }catch{return response(503,'qa_ledger_write_failed')}
+ }
  if(result?.sandboxOrderVerified===true&&result.orderId===ID&&result.amountCLP===4990&&['test_order_ready','not_open'].includes(result.status))return response(200,'test_order_not_confirmed')
  return response(503,'provider_lookup_unverified')
 }
@@ -53,7 +60,7 @@ export function registerMercadoPagoOrderWebhook(app,jsonParser){
   res.set('Cache-Control','no-store')
   if(!qaEnabled())return res.status(404).end()
   const secret=process.env[SECRET]
-  return res.json({status:'qa_webhook_receiver',secretConfigured:typeof secret==='string'&&secret.length>=16&&secret.length<=512&&!/\s/.test(secret),sandboxOnly:true})
+  return res.json({status:'qa_webhook_receiver',secretConfigured:typeof secret==='string'&&secret.length>=16&&secret.length<=512&&!/\s/.test(secret),ledgerConfigured:ledgerConfigured(),sandboxOnly:true})
  })
  app.post(path,jsonParser,async(req,res)=>{
   res.set('Cache-Control','no-store')
