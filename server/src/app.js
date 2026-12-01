@@ -6,13 +6,18 @@ import morgan from 'morgan'
 import { repository } from './repository.js'
 import { requestQueryFilters } from './requestQuery.js'
 import {createAuthRouter} from './authPreviewRoutes.js'
-import {registerMercadoPagoQa} from './mercadoPagoQaRedirect.js'
+import {registerMercadoPagoQa,qaEnabled} from './mercadoPagoQaRedirect.js'
 import {registerMercadoPagoOrderWebhook} from './mercadoPagoOrderWebhook.js'
 
 const app = express()
 app.use(helmet())
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(',') || 'http://localhost:5173' }))
 registerMercadoPagoOrderWebhook(app,express.json({limit:'64kb'}))
+// QA public webhook deployment: deny all unrelated routes before logging or parsing.
+app.use((_req,res,next)=>{
+ if(qaEnabled())return res.status(404).set('Cache-Control','no-store').json({status:'qa_route_not_exposed'})
+ return next()
+})
 app.use(express.json({ limit: '1mb' }))
 app.use(morgan('dev'))
 app.use('/api/auth-preview',createAuthRouter())
