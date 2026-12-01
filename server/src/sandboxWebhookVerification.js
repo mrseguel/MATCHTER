@@ -57,3 +57,15 @@ export function verifyMercadoPagoTestWebhook({rawBody,signature,requestId,resour
  // Body is not cryptographically signed by MP. It is a filter only; GET must verify the resource.
  return hint('mercadopago',resourceId,resourceId+':'+requestId+':'+ts)
 }
+
+// Orders signs the lowercase resource ID; the body is only a routing filter.
+export function verifyMercadoPagoOrderTestWebhook({rawBody,signature,requestId,resourceId,secret,merchantId,applicationId,now=Date.now()}){
+ checkSecret(secret)
+ if(typeof resourceId!=='string'||!/^ORDTST[A-Z0-9]{10,50}$/.test(resourceId.toUpperCase())||typeof requestId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(requestId)||!id.test(merchantId||'')||!id.test(applicationId||''))invalid()
+ const {ts,v1}=fields(signature,['ts','v1']);if(!/^\d{10}(?:\d{3})?$/.test(ts))invalid();timestamp(ts,now,{seconds:true})
+ if(!/^[a-f0-9]{64}$/i.test(v1))invalid()
+ match(createHmac('sha256',secret).update('id:'+resourceId.toLowerCase()+';request-id:'+requestId+';ts:'+ts+';').digest(),Buffer.from(v1,'hex'))
+ const x=body(rawBody),orderId=resourceId.toUpperCase()
+ if(x.type!=='order'||x.live_mode!==false||typeof x.data?.id!=='string'||x.data.id.toUpperCase()!==orderId||String(x.user_id)!==merchantId||String(x.application_id)!==applicationId||typeof x.action!=='string'||!/^order\.[a-z_]{1,40}$/.test(x.action))invalid()
+ return hint('mercadopago',orderId,'orders-v1:'+merchantId+':'+applicationId+':'+orderId+':'+requestId+':'+ts)
+}
