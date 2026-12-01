@@ -1,0 +1,14 @@
+/* Authenticated app shell uses the approved .app/.hd/.nav/community-nav primitives. */
+.mt-functional-shell{height:100%;min-height:0;width:100%}
+.mt-functional-shell>.hd{flex:0 0 auto}
+.mt-functional-shell>.mt-functional-scroll{flex:1 1 0;height:auto;min-height:0;padding:12px 12px 16px;background:var(--bg);color:var(--tx)}
+.mt-functional-scroll>.mt-profile-card{max-width:none;margin:0;box-shadow:none;border:0;padding:0;background:var(--card);color:var(--tx)}
+.mt-functional-shell .mt-beta-indicator{font-size:10px;color:var(--mut);font-weight:600}
+.mt-functional-shell>.mt-approved-nav{flex:0 0 auto;min-width:0}
+.mt-approved-nav button:disabled{opacity:.45;cursor:not-allowed}
+.mt-approved-nav button:focus-visible,.mt-functional-shortcuts button:focus-visible{outline:2px solid var(--o);outline-offset:-2px}
+.mt-functional-shortcuts{display:grid;gap:8px;margin:14px 0}
+.mt-functional-shortcuts>button.card{display:flex;align-items:center;gap:10px;margin:0;width:100%;padding:12px;color:var(--n);background:var(--card);border:1px solid var(--line);text-align:left;border-radius:12px}
+.mt-functional-shortcuts>button.card>b{flex:1;font-size:14px}
+.mt-functional-shell .mt-account-actions{margin-top:16px}
+.mt-functional-shell .mt-account-actions button{background:var(--card);color:var(--n);border:1px solid var(--line)}
