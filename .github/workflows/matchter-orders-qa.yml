@@ -5,6 +5,9 @@ on:
     paths:
       - 'server/**'
       - 'scripts/qa-common-orders-db.mjs'
+      - 'scripts/qa-orders-selector.mjs'
+      - 'client/src/features/auth/AuthenticatedSandboxPaymentChoice.jsx'
+      - 'client/src/features/auth/PaymentMethodChoice.jsx'
       - 'docs/migrations/030_sandbox_orders_inbox.draft.sql'
       - '.github/workflows/matchter-orders-qa.yml'
 permissions:

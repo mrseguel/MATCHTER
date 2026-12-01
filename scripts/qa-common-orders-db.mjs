@@ -19,6 +19,7 @@ import {createSandboxReconciliation} from '../server/src/sandboxPaymentReconcili
 import {createSandboxPaymentAttempts} from '../server/src/sandboxPaymentAttempts.js'
 import {createSandboxPaymentLab} from '../server/src/sandboxPaymentLab.js'
 import {createSandboxCheckoutRouter,createSandboxCheckoutService} from '../server/src/sandboxAuthenticatedCheckout.js'
+import {verifyOrdersSelector} from './qa-orders-selector.mjs'
 import {evaluateSandboxFees,makeSandboxFeeScope} from '../server/src/unifiedSandboxFees.js'
 import {createAuthRouter} from '../server/src/authPreviewRoutes.js'
 import {createIdentityVerifier,createAccountService} from '../server/src/identityAccounts.js'
@@ -126,7 +127,7 @@ try{
  const c=await race.find(r=>r.status===200).json()
  const other=c.provider==='khipu'?'mercadopago':'khipu'
  const pReq={...baseAttempt,role:actors.provider.role,provider:other,submissionId:randomUUID()}
- const pr=await req('provider','/start',pReq);assert.equal(pr.status,200);const p=await pr.json()
+ const p=await verifyOrdersSelector({actor:actors.provider,context:pReq,amount,submissionId:pReq.submissionId,provider:other,base:paymentBase,http:fetch})
  const again=await req('provider','/start',pReq);assert.equal(again.status,200);assert.equal((await again.json()).checkoutUrl,null)
  assert.equal(calls.filter(x=>x.method==='POST').length,2)
  assert.equal((await req('provider','/status?role='+encodeURIComponent(actors.provider.role)+'&attemptId='+c.attemptId)).status,404)
@@ -159,6 +160,6 @@ try{
  const mpAttempt=c.provider==='mercadopago'?c:p
  assert.equal((await lab.attempts.read('Bearer '+actors[c.provider==='mercadopago'?'client':'provider'].token,{role:c.provider==='mercadopago'?'Cliente':actors.provider.role,attemptId:mpAttempt.attemptId})).reconciliationStatus,'review')
  assert.equal(calls.filter(x=>x.method==='POST').length,2)
- console.log('MATCHTER_COMMON_ORDERS_DB_QA_OK '+JSON.stringify({signedSessions:2,concurrentReservation:true,providerPosts:2,verifiedFees:2,duplicateNotifications:false,refundReview:true,realPayment:false}))
+ console.log('MATCHTER_COMMON_ORDERS_DB_QA_OK '+JSON.stringify({signedSessions:2,approvedSelectorAuthenticated:true,concurrentReservation:true,providerPosts:2,verifiedFees:2,duplicateNotifications:false,refundReview:true,realPayment:false}))
  }finally{await new Promise(resolve=>receiver.close(resolve))}
 }finally{if(server)await new Promise(resolve=>server.close(resolve));if(db)await db.end();await admin.end()}
