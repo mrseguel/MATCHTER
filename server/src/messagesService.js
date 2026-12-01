@@ -1,3 +1,4 @@
+import {readProjectDocuments} from './projectDocuments.js'
 import {listProjectOverviews} from './projectOverviews.js'
 import {readWalletReceipt} from './walletReceipt.js'
 import {readWalletHistory} from './walletHistory.js'
@@ -43,7 +44,7 @@ export function validateMessage(body){
  return {...ids,body:message}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,sandboxFeeProjection,sandboxWalletProjection,projectOverviewMode}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,sandboxFeeProjection,sandboxWalletProjection,projectOverviewMode,projectDocumentGrant}){
  async function actor(header,expected){
   const identity=await verifyIdentity(header)
   if(!PROFILE_ROLES.includes(expected))throw new AuthError(400,'Perfil no válido')
@@ -59,6 +60,7 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   return rid
  }
  return Object.freeze({
+  async projectDocuments(header,query){if(projectOverviewMode!=='isolated_test')throw new AuthError(404,'Documentos aún no disponibles');return readProjectDocuments(db,await actor(header,query.role),query,{mode:projectOverviewMode,sandboxWalletProjection,downloadGrant:projectDocumentGrant})},
   async projects(header,query){if(projectOverviewMode!=='isolated_test')throw new AuthError(404,'Mis proyectos aún no disponible');return listProjectOverviews(db,await actor(header,query.role),{sandboxFeeProjection,mode:projectOverviewMode})},
   async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId,{sandboxWalletProjection})},
   async wallet(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletHistory(db,await actor(header,query.role),{sandboxWalletProjection})},

@@ -19,6 +19,8 @@ import {createSandboxReconciliation} from '../server/src/sandboxPaymentReconcili
 import {createSandboxPaymentAttempts} from '../server/src/sandboxPaymentAttempts.js'
 import {createSandboxPaymentLab} from '../server/src/sandboxPaymentLab.js'
 import {createSandboxCheckoutRouter,createSandboxCheckoutService} from '../server/src/sandboxAuthenticatedCheckout.js'
+import {buildProjectDocument} from '../client/src/features/auth/projectDocumentPdf.js'
+import {dossierQuote} from '../server/src/projectDocuments.js'
 import {buildWalletReceipt} from '../client/src/features/auth/walletReceiptPdf.js'
 import {verifyOrdersSelector} from './qa-orders-selector.mjs'
 import {evaluateSandboxFees,makeSandboxFeeScope} from '../server/src/unifiedSandboxFees.js'
@@ -133,9 +135,24 @@ try{
  await call('client','/messages/contract',signature);await call('provider','/messages/contract',signature)
  const scope=makeSandboxFeeScope({contractId:requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,amountCLP:contract.terms.serviceFee.amount,owners:{client:actors.client.profileId,provider:actors.provider.profileId}})
  const sandboxFeeProjection=createCommonJourneyFeeProjection({db,scope,merchantId:'9876'})
- service.messages=createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true,sandboxFeeProjection,sandboxWalletProjection:sandboxFeeProjection,projectOverviewMode:'isolated_test'})
+ // QA fixture grants, not purchases or verified payments. Only the CI administrator writes.
+ await admin.query("CREATE TABLE matchter.qa_document_grants(request_id uuid NOT NULL,agreement_version integer NOT NULL,contract_revision integer NOT NULL,digest text NOT NULL,owner_id uuid NOT NULL,stage_no integer NOT NULL CHECK(stage_no BETWEEN 0 AND 50),PRIMARY KEY(request_id,agreement_version,contract_revision,digest,owner_id,stage_no)); GRANT SELECT ON matchter.qa_document_grants TO matchter_auth_app")
+ const projectDocumentGrant=async(q,g)=>(await q.query('SELECT 1 FROM matchter.qa_document_grants WHERE request_id=$1 AND agreement_version=$2 AND contract_revision=$3 AND digest=$4 AND owner_id=$5 AND stage_no=$6',[g.requestId,g.agreementVersion,g.contractRevision,g.digest,g.ownerId,g.stageNo])).rows.length===1
+ service.messages=createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true,sandboxFeeProjection,sandboxWalletProjection:sandboxFeeProjection,projectOverviewMode:'isolated_test',projectDocumentGrant})
  const stage={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,stageNo:1,accepted:true}
  const movementId=requestId+':1:'+contract.revision+':service_fee'
+ const documentQuery={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest}
+ const docs=(who,kind='index',expected=200,extra={})=>call(who,'/messages/projects/documents',null,expected,{...documentQuery,kind,...extra})
+ assert.deepEqual([dossierQuote(1),dossierQuote(2),dossierQuote(10),dossierQuote(11),dossierQuote(50,2)],[4990,7990,7990,19990,4990])
+ for(const who of ['client','provider']){
+ const index=await docs(who);assert.equal(index.contract.downloadAllowed,true);assert.ok(index.dossier.every(d=>!d.downloadAllowed&&!d.availableForPurchase))
+ const signed=await docs(who,'contract');const raw=Buffer.from(buildProjectDocument(signed)).toString('latin1');assert.ok(raw.startsWith('%PDF-')&&raw.includes('SIN VALIDEZ LEGAL')&&raw.includes(contract.digest));assert.deepEqual(signed.contract.terms,contract.terms)
+ await docs(who,'dossier',403);await docs(who,'receipt',409,{movementId})
+ }
+ await docs('alternative','index',404);await docs('alternative','contract',404)
+ await docs('client','contract',409,{digest:'b'.repeat(64)})
+ await db.query("SELECT 1 FROM matchter.qa_document_grants")
+ await assert.rejects(db.query("INSERT INTO matchter.qa_document_grants VALUES($1,1,$2,$3,$4,1)",[requestId,contract.revision,contract.digest,actors.client.profileId]),e=>e.code==='42501')
  const projectOf=async who=>{const response=await call(who,'/messages/projects');assert.equal(response.demo,true);assert.equal(response.realPaymentsEnabled,false);assert.equal(response.projects.length,1);return response.projects[0]}
  assert.deepEqual((await call('alternative','/messages/projects')).projects,[])
  for(const who of ['client','provider']){const x=await projectOf(who);assert.equal(x.requestId,requestId);assert.equal(x.status,'formalizing');assert.equal(x.physicalProgress,0);assert.equal(x.feesVerified,false)}
@@ -225,6 +242,13 @@ try{
   receipts[who]=receipt.reference
  }
  assert.notEqual(receipts.client,receipts.provider)
+ for(const who of ['client','provider']){assert.equal((await docs(who,'receipt',200,{movementId})).reference,receipts[who]);assert.equal((await docs(who)).receipts[0].downloadAllowed,true)}
+ // Verified contract fees do not grant dossier access.
+ await docs('client','dossier',403);await docs('provider','dossier',403)
+ await admin.query('INSERT INTO matchter.qa_document_grants VALUES($1,1,$2,$3,$4,1)',[requestId,contract.revision,contract.digest,actors.client.profileId])
+ assert.equal((await docs('client')).dossier.find(d=>d.stageNo===1).downloadAllowed,true)
+ await docs('client','dossier',403,{stageNo:2});await docs('client','dossier',403)
+ await docs('provider','dossier',403,{stageNo:1})
  await call('alternative','/messages/wallet/receipt',null,404,{movementId})
  // Both verified obligations unlock only direct physical tracking, not payment custody.
  const ready=await call('client','/messages/workflow',null,200,{requestId})
@@ -253,6 +277,13 @@ try{
  const finished=await call('client','/messages/stages',{...stage,stageNo:2,action:'accept'})
  assert.equal(finished.complete,true);assert.equal(finished.financialCustody,false)
  for(const who of ['client','provider']){const x=await projectOf(who);assert.equal(x.status,'completed');assert.equal(x.physicalProgress,100);assert.equal(x.acceptedStages,2)}
+ const stageDoc=await docs('client','dossier',200,{stageNo:1})
+ assert.equal(stageDoc.stages.length,1);assert.equal(stageDoc.stages[0].stageNo,1);assert.equal(stageDoc.stages[0].history.length,4)
+ assert.ok(Buffer.from(buildProjectDocument(stageDoc)).toString('latin1').includes('SIN VALIDEZ LEGAL'))
+ await admin.query('INSERT INTO matchter.qa_document_grants VALUES($1,1,$2,$3,$4,0)',[requestId,contract.revision,contract.digest,actors.provider.profileId])
+ const fullDoc=await docs('provider','dossier');assert.equal(fullDoc.stages.length,2);assert.equal(fullDoc.ownReceipts.length,1);assert.equal(fullDoc.ownReceipts[0].sandboxProvider,p.provider)
+ await docs('client','dossier',403)
+ await docs('alternative','dossier',404)
  const review={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,score:5,comment:'Calificación ficticia de cierre',expectedRevision:0}
  await call('provider','/messages/review',review,403)
  assert.equal((await call('client','/messages/review',review)).review.score,5)
@@ -282,6 +313,8 @@ try{
  assert.equal((await call(unaffected,'/messages/wallet/receipt',null,200,{movementId})).reference,receipts[unaffected])
  assert.equal((await db.query('SELECT count(*)::int n FROM matchter.project_direct_stage_events WHERE request_id=$1',[requestId])).rows[0].n,8)
  for(const who of ['client','provider']){const x=await projectOf(who);assert.equal(x.status,'completed');assert.equal(x.physicalProgress,100);assert.equal(x.financialReview,true);assert.equal(x.feesVerified,false);assert.equal(x.financialCustody,false)}
+ await docs(reviewed,'receipt',409,{movementId});assert.equal((await docs(unaffected,'receipt',200,{movementId})).reference,receipts[unaffected]);assert.equal((await docs(reviewed,'contract')).contract.digest,contract.digest)
+ console.log('MATCHTER_PROJECT_DOCUMENTS_QA_OK '+JSON.stringify({signedContractBoth:true,contractPdf:true,ownReceipt:true,stageGrant:true,fullGrant:true,unpaidBlocked:true,thirdPartyBlocked:true,refundReceiptBlocked:true,realPayment:false}))
  console.log('MATCHTER_PROJECT_OVERVIEW_QA_OK '+JSON.stringify({privateLists:true,formalizing:true,weightedProgress:true,completionPreserved:true,financialReviewSeparate:true,realPayment:false}))
  console.log('MATCHTER_SHARED_WALLET_QA_OK '+JSON.stringify({bothPendingInitially:true,oneFeeIntermediate:true,bothReceipts:true,privateDistinctPdf:true,refundReview:true,otherReceiptUnchanged:true,physicalHistoryPreserved:true,realPayment:false}))
  console.log('MATCHTER_COMMON_ORDERS_DB_QA_OK '+JSON.stringify({signedSessions:2,approvedSelectorAuthenticated:true,concurrentReservation:true,providerPosts:2,verifiedFees:2,duplicateNotifications:false,refundReview:true,realPayment:false}))
