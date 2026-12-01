@@ -69,6 +69,12 @@ export function createSandboxPaymentAttempts({db,verifyIdentity,mode,providers})
     await append(q,r.id,r.sequence+1,'cancelled_unsent');return view(await byId(q,r.id,a.id))
    })
   },
+  async ownerForDispatch(header,b){
+   if(!b||!uuid.test(b.attemptId||''))fail(400,'Intento inválido')
+   const a=await actor(db,header,b.role),r=await byId(db,b.attemptId,a.id)
+   if(!r)fail(404,'Intento no disponible')
+   return a.id
+  },
   // Internal worker only, not an endpoint. Persist ambiguity BEFORE any external call.
   async markDispatchUnknown(attemptId,ownerId){
    if(!uuid.test(attemptId||'')||!uuid.test(ownerId||''))fail(400,'Intento inválido')

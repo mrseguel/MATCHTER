@@ -1,3 +1,4 @@
+import {readMpOrderCheckout,verifyMpOrderPayment} from './sandboxMpOrders.js'
 import {sandboxMerchants} from './sandboxProviderSelection.js'
 import {AuthError} from './identityAccounts.js'
 import {readCheckoutResponse,verifyProviderPayment} from './paymentProviderContracts.js'
@@ -21,8 +22,9 @@ export function assertPreferenceLink(order,checkoutId,paymentId,payment,merchant
 }
 // Internal QA worker, deliberately no network transport, public endpoints or live mode.
 // Callers may supply fixture responses only until an authenticated server transport exists.
-export function createSandboxReconciliation({db,mode,merchants,providers}){
+export function createSandboxReconciliation({db,mode,merchants,providers,mpProtocol='preferences_legacy'}){
  if(mode!=='isolated_test')throw Error('Sandbox reconciliation requires isolated test merchants')
+ if(!['preferences_legacy','orders_v1'].includes(mpProtocol))throw Error('Unknown Mercado Pago protocol')
  const configured=sandboxMerchants(merchants,providers)
  async function tx(id,fn){
   if(typeof id!=='string'||!uuid.test(id))fail(400,'Intento inválido')
@@ -46,7 +48,7 @@ export function createSandboxReconciliation({db,mode,merchants,providers}){
  return Object.freeze({
   async bindCheckout(id,response){
    return tx(id,async(q,order,e)=>{
-    const parsed=readCheckoutResponse(order,response),prior=await checkout(q,id)
+    const parsed=order.provider==='mercadopago'&&mpProtocol==='orders_v1'?readMpOrderCheckout(order,response):readCheckoutResponse(order,response),prior=await checkout(q,id)
     if(prior){if(prior.checkout_id!==parsed.checkoutId||prior.provider!==order.provider||prior.merchant_id!==order.merchantId)fail(409,'Checkout ya vinculado');return result(id,'checkout_created')}
     if(e?.state!=='creation_unknown')fail(409,'Se requiere un despacho reservado')
     await q.query('INSERT INTO matchter.sandbox_checkout_bindings(attempt_id,provider,merchant_id,checkout_id) VALUES($1,$2,$3,$4)',[id,order.provider,order.merchantId,parsed.checkoutId])
@@ -58,8 +60,10 @@ export function createSandboxReconciliation({db,mode,merchants,providers}){
    return tx(id,async(q,order,e)=>{
     const c=await checkout(q,id)
     if(e?.state!=='checkout_created'||!c||c.provider!==order.provider||c.merchant_id!==order.merchantId)fail(409,'Checkout no vinculado')
-    if(order.provider==='mercadopago')assertPreferenceLink(order,c.checkout_id,paymentId,response,merchantOrder)
-    const verified=verifyProviderPayment(order,c.checkout_id,response,{paymentId})
+    const orders=order.provider==='mercadopago'&&mpProtocol==='orders_v1'
+    if(order.provider==='mercadopago'&&!orders)assertPreferenceLink(order,c.checkout_id,paymentId,response,merchantOrder)
+    if(orders&&paymentId!==undefined&&paymentId!==c.checkout_id)fail(409,'Orden no vinculada')
+    const verified=orders?verifyMpOrderPayment(order,c.checkout_id,response):verifyProviderPayment(order,c.checkout_id,response,{paymentId})
     const p=(await q.query('SELECT provider,merchant_id,payment_id FROM matchter.sandbox_payment_bindings WHERE attempt_id=$1',[id])).rows[0]
     const last=(await q.query('SELECT status,sequence FROM matchter.sandbox_payment_observations WHERE attempt_id=$1 ORDER BY sequence DESC LIMIT 1',[id])).rows[0]
     if(p&&(p.payment_id!==verified.providerPaymentId||p.provider!==order.provider||p.merchant_id!==order.merchantId)){
