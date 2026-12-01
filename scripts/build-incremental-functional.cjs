@@ -23,6 +23,9 @@ assert.match(appearanceSource,/functional\?items\.map/);
 assert.match(appearanceSource,/aria-disabled=\{unavailable\|\|undefined\}/);
 assert.match(appearanceSource,/if\(unavailable\)return/);
 assert.match(appearanceSource,/walletAvailable/);
+assert.match(appearanceSource,/SwipeNavIcon as FunctionalSwipeIcon/);
+assert.match(appearanceSource,/\['explorar',FunctionalSwipeIcon,'Explorar'\]/);
+assert.match(fs.readFileSync('client/src/features/settings/swipe-play-navigation.css','utf8'),/mn-play-glint/);
 console.log('MATCHTER_AUTHENTICATED_APPROVED_NAV_OK');
 console.log('MATCHTER_AUTHENTICATED_PROFILE_SETTINGS_OK');
 console.log('MATCHTER_FUNCTIONAL_BETA_INCREMENT_2_OK '+JSON.stringify({approvedDossierUI:true,originalProjectModule:true,sharedSandboxMotor:true,portedFiles:paths.length,realPayment:false}))
