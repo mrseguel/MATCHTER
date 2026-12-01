@@ -7,12 +7,13 @@ vc.on('jsdomError',e=>errors.push(e.message));vc.on('error',(...x)=>errors.push(
 const dom=new JSDOM('<div id="root"></div>',{url:'https://mp-qa.invalid/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc})
 const w=dom.window,root=w.document.getElementById('root'),downloads=[]
 w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder
+w.fetch=async()=>{throw Error('Unexpected network request in isolated QA UI')}
 w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}})
 let blob
 w.URL.createObjectURL=b=>{blob=b;return 'blob:https://mp-qa.invalid/test'}
 w.URL.revokeObjectURL=()=>{}
 w.HTMLAnchorElement.prototype.click=function(){downloads.push({name:this.download,blob})}
-const until=async(fn,label)=>{for(let i=0;i<160;i++){if(errors.length)throw Error(errors.join(' | '));if(fn())return;await new Promise(r=>setTimeout(r,25))}throw Error('UI QA: '+label+' '+root.textContent.slice(0,180))}
+const until=async(fn,label)=>{for(let i=0;i<160;i++){if(errors.length)throw Error(errors.join(' | '));if(fn())return;await new Promise(r=>setTimeout(r,25))}throw Error('UI QA: '+label+' '+root.textContent.slice(0,1000))}
 const has=t=>root.textContent.includes(t)
 const click=async label=>{const find=()=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===label&&!b.disabled);await until(find,label);find().click()}
 try{
