@@ -5,30 +5,41 @@ const APP='7824558297497014'
 const SELLER='3886213261'
 const SECRET='MERCADOPAGOTESTWEBHOOKSECRET'
 const response=(http,status)=>({http,status})
-export function verifyOrderNotice({query,headers,body,secret,now=Date.now()}){
- if(typeof secret!=='string'||secret.length<16||secret.length>512||/\s/.test(secret))return false
+export function diagnoseOrderNotice({query,headers,body,secret,now=Date.now()}){
+ if(typeof secret!=='string'||secret.length<16||secret.length>512||/\s/.test(secret))return 'secret_config'
  const id=query?.['data.id'], type=query?.type
  const signature=headers?.['x-signature'], requestId=headers?.['x-request-id']
- if(id!==ID||type!=='order'||typeof signature!=='string'||signature.length>256||typeof requestId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(requestId))return false
+ if(typeof id!=='string'||id.toUpperCase()!==ID)return 'query_order_id'
+ if(type!==undefined&&type!=='order')return 'query_event_type'
+ if(typeof signature!=='string'||signature.length>256)return 'signature_missing_or_invalid'
+ if(typeof requestId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(requestId))return 'request_id_missing_or_invalid'
  const parts=Object.create(null)
  for(const segment of signature.split(',')){
   const m=/^\s*(ts|v1)=([A-Za-z0-9]+)\s*$/.exec(segment)
-  if(!m||Object.hasOwn(parts,m[1]))return false
+  if(!m||Object.hasOwn(parts,m[1]))return 'signature_format'
   parts[m[1]]=m[2]
  }
- if(!/^\d{10}(?:\d{3})?$/.test(parts.ts||'')||!/^[a-f0-9]{64}$/i.test(parts.v1||''))return false
+ if(!/^\d{10}(?:\d{3})?$/.test(parts.ts||'')||!/^[a-f0-9]{64}$/i.test(parts.v1||''))return 'signature_fields'
  const ms=Number(parts.ts)*(parts.ts.length===10?1000:1)
- if(!Number.isSafeInteger(ms)||!Number.isSafeInteger(now)||Math.abs(ms-now)>300000)return false
+ if(!Number.isSafeInteger(ms)||!Number.isSafeInteger(now)||Math.abs(ms-now)>300000)return 'timestamp_window'
  const expected=createHmac('sha256',secret).update('id:'+id.toLowerCase()+';request-id:'+requestId+';ts:'+parts.ts+';').digest()
- if(!timingSafeEqual(expected,Buffer.from(parts.v1,'hex')))return false
+ if(!timingSafeEqual(expected,Buffer.from(parts.v1,'hex')))return 'signature_mismatch'
  // Body fields are filters, not authenticated payment facts. The order ID is signed.
- return body?.type==='order'&&body.live_mode===false&&body.data?.id===id&&String(body.application_id)===APP&&String(body.user_id)===SELLER&&typeof body.action==='string'&&/^order\.[a-z_]{1,40}$/.test(body.action)
+ if(body?.type!=='order')return 'body_event_type'
+ if(body.live_mode!==false)return 'body_test_mode'
+ if(typeof body.data?.id!=='string'||body.data.id.toUpperCase()!==ID)return 'body_order_id'
+ if(String(body.application_id)!==APP)return 'body_application'
+ if(String(body.user_id)!==SELLER)return 'body_seller'
+ if(typeof body.action!=='string'||!/^order\.[a-z_]{1,40}$/.test(body.action))return 'body_action'
+ return 'verified'
 }
+export function verifyOrderNotice(input){return diagnoseOrderNotice(input)==='verified'}
 export async function receiveOrderNotice({env=process.env,query,headers,body,now=Date.now(),lookup=lookupExisting}={}){
  if(!qaEnabled(env))return response(404,'disabled')
  const secret=env[SECRET]
  if(typeof secret!=='string'||secret.length<16||secret.length>512||/\s/.test(secret))return response(503,'webhook_secret_not_configured')
- if(!verifyOrderNotice({query,headers,body,secret,now}))return response(401,'invalid_notification')
+ const reason=diagnoseOrderNotice({query,headers,body,secret,now})
+ if(reason!=='verified')return {...response(401,'invalid_notification'),reason}
  // Read-only, fixed order lookup; repeated deliveries cannot create payment or project records.
  let result
  try{result=await lookup(env)}catch{return response(503,'provider_lookup_failed')}
