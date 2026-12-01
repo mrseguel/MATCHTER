@@ -27,3 +27,10 @@ test('read history is restricted to signed contracts of the actual active profil
  const w=await readWalletHistory(db,{id:'profile',role:'Profesional'})
  assert.equal(w.movements[0].status,'deferred_demo')
 })
+
+
+test('QA shared financial review does not generate a payable or accredited movement',()=>{
+ const row={requestId:'fixture',agreementVersion:1,revision:1,projectTitle:'QA',createdAt:'2026-12-01T00:00:00Z',feeEligible:true,feeAmount:4990,feePaidAt:'2026-12-01T01:00:00Z',feeReview:true,sandboxProvider:'mercadopago'};
+ const reviewed=walletHistory([row]).movements[0];assert.equal(reviewed.status,'review_demo');assert.equal(reviewed.recordedAt,null);assert.equal(reviewed.sandboxProvider,undefined);
+ const confirmed=walletHistory([{...row,feeReview:false}]).movements[0];assert.equal(confirmed.status,'recorded_demo');assert.equal(confirmed.sandboxProvider,'mercadopago');
+});

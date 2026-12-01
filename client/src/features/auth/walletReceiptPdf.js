@@ -12,6 +12,7 @@ export function buildWalletReceipt(receipt){
  line('Concepto: '+(m.kind==='notary_fee'?'Trámite notarial de prueba':'Tarifa de servicio MATCHTER de prueba'))
  line('Proyecto: '+m.projectTitle)
  line('Contrato: '+m.agreementVersion+'.'+m.contractRevision)
+ if(['khipu','mercadopago'].includes(m.sandboxProvider))line('Pasarela de prueba: '+(m.sandboxProvider==='khipu'?'Khipu':'Mercado Pago'))
  line('Fecha del registro: '+new Date(m.recordedAt).toLocaleString('es-CL',{timeZone:'America/Santiago'}))
  line('Importe simulado: '+money,19,true)
  line('Estado: registro de prueba confirmado')
