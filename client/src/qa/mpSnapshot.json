@@ -1,0 +1,11 @@
+{
+  "source": "Neon · registro ficticio verificado",
+  "sandboxOnly": true,
+  "amountCLP": 4990,
+  "currency": "CLP",
+  "verifiedAt": "2026-12-01T03:23:23.182Z",
+  "clientStatus": "verified_test",
+  "providerStatus": "pending",
+  "notice": "Comprobante de simulación. No acredita un pago real ni constituye documento tributario.",
+  "events": 1
+}
