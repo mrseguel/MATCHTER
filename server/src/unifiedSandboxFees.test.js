@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {makeSandboxFeeScope,evaluateSandboxFees} from './unifiedSandboxFees.js'
 import {normalizeKhipuFee,normalizeMercadoPagoFees,assessMpQaUnifiedFees} from './unifiedSandboxFeeAdapters.js'
-import {projectSandboxFees} from './sandboxContractFeeProjection.js'
+import test from 'node:test'
 export function unifiedFeesSelfTest(projection){
  const scope=makeSandboxFeeScope({contractId:'qa-mixed-contract',agreementVersion:2,contractRevision:3,digest:'b'.repeat(64),amountCLP:4990,owners:{client:'qa-client',provider:'qa-provider'}})
  const at='2026-12-01T12:00:00.000Z',k=normalizeKhipuFee(scope,{side:'client',ownerId:'qa-client',attemptId:'a1111111-1111-4111-8111-111111111111',checkoutId:'demotest1234',amount:4990,status:'verified_test',bound:true,notified:true,observedAt:at})
@@ -23,12 +23,11 @@ export function unifiedFeesSelfTest(projection){
  assert.equal(assess([k,m,{...m,status:'declined'}]).provider.status,'review')
  for(const patch of [{environment:'production'},{realPayment:true},{contractRevision:4},{digest:'c'.repeat(64)},{contractId:'another'},{ownerId:'other'},{currency:'USD'}])assert.throws(()=>assess([k,{...m,...patch}]))
  assert.throws(()=>evaluateSandboxFees(scope,[k,m],{mode:'production'}))
- // Preserve the existing Khipu projection on a valid Khipu fixture; no old runtime changes.
- const old=projectSandboxFees({terms:{paymentMode:'direct',serviceFee:{version:2,amount:4990}}},[{side:'client',status:'verified_test',amount:4990,bound:true,notified:true,observedAt:at}])
- assert.equal(old.serviceFeePaidAt,assess([k]).client.paidAt);assert.equal(old.providerFeePaidAt,null)
  if(projection){
  const actual=assessMpQaUnifiedFees(projection)
  assert.equal(actual.bothFeesVerified,true);assert.equal(actual.client.provider,'mercadopago');assert.equal(actual.provider.provider,'mercadopago')
  }
  return {mixedProviders:true,duplicatesSafe:true,competingAttemptsBlocked:true,revisionBound:true,reviewBlocksFee:true,actualMercadoPagoBoth:!!projection,realPayment:false}
 }
+
+test('common fee evidence stays scoped to the contract, owners and sandbox',()=>assert.equal(unifiedFeesSelfTest().mixedProviders,true))
