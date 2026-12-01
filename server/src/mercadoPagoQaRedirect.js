@@ -12,8 +12,10 @@ async function get(url,token){
 const ID='ORDTST01M8N6B2PAACBR1K5ST32V8M0Q'
 const ORIGIN='https://www.mercadopago.cl'
 const PATH='/checkout/v1/redirect'
-export function assess(o,now=Date.now()){
+export function assess(o,now=Date.now(),binding={orderId:ID,externalReference:REF,amountCLP:4990}){
+ const ID=binding.orderId,REF=binding.externalReference
  const result=(status,extra={})=>({status,orderId:ID,amountCLP:4990,...extra})
+ if(binding.amountCLP!==4990||!isTest(ID)||![ 'matchter-qa-contract-4990-20261129-01', 'matchter-qa-contract-4990-20261201-02' ].includes(REF))return result('identity_not_verified')
  if(!o||o.id!==ID||!isTest(o.id)||o.external_reference!==REF||o.currency!=='CLP'||o.country_code!=='CHL'||o.type!=='online'||o.processing_mode!=='manual'||!amount(o.total_amount,'4990')||o.live_mode===true)return result('identity_not_verified')
  const payments=o.transactions?.payments
  if(o.status==='processed'&&o.status_detail==='accredited'&&amount(o.total_paid_amount,'4990')&&Array.isArray(payments)&&payments.length===1&&payments[0].status==='processed'&&payments[0].status_detail==='accredited'&&amount(payments[0].paid_amount,'4990'))return result('test_payment_confirmed',{sandboxOrderVerified:true})
@@ -31,13 +33,14 @@ export function assess(o,now=Date.now()){
 }
 
 export function qaEnabled(env=process.env){return env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='feat/mercadopago-connectivity-qa'}
-export async function lookupExisting(env=process.env){
+export async function lookupExisting(env=process.env,binding={orderId:ID,externalReference:REF,amountCLP:4990}){
  if(!qaEnabled(env))return {status:'disabled'}
  const token=env.MERCADOPAGO_TEST_ACCESS_TOKEN??env.MERCADOPAGOTESTACCESSTOKEN
  if(typeof token!=='string'||token.length<8||token.length>512||/[^\x21-\x7e]/.test(token))return {status:'missing_credential'}
  try{
- const r=await get(base+'/'+ID,token)
- const outcome=r.data?assess(r.data):{status:'lookup_failed',httpStatus:r.httpStatus}
+ if(!isTest(binding.orderId)||binding.amountCLP!==4990||![REF,'matchter-qa-contract-4990-20261201-02'].includes(binding.externalReference))return {status:'identity_not_verified'}
+ const r=await get(base+'/'+binding.orderId,token)
+ const outcome=r.data?assess(r.data,Date.now(),binding):{status:'lookup_failed',httpStatus:r.httpStatus}
  if(outcome.checkoutUrl&&(outcome.checkoutUrl.includes(token)||decodeURIComponent(outcome.checkoutUrl).includes(token)))return {status:'checkout_credential_parameter'}
  return outcome
  }catch{return {status:'lookup_failed'}}

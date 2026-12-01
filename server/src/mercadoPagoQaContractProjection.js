@@ -6,7 +6,7 @@ export async function readQaContractFeeProjection(env=process.env,makeClient=opt
  const client=makeClient(ledgerOptions(env))
  try{
  await client.connect()
- await client.query('BEGIN READ ONLY')
+ await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
  const scope=(await client.query("SELECT current_database() AS db,current_user AS role,current_setting('neon.branch_id',true) AS branch,has_table_privilege(current_user,'mp_qa.contract_fee_slots','UPDATE') AS can_modify_slots")).rows[0]
  if(scope?.db!=='matchter_mp_qa'||scope.role!=='mp_qa_writer'||scope.branch!=='br-round-sea-b6mcx8ug'||scope.can_modify_slots!==false)throw Error('QA contract projection scope mismatch')
  const state=(await client.query('SELECT * FROM mp_qa.contract_fee_state WHERE contract_id=$1',[CONTRACT])).rows

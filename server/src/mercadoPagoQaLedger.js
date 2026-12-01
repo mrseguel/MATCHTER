@@ -14,8 +14,8 @@ export function ledgerConfigured(env=process.env){try{ledgerOptions(env);return 
 const facts=['mercadopago','sandbox',ID,REF,4990,'CLP','accredited']
 function verified(result){return result?.status==='test_payment_confirmed'&&result.sandboxOrderVerified===true&&result.orderId===ID&&result.amountCLP===4990}
 async function checkIdentity(client){
- const r=await client.query('SELECT current_database() AS db, current_user AS role')
- if(r.rows.length!==1||r.rows[0].db!==DATABASE||r.rows[0].role!==ROLE)throw Error('qa database identity mismatch')
+ const r=await client.query('SELECT current_database() AS db, current_user AS role, current_setting('neon.branch_id',true) AS branch')
+ if(r.rows.length!==1||r.rows[0].db!==DATABASE||r.rows[0].role!==ROLE||r.rows[0].branch!=='br-round-sea-b6mcx8ug')throw Error('qa database identity mismatch')
 }
 export async function ledgerReadiness(env=process.env){
  const client=new Client(ledgerOptions(env))
