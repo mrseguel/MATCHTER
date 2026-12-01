@@ -1,3 +1,4 @@
+import {unifiedFeesSelfTest} from '../src/unifiedSandboxFees.test.js'
 import {secondCreationSelfTest} from './create-second-mp-qa-order.mjs'
 import {secondOrderSelfTest} from '../src/mercadoPagoQaSecondOrder.test.js'
 import {readSecondBinding} from '../src/mercadoPagoQaSecondOrder.js'
@@ -16,7 +17,7 @@ const url='https://www.mercadopago.cl/checkout/v1/redirect?order_id='+id+'&sandb
 const o={id,external_reference:'matchter-qa-contract-4990-20261129-01',currency:'CLP',country_code:'CHL',type:'online',processing_mode:'manual',total_amount:'4990',status:'created',checkout_url:url,expiration_time:'P1D',created_date:'2026-11-30T02:00:00Z'}
 const now=Date.parse('2026-11-30T02:10:00Z')
 try{
- await probeTest();await ordersTest();await webhookSelfTest();await ledgerSelfTest();await secondOrderSelfTest();await secondCreationSelfTest()
+ await probeTest();await ordersTest();await webhookSelfTest();await ledgerSelfTest();await secondOrderSelfTest();await secondCreationSelfTest();unifiedFeesSelfTest()
  assert.equal(assess(o,now).checkoutUrl,url)
  assert.equal(publicStatus(assess(o,now)).checkoutUrl,undefined)
  for(const change of [{id:'ORD123'},{live_mode:true},{total_amount:'1'},{total_paid_amount:'4990'},{transactions:{payments:[{}]}},{status:'processed'},{status_detail:'accredited'},{checkout_url:'https://example.com/?order_id='+id},{checkout_url:url+'&order_id='+id},{checkout_url:url+'&access_token=fixture'},{created_date:'2026-11-28T00:00:00Z'}])assert.equal(assess({...o,...change},now).checkoutUrl,undefined)
@@ -27,6 +28,7 @@ try{
  const binding=await readSecondBinding()
  console.log('MP_QA_SECOND_SLOT_READY '+JSON.stringify({bound:!!binding}))
  const projection=await readQaContractFeeProjection()
+ console.log('MATCHTER_UNIFIED_FEE_QA_OK '+JSON.stringify(unifiedFeesSelfTest(projection)))
  assert.equal(projection.state.client_fee_status,'verified_test')
  const paid=projection.state.provider_fee_status==='verified_test'
  assert.equal(projection.state.provider_fee_status,paid?'verified_test':'pending')
