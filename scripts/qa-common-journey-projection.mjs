@@ -17,6 +17,6 @@ export function createCommonJourneyFeeProjection({db,scope,merchantId}){
  WHERE a.request_id=$1 AND a.owner_profile_id=ANY($2::uuid[]) AND a.agreement_version=$3 AND a.contract_revision=$4 AND a.contract_digest=$5 AND a.environment='sandbox' AND a.currency='CLP'`,[id,Object.values(scope.owners),scope.agreementVersion,scope.contractRevision,scope.digest,merchantId])).rows
  const observations=rows.map(r=>({contractId:id,agreementVersion:scope.agreementVersion,contractRevision:scope.contractRevision,digest:scope.digest,side:r.owner_profile_id===scope.owners.client?'client':'provider',ownerId:r.owner_profile_id,provider:r.provider,merchantId:r.merchant_id,resourceId:r.checkout_id,reference:r.id,amountCLP:r.amount_clp,currency:'CLP',environment:'sandbox',realPayment:false,status:r.status,bound:r.payment_id===r.checkout_id,notified:r.notified,observedAt:new Date(r.observed_at).toISOString()}))
  const v=evaluateSandboxFees(scope,observations,{mode:'isolated_test'})
- return {...current,serviceFeePaidAt:v.client.paidAt,providerFeePaidAt:v.provider.paidAt,providerFeeMode:v.provider.paidAt?'upfront':null,providerFeeStageNo:null,sandboxFeeVerification:{client:v.client.status,provider:v.provider.status,realPayment:false}}
+ return {...current,serviceFeePaidAt:v.client.paidAt,providerFeePaidAt:v.provider.paidAt,providerFeeMode:v.provider.paidAt?'upfront':null,providerFeeStageNo:null,sandboxFeeVerification:{client:v.client.status,provider:v.provider.status,realPayment:false},sandboxFeeProviders:{client:v.client.provider,provider:v.provider.provider}}
  }
 }

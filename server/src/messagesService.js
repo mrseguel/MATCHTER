@@ -42,7 +42,7 @@ export function validateMessage(body){
  return {...ids,body:message}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,sandboxFeeProjection}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,sandboxFeeProjection,sandboxWalletProjection}){
  async function actor(header,expected){
   const identity=await verifyIdentity(header)
   if(!PROFILE_ROLES.includes(expected))throw new AuthError(400,'Perfil no válido')
@@ -58,8 +58,8 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   return rid
  }
  return Object.freeze({
-  async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId)},
-  async wallet(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletHistory(db,await actor(header,query.role))},
+  async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId,{sandboxWalletProjection})},
+  async wallet(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletHistory(db,await actor(header,query.role),{sandboxWalletProjection})},
   async coordination(header,query){const a=await actor(header,query.role);return readCoordination(db,a,id(query.requestId))},
   async changeCoordination(header,body){const a=await actor(header,body?.role);id(body.messageId);return changeCoordination(db,a,id(body.requestId),body)},
   async review(header,query){const a=await actor(header,query.role);return readReviewDemo(db,a,id(query.requestId),{sandboxFeeProjection})},

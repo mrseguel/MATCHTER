@@ -19,6 +19,7 @@ import {createSandboxReconciliation} from '../server/src/sandboxPaymentReconcili
 import {createSandboxPaymentAttempts} from '../server/src/sandboxPaymentAttempts.js'
 import {createSandboxPaymentLab} from '../server/src/sandboxPaymentLab.js'
 import {createSandboxCheckoutRouter,createSandboxCheckoutService} from '../server/src/sandboxAuthenticatedCheckout.js'
+import {buildWalletReceipt} from '../client/src/features/auth/walletReceiptPdf.js'
 import {verifyOrdersSelector} from './qa-orders-selector.mjs'
 import {evaluateSandboxFees,makeSandboxFeeScope} from '../server/src/unifiedSandboxFees.js'
 import {createAuthRouter} from '../server/src/authPreviewRoutes.js'
@@ -132,8 +133,14 @@ try{
  await call('client','/messages/contract',signature);await call('provider','/messages/contract',signature)
  const scope=makeSandboxFeeScope({contractId:requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,amountCLP:contract.terms.serviceFee.amount,owners:{client:actors.client.profileId,provider:actors.provider.profileId}})
  const sandboxFeeProjection=createCommonJourneyFeeProjection({db,scope,merchantId:'9876'})
- service.messages=createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true,sandboxFeeProjection})
+ service.messages=createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true,sandboxFeeProjection,sandboxWalletProjection:sandboxFeeProjection})
  const stage={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,stageNo:1,accepted:true}
+ const movementId=requestId+':1:'+contract.revision+':service_fee'
+ for(const who of ['client','provider']){
+  const wallet=await call(who,'/messages/wallet');assert.equal(wallet.movements.length,1);assert.equal(wallet.movements[0].status,'pending_demo');assert.equal(wallet.movements[0].amountCLP,scope.amountCLP)
+  await call(who,'/messages/wallet/receipt',null,409,{movementId})
+ }
+ await call('alternative','/messages/wallet/receipt',null,404,{movementId})
  await call('provider','/messages/stages',{...stage,action:'start'},409)
  assert.equal((await call('client','/messages/workflow',null,200,{requestId})).stagesAvailable,false)
 
@@ -192,6 +199,8 @@ try{
  assert.equal((await hook('mercadopago',mRaw,{'x-signature':ms,'x-request-id':mr},'?data.id='+mId.toLowerCase())).status,200)
  }
  const one=await lab.inbox.processOne();assert.equal(one.state,'processed')
+ const oneWallet=await Promise.all(['client','provider'].map(who=>call(who,'/messages/wallet')))
+ assert.deepEqual(oneWallet.map(w=>w.movements[0].status).sort(),['pending_demo','recorded_demo'])
  await call('provider','/messages/stages',{...stage,action:'start'},409)
  assert.equal((await call('client','/messages/workflow',null,200,{requestId})).stagesAvailable,false)
  const second=await lab.inbox.processOne();assert.equal(second.state,'processed')
@@ -202,6 +211,18 @@ try{
  assert.equal(evaluateSandboxFees(scope,observations,{mode:'isolated_test'}).bothFeesVerified,true)
  assert.equal((await db.query('SELECT count(*)::int AS n FROM matchter.sandbox_notification_inbox')).rows[0].n,2)
  assert.equal((await db.query('SELECT count(*)::int AS n FROM matchter.sandbox_payment_observations')).rows[0].n,2)
+ // Wallet uses the same verified evidence, not a separate payment flag.
+ const receipts={}
+ for(const who of ['client','provider']){
+  const wallet=await call(who,'/messages/wallet'),movement=wallet.movements[0]
+  assert.equal(wallet.movements.length,1);assert.equal(movement.status,'recorded_demo');assert.equal(movement.sandboxProvider,who==='client'?c.provider:p.provider);assert.equal(movement.amountCLP,amount);assert.equal(movement.id,movementId)
+  const receipt=await call(who,'/messages/wallet/receipt',null,200,{movementId});assert.equal(receipt.realPayment,false);assert.equal(receipt.taxDocument,false);assert.deepEqual(receipt.movement,movement)
+  assert.deepEqual(await call(who,'/messages/wallet/receipt',null,200,{movementId}),receipt)
+  const pdf=Buffer.from(buildWalletReceipt(receipt)).toString('latin1');assert.ok(pdf.startsWith('%PDF-')&&pdf.includes('NO ACREDITA UN PAGO REAL')&&pdf.includes(receipt.reference)&&pdf.includes(movement.sandboxProvider==='khipu'?'Khipu':'Mercado Pago'))
+  receipts[who]=receipt.reference
+ }
+ assert.notEqual(receipts.client,receipts.provider)
+ await call('alternative','/messages/wallet/receipt',null,404,{movementId})
  // Both verified obligations unlock only direct physical tracking, not payment custody.
  const ready=await call('client','/messages/workflow',null,200,{requestId})
  assert.equal(ready.stagesAvailable,true)
@@ -245,6 +266,14 @@ try{
  const mpAttempt=c.provider==='mercadopago'?c:p
  assert.equal((await lab.attempts.read('Bearer '+actors[c.provider==='mercadopago'?'client':'provider'].token,{role:c.provider==='mercadopago'?'Cliente':actors.provider.role,attemptId:mpAttempt.attemptId})).reconciliationStatus,'review')
  assert.equal(calls.filter(x=>x.method==='POST').length,2)
+ const reviewed=c.provider==='mercadopago'?'client':'provider',unaffected=reviewed==='client'?'provider':'client'
+ const rw=await call(reviewed,'/messages/wallet')
+ assert.equal(rw.movements[0].status,'review_demo');assert.equal(rw.movements[0].recordedAt,null)
+ await call(reviewed,'/messages/wallet/receipt',null,409,{movementId})
+ assert.equal((await call(unaffected,'/messages/wallet')).movements[0].status,'recorded_demo')
+ assert.equal((await call(unaffected,'/messages/wallet/receipt',null,200,{movementId})).reference,receipts[unaffected])
+ assert.equal((await db.query('SELECT count(*)::int n FROM matchter.project_direct_stage_events WHERE request_id=$1',[requestId])).rows[0].n,8)
+ console.log('MATCHTER_SHARED_WALLET_QA_OK '+JSON.stringify({bothPendingInitially:true,oneFeeIntermediate:true,bothReceipts:true,privateDistinctPdf:true,refundReview:true,otherReceiptUnchanged:true,physicalHistoryPreserved:true,realPayment:false}))
  console.log('MATCHTER_COMMON_ORDERS_DB_QA_OK '+JSON.stringify({signedSessions:2,approvedSelectorAuthenticated:true,concurrentReservation:true,providerPosts:2,verifiedFees:2,duplicateNotifications:false,refundReview:true,realPayment:false}))
  }finally{await new Promise(resolve=>receiver.close(resolve))}
 }finally{if(server)await new Promise(resolve=>server.close(resolve));if(db)await db.end();await admin.end()}

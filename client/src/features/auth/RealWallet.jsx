@@ -2,7 +2,7 @@ import React,{useEffect,useState,useRef} from 'react'
 import {CreditCard,Clock,CheckCircle2,Receipt,RefreshCw,ChevronRight,Plus,ArrowLeft,LockKeyhole} from 'lucide-react'
 import {messagesRequest} from './messagesApi.js'
 const money=n=>Number(n).toLocaleString('es-CL',{style:'currency',currency:'CLP'})
-const labels={recorded_demo:'Pago de prueba registrado',pending_demo:'Pendiente',deferred_demo:'Autorizado, sin pago'}
+const labels={recorded_demo:'Pago de prueba registrado',pending_demo:'Pendiente',review_demo:'En revisión',deferred_demo:'Autorizado, sin pago'}
 const titles={service_fee:'Tarifa MATCHTER',notary_fee:'Trámite notarial'}
 const filters=[['all','Todos'],['recorded_demo','Registrados'],['pending','Pendientes']]
 export function RealWallet({client,role,onBack,onOpenContract}){
@@ -18,7 +18,7 @@ export function RealWallet({client,role,onBack,onOpenContract}){
    await saveWalletReceipt(receipt)
   }catch(e){setReceiptError(e.message)}finally{running.current=false;setReceiptBusy(null)}
  }
- const rows=state?.movements||[],recorded=rows.filter(r=>r.status==='recorded_demo'),pending=rows.filter(r=>r.status!=='recorded_demo'),selected=rows.find(r=>r.id===selectedId)
+ const rows=state?.movements||[],recorded=rows.filter(r=>r.status==='recorded_demo'),pending=rows.filter(r=>r.status!=='recorded_demo'),payable=pending.filter(r=>r.status!=='review_demo'),selected=rows.find(r=>r.id===selectedId)
  const shown=filter==='all'?rows:filter==='pending'?pending:recorded
  function history(next='all'){setFilter(next);setView('history');setSelectedId(null)}
  function back(){if(selectedId){setSelectedId(null);setReceiptError('')}else if(view!=='home'){setView('home');setFilter('all')}else onBack()}
@@ -33,7 +33,7 @@ export function RealWallet({client,role,onBack,onOpenContract}){
   <div className="mw-panel mw-list">{shown.map(row)}</div>
   {state?.hasMore&&<p className="mw-muted">Se muestran hasta los 100 contratos firmados más recientes.</p>}
  </>:<>
-  <div className="mw-panel mw-pending"><span className="mw-eyebrow">Pagos pendientes</span>{state?<><strong className="mw-amount">{pending.length?money(pending.reduce((total,r)=>total+r.amountCLP,0)):'Al día'}</strong><p className="mw-muted">{pending.length?pending.length+' movimiento'+(pending.length===1?'':'s')+' por revisar':'No tienes pagos pendientes.'}</p>{pending.length>0&&<button className="mw-primary" type="button" onClick={()=>history('pending')}>Ver pagos pendientes <ChevronRight size={18}/></button>}</>:<p className="mw-muted">{error?'No se pudo consultar el estado.':'Consultando estado…'}</p>}</div>
+  <div className="mw-panel mw-pending"><span className="mw-eyebrow">Pagos pendientes</span>{state?<><strong className="mw-amount">{payable.length?money(payable.reduce((total,r)=>total+r.amountCLP,0)):pending.length?'En revisión':'Al día'}</strong><p className="mw-muted">{pending.length?pending.length+' movimiento'+(pending.length===1?'':'s')+' por revisar':'No tienes pagos pendientes.'}</p>{pending.length>0&&<button className="mw-primary" type="button" onClick={()=>history('pending')}>Ver pagos pendientes <ChevronRight size={18}/></button>}</>:<p className="mw-muted">{error?'No se pudo consultar el estado.':'Consultando estado…'}</p>}</div>
   <h3>Medios de pago</h3><div className="mw-panel"><button className="mw-row" type="button" onClick={()=>setView('methods')}><span className="mw-icon"><CreditCard size={22}/></span><span className="mw-copy"><strong>Agregar tarjeta</strong><small>Crédito o débito · próximamente</small></span><ChevronRight size={18}/></button></div>
   <div className="mw-section-head"><h3>Últimos movimientos</h3><button type="button" className="mw-link" onClick={()=>history()}>Ver todos <ChevronRight size={15}/></button></div>
   {state&&!busy&&!rows.length&&<p className="mw-muted">No hay movimientos en esta sección.</p>}
