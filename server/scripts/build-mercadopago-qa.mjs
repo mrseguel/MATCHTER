@@ -1,3 +1,4 @@
+import {createSecondTestOrder,secondCreationSelfTest} from './create-second-mp-qa-order.mjs'
 import {secondOrderSelfTest} from '../src/mercadoPagoQaSecondOrder.test.js'
 import {readSecondBinding} from '../src/mercadoPagoQaSecondOrder.js'
 import {verifyMpQaAuthenticatedReads} from '../src/mercadoPagoQaAuthenticatedRead.test.js'
@@ -15,7 +16,7 @@ const url='https://www.mercadopago.cl/checkout/v1/redirect?order_id='+id+'&sandb
 const o={id,external_reference:'matchter-qa-contract-4990-20261129-01',currency:'CLP',country_code:'CHL',type:'online',processing_mode:'manual',total_amount:'4990',status:'created',checkout_url:url,expiration_time:'P1D',created_date:'2026-11-30T02:00:00Z'}
 const now=Date.parse('2026-11-30T02:10:00Z')
 try{
- await probeTest();await ordersTest();await webhookSelfTest();await ledgerSelfTest();await secondOrderSelfTest()
+ await probeTest();await ordersTest();await webhookSelfTest();await ledgerSelfTest();await secondOrderSelfTest();await secondCreationSelfTest()
  assert.equal(assess(o,now).checkoutUrl,url)
  assert.equal(publicStatus(assess(o,now)).checkoutUrl,undefined)
  for(const change of [{id:'ORD123'},{live_mode:true},{total_amount:'1'},{total_paid_amount:'4990'},{transactions:{payments:[{}]}},{status:'processed'},{status_detail:'accredited'},{checkout_url:'https://example.com/?order_id='+id},{checkout_url:url+'&order_id='+id},{checkout_url:url+'&access_token=fixture'},{created_date:'2026-11-28T00:00:00Z'}])assert.equal(assess({...o,...change},now).checkoutUrl,undefined)
@@ -27,15 +28,21 @@ try{
  console.log('MP_QA_SECOND_SLOT_READY '+JSON.stringify({bound:!!binding}))
  const projection=await readQaContractFeeProjection()
  assert.equal(projection.state.client_fee_status,'verified_test')
- assert.equal(projection.state.provider_fee_status,'pending')
- assert.equal(projection.state.both_fees_verified,false)
- assert.equal(projection.receipts.length,1)
- assert.equal(projection.events.length,1)
+ const paid=projection.state.provider_fee_status==='verified_test'
+ assert.equal(projection.state.provider_fee_status,paid?'verified_test':'pending')
+ assert.equal(projection.state.both_fees_verified,paid)
+ assert.equal(projection.receipts.length,paid?2:1)
+ assert.equal(projection.events.length,paid?2:1)
  console.log('MP_QA_PRESENTATION_OK '+JSON.stringify(verifyMpQaPresentation(projection,process.env)))
  console.log('MP_QA_CONTRACT_PROJECTION_OK '+JSON.stringify({receipts:projection.receipts.length,events:projection.events.length,bothFeesVerified:projection.state.both_fees_verified,stageProgressChanged:projection.state.stage_progress_changed}))
  console.log('MP_QA_AUTH_BINDING_OK '+JSON.stringify(await verifyMpQaAuthenticatedReads(projection,process.env)))
  const outcome=await lookupExisting()
  console.log('MP_QA_LOOKUP '+JSON.stringify(publicStatus(outcome)))
- if(!['test_order_ready','test_payment_confirmed'].includes(outcome.status))process.exitCode=1
+ if(outcome.status!=='test_payment_confirmed')throw Error('baseline not verified')
+ if(process.env.MATCHTER_MP_QA_CREATE_SECOND==='once-provider-20261201'){
+ const created=await createSecondTestOrder({env:process.env,binding,baseline:outcome})
+ console.log('MP_QA_SECOND_CREATE_RESULT '+JSON.stringify(created))
+ if(created.status!=='second_test_order_ready')process.exitCode=1
+ }
  }
 }catch{console.error('MP_QA_LOOKUP_FAILED');process.exitCode=1}

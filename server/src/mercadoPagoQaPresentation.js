@@ -52,7 +52,7 @@ export function createMpQaPresentation({projection,env=process.env,mode}={}){
  const result=workflowSnapshot({agreements:[agreement],contracts:[c],providerRole:roles.provider,side})
  // Use the existing workflow event IDs and presentation, not a second message.
  // No stage mutation or unlocking is available in this QA harness.
- return {...result,stagesAvailable:false,claimsAvailable:false,complete:false,sandboxOnly:true,events:result.events.map(e=>e.id==='workflow:c:1:1:service-fee'||e.id==='workflow:c:1:1:provider-fee'?{...e,event:{...e.event,detail:e.event.detail+' · Mercado Pago (prueba)',sandboxOnly:true}}:e)}
+ return {...result,...(data.state.both_fees_verified?{next:{target:'contract',title:'Tarifas verificadas · revisión de prueba',waiting:true}}:{}),stagesAvailable:false,claimsAvailable:false,complete:false,sandboxOnly:true,events:result.events.map(e=>e.id==='workflow:c:1:1:service-fee'||e.id==='workflow:c:1:1:provider-fee'?{...e,event:{...e.event,detail:e.event.detail+' · Mercado Pago (prueba)',sandboxOnly:true}}:e)}
  }
  return {wallet,receipt,workflow}
 }

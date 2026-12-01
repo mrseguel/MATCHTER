@@ -13,10 +13,12 @@ export async function verifyMpQaAuthenticatedReads(projection,env){
  const client=await token('mp-qa-v1-client'),provider=await token('mp-qa-v1-provider')
  const c=await svc.read(client,'wallet',{role:'Cliente'}),p=await svc.read(provider,'wallet',{role:'Profesional'})
  assert.equal(c.movements.length,1);assert.equal(c.movements[0].status,'recorded_demo')
- assert.equal(p.movements.length,1);assert.equal(p.movements[0].status,'pending_demo')
+ const providerPaid=projection.state.provider_fee_status==='verified_test'
+ assert.equal(p.movements.length,1);assert.equal(p.movements[0].status,providerPaid?'recorded_demo':'pending_demo')
  const m=c.movements[0],r=await svc.read(client,'receipt',{role:'Cliente',movementId:m.id})
  assert.equal(r.movement.amountCLP,4990);assert.equal(r.realPayment,false)
- await assert.rejects(svc.read(provider,'receipt',{role:'Profesional',movementId:m.id}),e=>e.status===404)
+ if(providerPaid){const own=await svc.read(provider,'receipt',{role:'Profesional',movementId:m.id});assert.notEqual(own.reference,r.reference);assert.equal(own.role,'Profesional')}else await assert.rejects(svc.read(provider,'receipt',{role:'Profesional',movementId:m.id}),e=>e.status===404)
+ await assert.rejects(svc.read(provider,'receipt',{role:'Cliente',movementId:m.id}),e=>e.status===403)
  await assert.rejects(svc.read(client,'wallet',{role:'Profesional'}),e=>e.status===403)
  const scope={role:'Cliente',requestId:m.requestId,agreementVersion:1,contractRevision:1,digest:'a'.repeat(64)}
  const w=await svc.read(client,'workflow',scope)
