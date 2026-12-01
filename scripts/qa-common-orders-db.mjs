@@ -133,9 +133,12 @@ try{
  await call('client','/messages/contract',signature);await call('provider','/messages/contract',signature)
  const scope=makeSandboxFeeScope({contractId:requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,amountCLP:contract.terms.serviceFee.amount,owners:{client:actors.client.profileId,provider:actors.provider.profileId}})
  const sandboxFeeProjection=createCommonJourneyFeeProjection({db,scope,merchantId:'9876'})
- service.messages=createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true,sandboxFeeProjection,sandboxWalletProjection:sandboxFeeProjection})
+ service.messages=createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true,sandboxFeeProjection,sandboxWalletProjection:sandboxFeeProjection,projectOverviewMode:'isolated_test'})
  const stage={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,stageNo:1,accepted:true}
  const movementId=requestId+':1:'+contract.revision+':service_fee'
+ const projectOf=async who=>{const response=await call(who,'/messages/projects');assert.equal(response.demo,true);assert.equal(response.realPaymentsEnabled,false);assert.equal(response.projects.length,1);return response.projects[0]}
+ assert.deepEqual((await call('alternative','/messages/projects')).projects,[])
+ for(const who of ['client','provider']){const x=await projectOf(who);assert.equal(x.requestId,requestId);assert.equal(x.status,'formalizing');assert.equal(x.physicalProgress,0);assert.equal(x.feesVerified,false)}
  for(const who of ['client','provider']){
   const wallet=await call(who,'/messages/wallet');assert.equal(wallet.movements.length,1);assert.equal(wallet.movements[0].status,'pending_demo');assert.equal(wallet.movements[0].amountCLP,scope.amountCLP)
   await call(who,'/messages/wallet/receipt',null,409,{movementId})
@@ -226,6 +229,8 @@ try{
  // Both verified obligations unlock only direct physical tracking, not payment custody.
  const ready=await call('client','/messages/workflow',null,200,{requestId})
  assert.equal(ready.stagesAvailable,true)
+ assert.equal((await projectOf('client')).status,'in_progress')
+ assert.equal((await projectOf('provider')).feesVerified,true)
  assert.equal(ready.events.filter(e=>e.id.endsWith(':service-fee')||e.id.endsWith(':provider-fee')).length,2)
  await call('client','/messages/review',null,409,{requestId})
  await call('client','/messages/stages',{...stage,action:'start'},403)
@@ -234,17 +239,20 @@ try{
  const retry=await call('provider','/messages/stages',{...stage,action:'start'})
  assert.equal(retry.stages[0].history.length,1)
  await call('provider','/messages/stages',{...stage,action:'progress',progressPercent:50})
+ for(const who of ['client','provider'])assert.equal((await projectOf(who)).physicalProgress,20)
  await call('provider','/messages/stages',{...stage,action:'progress',progressPercent:25},409)
  await call('client','/messages/stages',{...stage,action:'accept'},409)
  await call('provider','/messages/stages',{...stage,action:'deliver'})
  const firstStage=await call('client','/messages/stages',{...stage,action:'accept'})
  assert.equal(firstStage.currentStage,2);assert.equal(firstStage.financialCustody,false)
+ assert.equal((await projectOf('client')).physicalProgress,40);assert.equal((await projectOf('provider')).acceptedStages,1)
  await call('provider','/messages/stages',{...stage,stageNo:2,action:'start'})
  await call('provider','/messages/stages',{...stage,stageNo:2,action:'progress',progressPercent:75})
  await call('provider','/messages/stages',{...stage,stageNo:2,action:'deliver'})
  await call('provider','/messages/stages',{...stage,stageNo:2,action:'accept'},403)
  const finished=await call('client','/messages/stages',{...stage,stageNo:2,action:'accept'})
  assert.equal(finished.complete,true);assert.equal(finished.financialCustody,false)
+ for(const who of ['client','provider']){const x=await projectOf(who);assert.equal(x.status,'completed');assert.equal(x.physicalProgress,100);assert.equal(x.acceptedStages,2)}
  const review={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,score:5,comment:'Calificación ficticia de cierre',expectedRevision:0}
  await call('provider','/messages/review',review,403)
  assert.equal((await call('client','/messages/review',review)).review.score,5)
@@ -273,6 +281,8 @@ try{
  assert.equal((await call(unaffected,'/messages/wallet')).movements[0].status,'recorded_demo')
  assert.equal((await call(unaffected,'/messages/wallet/receipt',null,200,{movementId})).reference,receipts[unaffected])
  assert.equal((await db.query('SELECT count(*)::int n FROM matchter.project_direct_stage_events WHERE request_id=$1',[requestId])).rows[0].n,8)
+ for(const who of ['client','provider']){const x=await projectOf(who);assert.equal(x.status,'completed');assert.equal(x.physicalProgress,100);assert.equal(x.financialReview,true);assert.equal(x.feesVerified,false);assert.equal(x.financialCustody,false)}
+ console.log('MATCHTER_PROJECT_OVERVIEW_QA_OK '+JSON.stringify({privateLists:true,formalizing:true,weightedProgress:true,completionPreserved:true,financialReviewSeparate:true,realPayment:false}))
  console.log('MATCHTER_SHARED_WALLET_QA_OK '+JSON.stringify({bothPendingInitially:true,oneFeeIntermediate:true,bothReceipts:true,privateDistinctPdf:true,refundReview:true,otherReceiptUnchanged:true,physicalHistoryPreserved:true,realPayment:false}))
  console.log('MATCHTER_COMMON_ORDERS_DB_QA_OK '+JSON.stringify({signedSessions:2,approvedSelectorAuthenticated:true,concurrentReservation:true,providerPosts:2,verifiedFees:2,duplicateNotifications:false,refundReview:true,realPayment:false}))
  }finally{await new Promise(resolve=>receiver.close(resolve))}
