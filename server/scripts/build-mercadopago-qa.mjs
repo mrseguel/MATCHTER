@@ -1,3 +1,4 @@
+import {verifyMpQaAuthenticatedReads} from '../src/mercadoPagoQaAuthenticatedRead.test.js'
 import {verifyMpQaPresentation} from '../src/mercadoPagoQaPresentation.test.js'
 import {readQaContractFeeProjection} from '../src/mercadoPagoQaContractProjection.js'
 import {ledgerSelfTest} from '../src/mercadoPagoQaLedger.test.js'
@@ -28,6 +29,7 @@ try{
  assert.equal(projection.events.length,1)
  console.log('MP_QA_PRESENTATION_OK '+JSON.stringify(verifyMpQaPresentation(projection,process.env)))
  console.log('MP_QA_CONTRACT_PROJECTION_OK '+JSON.stringify({receipts:projection.receipts.length,events:projection.events.length,bothFeesVerified:projection.state.both_fees_verified,stageProgressChanged:projection.state.stage_progress_changed}))
+ console.log('MP_QA_AUTH_BINDING_OK '+JSON.stringify(await verifyMpQaAuthenticatedReads(projection,process.env)))
  const outcome=await lookupExisting()
  console.log('MP_QA_LOOKUP '+JSON.stringify(publicStatus(outcome)))
  if(!['test_order_ready','test_payment_confirmed'].includes(outcome.status))process.exitCode=1
