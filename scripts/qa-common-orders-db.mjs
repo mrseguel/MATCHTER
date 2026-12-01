@@ -1,0 +1,164 @@
+// End-to-end HTTP QA, exclusively on an empty local PostgreSQL service in CI.
+import assert from 'node:assert/strict'
+import {randomUUID,createHash,createHmac} from 'node:crypto'
+import {request} from 'node:http'
+// Native fetch rewrites Host; use the actual HTTP client to exercise the host/origin gate.
+function fetch(url,options={}){return new Promise((resolve,reject)=>{
+ const req=request(url,{method:options.method||'GET',headers:options.headers||{}},res=>{
+  let body='';res.setEncoding('utf8');res.on('data',chunk=>body+=chunk);res.on('end',()=>resolve({status:res.statusCode,json:async()=>JSON.parse(body)}));res.on('error',reject)
+ });req.on('error',reject);req.setTimeout(15000,()=>req.destroy(Error('QA HTTP timeout')));req.end(options.body)
+})}
+import {readFile,readdir} from 'node:fs/promises'
+import express from 'express'
+import pg from 'pg'
+import {generateKeyPair,SignJWT} from 'jose'
+import {createSandboxNotificationInbox} from '../server/src/sandboxNotificationInbox.js'
+import {createSandboxProviderTransport} from '../server/src/sandboxProviderTransport.js'
+import {createSandboxPaymentWorker} from '../server/src/sandboxPaymentWorker.js'
+import {createSandboxReconciliation} from '../server/src/sandboxPaymentReconciliation.js'
+import {createSandboxPaymentAttempts} from '../server/src/sandboxPaymentAttempts.js'
+import {createSandboxPaymentLab} from '../server/src/sandboxPaymentLab.js'
+import {createSandboxCheckoutRouter,createSandboxCheckoutService} from '../server/src/sandboxAuthenticatedCheckout.js'
+import {evaluateSandboxFees,makeSandboxFeeScope} from '../server/src/unifiedSandboxFees.js'
+import {createAuthRouter} from '../server/src/authPreviewRoutes.js'
+import {createIdentityVerifier,createAccountService} from '../server/src/identityAccounts.js'
+import {createProfilesService} from '../server/src/accountProfiles.js'
+import {createMessagesService} from '../server/src/messagesService.js'
+import {createPaymentAvailabilityService} from '../server/src/paymentAvailabilityService.js'
+import {createMediationService} from '../server/src/mediationService.js'
+import {createCaseNotices} from '../server/src/caseNotices.js'
+import {createInspectorAdministration} from '../server/src/caseAdministration.js'
+import {createInspectionService} from '../server/src/inspectionService.js'
+const {Pool}=pg
+if(process.env.MATCHTER_EPHEMERAL_QA!=='true'||process.env.CI!=='true')throw Error('Only isolated CI database allowed')
+const admin=new Pool({host:'127.0.0.1',port:5432,database:'matchter_qa',user:'postgres',password:'qa_local_only'})
+let db,server
+const issuer='https://qa.invalid',roles=['Cliente','Maestro o contratista','Profesional','Profesional','Profesional']
+const names=['client','provider','inspector','alternative','mediator']
+const origin='https://qa.invalid'
+let checks=0
+try{
+ const existing=await admin.query("SELECT to_regnamespace('matchter') AS schema")
+ assert.equal(existing.rows[0].schema,null,'Must be a fresh database')
+ await admin.query("CREATE ROLE matchter_auth_app LOGIN PASSWORD 'qa_app_local_only'; CREATE SCHEMA matchter; GRANT USAGE ON SCHEMA matchter TO matchter_auth_app; CREATE TABLE matchter.accounts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),auth_issuer text NOT NULL,auth_subject text NOT NULL,role text NOT NULL CHECK(role IN ('Cliente','Maestro o contratista','Profesional','Empresa')),UNIQUE(auth_issuer,auth_subject)); GRANT SELECT(id,auth_issuer,auth_subject,role),INSERT(auth_issuer,auth_subject,role) ON matchter.accounts TO matchter_auth_app")
+ for(const file of (await readdir('server/db')).filter(n=>/^0(0[3-9]|1[0-8])_.*\.sql$/.test(n)).sort())await admin.query(await readFile('server/db/'+file,'utf8'))
+ await admin.query(await readFile('docs/migrations/019-025_fresh_qa.sql','utf8'))
+ await admin.query(await readFile('docs/migrations/026_case_completion.draft.sql','utf8'))
+ await admin.query(await readFile('docs/migrations/027_sandbox_payment_attempts.draft.sql','utf8'))
+ await admin.query(await readFile('docs/migrations/028_sandbox_payment_reconciliation.draft.sql','utf8'))
+ await admin.query(await readFile('docs/migrations/029_sandbox_notification_inbox.draft.sql','utf8'))
+ await admin.query(await readFile('docs/migrations/030_sandbox_orders_inbox.draft.sql','utf8'))
+ db=new Pool({host:'127.0.0.1',port:5432,database:'matchter_qa',user:'matchter_auth_app',password:'qa_app_local_only'})
+ const {privateKey,publicKey}=await generateKeyPair('EdDSA')
+ const verifyIdentity=createIdentityVerifier({issuer,audience:issuer,jwksUrl:issuer+'/.well-known/jwks.json',algorithms:['EdDSA']},publicKey)
+ const paymentAvailability=createPaymentAvailabilityService({db,verifyIdentity})
+ const service={caseNotices:createCaseNotices({db,verifyIdentity}),inspectorAdmin:createInspectorAdministration({db,verifyIdentity}),...createAccountService({db,verifyIdentity}),profiles:createProfilesService({db,verifyIdentity}),paymentAvailability,messages:createMessagesService({db,verifyIdentity,paymentModeForNewContract:paymentAvailability.modeForNewContract,claimsEnabled:true,walletEnabled:true}),mediation:createMediationService({db,verifyIdentity,inspectionsEnabled:true,evidenceEnabled:true}),inspections:createInspectionService({db,verifyIdentity,attachmentsEnabled:true})}
+ const app=express();app.use(express.json({limit:'1mb'}));app.use('/api/auth-preview',createAuthRouter({MATCHTER_AUTH_TEST_ORIGIN:origin,MATCHTER_NEON_AUTH_URL:'https://qa.neon.tech/auth',MATCHTER_STAGE_CLAIMS_ENABLED:'true',MATCHTER_MEDIATION_ENABLED:'true',MATCHTER_INSPECTIONS_ENABLED:'true',MATCHTER_INSPECTION_ATTACHMENTS_ENABLED:'true',MATCHTER_CASE_COMPLETION_ENABLED:'true',MATCHTER_WALLET_HISTORY_ENABLED:'true'},{service}))
+ server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve))
+ const base='http://127.0.0.1:'+server.address().port+'/api/auth-preview'
+ const actors={}
+ for(let i=0;i<names.length;i++)actors[names[i]]={role:roles[i],token:await new SignJWT({emailVerified:true}).setProtectedHeader({alg:'EdDSA'}).setIssuer(issuer).setAudience(issuer).setSubject(names[i]).setIssuedAt().setExpirationTime('10m').sign(privateKey)}
+ async function call(who,path,body,expected=200,query={}){
+  const a=actors[who],url=base+path+'?'+new URLSearchParams({role:a.role,...query})
+  const response=await fetch(url,{method:body?'POST':'GET',headers:{host:'qa.invalid',authorization:'Bearer '+a.token,...(body?{origin,'content-type':'application/json'}:{})},...(body?{body:JSON.stringify({role:a.role,...body})}:{})})
+  const value=await response.json()
+  assert.equal(response.status,expected,who+' '+path+': '+JSON.stringify(value).slice(0,300));checks++
+  return value
+ }
+ for(const n of names){
+  const a=actors[n],account=await call(n,'/onboard',{})
+  const profiles=await call(n,'/profiles')
+  a.accountId=account.id;a.profileId=profiles.profiles.find(p=>p.role===a.role).id
+ }
+ await admin.query('INSERT INTO matchter.mediation_administrators(account_id) VALUES($1)',[actors.mediator.accountId])
+ await admin.query('INSERT INTO matchter.inspector_administrators(account_id) VALUES($1)',[actors.mediator.accountId])
+ await admin.query('INSERT INTO matchter.payment_administrators(account_id) VALUES($1)',[actors.mediator.accountId])
+ for(const n of ['inspector','alternative'])await admin.query('INSERT INTO matchter.inspector_registry(profile_id,display_name,specialty,service_area,enabled,verified_at) VALUES($1,$2,$3,$4,true,now())',[actors[n].profileId,'QA '+n,'Inspección','Temuco prueba'])
+ await call('client','/admin/payments',null,403)
+ const policy=await call('mediator','/admin/payments')
+ assert.equal(policy.verifiedCustody,false);assert.equal(policy.availability,'direct-only')
+ await call('mediator','/admin/payments',{availability:'both',revision:policy.revision,role:undefined},409)
+ const requestId=randomUUID()
+ await admin.query("INSERT INTO matchter.swipe_requests(id,sender_profile_id,recipient_profile_id,dedupe_key,details,status,responded_at) VALUES($1,$2,$3,repeat('a',64),$4,'accepted',now())",[requestId,actors.client.profileId,actors.provider.profileId,JSON.stringify({projectTitle:'Obra QA'})])
+ const data={title:'Obra de prueba',scope:'Trabajos ficticios para validar el circuito.',start:'2026-12-01',end:'2026-12-31',totalAmount:100000,stages:[['Etapa QA','2026-12-31',100000,100]]}
+ await call('client','/messages/agreement',{requestId,action:'propose',expectedVersion:0,data})
+ await call('provider','/messages/agreement',{requestId,action:'confirm',expectedVersion:1})
+ const chosen=await call('client','/messages/contract',{requestId,action:'choose',agreementVersion:1,expectedRevision:0,mode:'simple'})
+ const contract=chosen.contract;assert.equal(contract.terms.paymentMode,'direct')
+ const signature={requestId,action:'confirm',agreementVersion:1,expectedRevision:contract.revision,digest:contract.digest,accepted:true,identityDemo:true,identityChecks:{front:true,back:true,selfie:true}}
+ await call('client','/messages/contract',signature);await call('provider','/messages/contract',signature)
+
+ // Use the actual signed contract amount, not a hard-coded UI price.
+ const amount=contract.terms.serviceFee.amount
+ const merchantId='9876',applicationId='12345',secret='fixture-webhook-secret',kId='abc123def456',mId='ORDTSTFIXTURECOMMON1234567890'
+ const credentials={khipu:{environment:'sandbox',merchantId,secret:'fixture-khipu',webhookSecret:secret},mercadopago:{environment:'sandbox',merchantId,secret:'fixture-mp',webhookSecret:secret,applicationId}}
+ const external=new Map(),calls=[]
+ const lab=createSandboxPaymentLab({mode:'isolated_test',mpProtocol:'orders_v1',db,verifyIdentity,credentials,origin,fixtureFetch:async(url,opts)=>{
+  calls.push({url,method:opts.method})
+  if(opts.method==='POST'){
+   const payload=JSON.parse(opts.body),reference=payload.transaction_id||payload.external_reference
+   assert.equal((await db.query('SELECT state FROM matchter.sandbox_payment_attempt_events WHERE attempt_id=$1 ORDER BY sequence DESC LIMIT 1',[reference])).rows[0].state,'creation_unknown')
+   if(url==='https://payment-api.khipu.com/v3/payments'){
+    assert.equal(payload.amount,amount)
+    external.set(kId,{payment_id:kId,receiver_id:9876,transaction_id:reference,currency:'CLP',amount:String(amount),status:'pending',status_detail:'pending',out_of_date_conciliation:false})
+    return Response.json({payment_id:kId,payment_url:'https://khipu.com/payment/info/'+kId})
+   }
+   assert.equal(url,'https://api.mercadopago.com/v1/orders');assert.equal(opts.headers['X-Idempotency-Key'],reference);assert.equal(payload.total_amount,String(amount))
+   external.set(mId,{id:mId,external_reference:reference,type:'online',processing_mode:'manual',currency:'CLP',country_code:'CHL',total_amount:String(amount),total_paid_amount:'0',status:'created',status_detail:'created',created_date:new Date().toISOString(),checkout_url:'https://www.mercadopago.cl/checkout/v1/redirect?order_id='+mId,expiration_time:'P1D'})
+   return Response.json({id:mId},{status:201})
+  }
+  assert.equal(opts.method,'GET')
+  const id=url.split('/').at(-1);assert.ok(external.has(id),'Unbound external resource');return Response.json(external.get(id))
+ }})
+ const checkout=createSandboxCheckoutService({mode:'isolated_test',attempts:lab.attempts,worker:lab.worker})
+ app.use('/api/qa-checkout',createSandboxCheckoutRouter({mode:'isolated_test',origin,service:checkout}))
+ // Separate raw-body listener for signed notifications; existing app parser remains untouched.
+ const notices=express();notices.use('/hook',lab.router);const receiver=notices.listen(0,'127.0.0.1')
+ try{
+ await new Promise(resolve=>receiver.once('listening',resolve))
+ const paymentBase='http://127.0.0.1:'+server.address().port+'/api/qa-checkout'
+ const req=(who,path,body)=>fetch(paymentBase+path,{method:body?'POST':'GET',headers:{host:'qa.invalid',authorization:'Bearer '+actors[who].token,...(body?{origin,'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})})
+ const baseAttempt={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,role:'Cliente',submissionId:randomUUID(),provider:'khipu'}
+ assert.equal((await req('client','/start',{...baseAttempt,amountCLP:1})).status,400)
+ assert.equal((await req('alternative','/start',{...baseAttempt,role:'Profesional'})).status,404)
+ const race=await Promise.all(['khipu','mercadopago'].map(provider=>req('client','/start',{...baseAttempt,provider,submissionId:randomUUID()})))
+ assert.deepEqual(race.map(r=>r.status).sort(),[200,409])
+ const c=await race.find(r=>r.status===200).json()
+ const other=c.provider==='khipu'?'mercadopago':'khipu'
+ const pReq={...baseAttempt,role:actors.provider.role,provider:other,submissionId:randomUUID()}
+ const pr=await req('provider','/start',pReq);assert.equal(pr.status,200);const p=await pr.json()
+ const again=await req('provider','/start',pReq);assert.equal(again.status,200);assert.equal((await again.json()).checkoutUrl,null)
+ assert.equal(calls.filter(x=>x.method==='POST').length,2)
+ assert.equal((await req('provider','/status?role='+encodeURIComponent(actors.provider.role)+'&attemptId='+c.attemptId)).status,404)
+ const k=external.get(kId),m=external.get(mId)
+ external.set(kId,{...k,status:'done',status_detail:'normal'})
+ external.set(mId,{...m,status:'processed',status_detail:'accredited',total_paid_amount:String(amount),transactions:{payments:[{status:'processed',status_detail:'accredited',paid_amount:String(amount)}]}})
+ const stamp=String(Date.now()),kRaw=JSON.stringify({payment_id:kId,receiver_id:9876,amount:1}),mRaw=JSON.stringify({type:'order',live_mode:false,application_id:applicationId,user_id:merchantId,action:'order.processed',data:{id:mId.toLowerCase(),amount:1}})
+ const ks='t='+stamp+',s='+createHmac('sha256',secret).update(stamp+'.').update(kRaw).digest('base64')
+ const mr='fixture-order-event',ms='ts='+stamp+',v1='+createHmac('sha256',secret).update('id:'+mId.toLowerCase()+';request-id:'+mr+';ts:'+stamp+';').digest('hex')
+ const hook=(provider,raw,headers,query='')=>fetch('http://127.0.0.1:'+receiver.address().port+'/hook/'+provider+query,{method:'POST',headers:{host:'qa.invalid','content-type':'application/json',...headers},body:raw})
+ assert.equal((await hook('mercadopago',mRaw,{'x-signature':'bad','x-request-id':mr},'?data.id='+mId.toLowerCase())).status,400)
+ for(let n=0;n<2;n++){
+ assert.equal((await hook('khipu',kRaw,{'x-khipu-signature':ks})).status,200)
+ assert.equal((await hook('mercadopago',mRaw,{'x-signature':ms,'x-request-id':mr},'?data.id='+mId.toLowerCase())).status,200)
+ }
+ const results=await Promise.all([lab.inbox.processOne(),lab.inbox.processOne()])
+ assert.equal(results.filter(x=>x.processed&&x.state==='processed').length,2)
+ assert.equal((await lab.inbox.processOne()).processed,false)
+ const state=(await db.query("SELECT a.owner_profile_id,a.provider,a.amount_clp,a.id,c.checkout_id,o.status,o.observed_at,EXISTS(SELECT 1 FROM matchter.sandbox_notification_inbox i WHERE i.provider=c.provider AND i.merchant_id=c.merchant_id AND i.resource_id=c.checkout_id AND i.state='processed') AS notified FROM matchter.sandbox_payment_attempts a JOIN matchter.sandbox_checkout_bindings c ON c.attempt_id=a.id JOIN matchter.sandbox_payment_bindings p ON p.attempt_id=a.id AND p.provider=c.provider AND p.merchant_id=c.merchant_id AND p.payment_id=c.checkout_id JOIN LATERAL (SELECT status,observed_at FROM matchter.sandbox_payment_observations WHERE attempt_id=a.id ORDER BY sequence DESC LIMIT 1)o ON true WHERE a.request_id=$1",[requestId])).rows
+ assert.equal(state.length,2);assert.ok(state.every(x=>x.status==='verified_test'&&x.notified===true))
+ const scope=makeSandboxFeeScope({contractId:requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest,amountCLP:amount,owners:{client:actors.client.profileId,provider:actors.provider.profileId}})
+ const observations=state.map(x=>({...scope,side:x.owner_profile_id===scope.owners.client?'client':'provider',ownerId:x.owner_profile_id,provider:x.provider,merchantId,resourceId:x.checkout_id,reference:x.id,amountCLP:x.amount_clp,currency:'CLP',environment:'sandbox',realPayment:false,status:x.status,bound:true,notified:x.notified,observedAt:new Date(x.observed_at).toISOString()}))
+ assert.equal(evaluateSandboxFees(scope,observations,{mode:'isolated_test'}).bothFeesVerified,true)
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM matchter.sandbox_notification_inbox')).rows[0].n,2)
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM matchter.sandbox_payment_observations')).rows[0].n,2)
+ external.set(mId,{...external.get(mId),status:'refunded',status_detail:'refunded'})
+ const nextRequest='fixture-refund-event',sig='ts='+stamp+',v1='+createHmac('sha256',secret).update('id:'+mId.toLowerCase()+';request-id:'+nextRequest+';ts:'+stamp+';').digest('hex')
+ assert.equal((await hook('mercadopago',mRaw,{'x-signature':sig,'x-request-id':nextRequest},'?data.id='+mId.toLowerCase())).status,200)
+ assert.equal((await lab.inbox.processOne()).state,'review')
+ const mpAttempt=c.provider==='mercadopago'?c:p
+ assert.equal((await lab.attempts.read('Bearer '+actors[c.provider==='mercadopago'?'client':'provider'].token,{role:c.provider==='mercadopago'?'Cliente':actors.provider.role,attemptId:mpAttempt.attemptId})).reconciliationStatus,'review')
+ assert.equal(calls.filter(x=>x.method==='POST').length,2)
+ console.log('MATCHTER_COMMON_ORDERS_DB_QA_OK '+JSON.stringify({signedSessions:2,concurrentReservation:true,providerPosts:2,verifiedFees:2,duplicateNotifications:false,refundReview:true,realPayment:false}))
+ }finally{await new Promise(resolve=>receiver.close(resolve))}
+}finally{if(server)await new Promise(resolve=>server.close(resolve));if(db)await db.end();await admin.end()}

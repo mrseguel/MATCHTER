@@ -1,0 +1,39 @@
+name: MATCHTER Orders integration QA
+on:
+  push:
+    branches: [feat/mercadopago-connectivity-qa]
+    paths:
+      - 'server/**'
+      - 'scripts/qa-common-orders-db.mjs'
+      - 'docs/migrations/030_sandbox_orders_inbox.draft.sql'
+      - '.github/workflows/matchter-orders-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: matchter-orders-qa
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: matchter_qa
+          POSTGRES_PASSWORD: qa_local_only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d matchter_qa" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Authenticated mixed payment lifecycle in isolated PostgreSQL
+        env:
+          MATCHTER_EPHEMERAL_QA: 'true'
+        run: node scripts/qa-common-orders-db.mjs
