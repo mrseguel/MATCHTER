@@ -11,7 +11,7 @@ const positive=v=>Number.isSafeInteger(v)&&v>0
 // The purchased document scope is distinct from the contractual fee and from mediation.
 export function dossierQuote(stageCount,stageNo=0){
  if(!positive(stageCount)||stageCount>50||!Number.isSafeInteger(stageNo)||stageNo<0||stageNo>stageCount)fail(400,'Etapa no válida')
- return stageNo>0||stageCount===1?4990:stageCount<=10?7990:19990
+ return stageNo>0||stageCount===1?4990:stageCount<=10?7990:stageCount<=20?12990:19990
 }
 export async function readProjectDocuments(db,actor,query,{mode,sandboxWalletProjection,downloadGrant}={}){
  if(mode!=='isolated_test'||typeof sandboxWalletProjection!=='function'||typeof downloadGrant!=='function'||process.env.CI!=='true'||process.env.MATCHTER_EPHEMERAL_QA!=='true')fail(404,'Documentos aún no disponibles')

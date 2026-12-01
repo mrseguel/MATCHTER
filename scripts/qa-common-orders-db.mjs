@@ -143,7 +143,10 @@ try{
  const movementId=requestId+':1:'+contract.revision+':service_fee'
  const documentQuery={requestId,agreementVersion:1,contractRevision:contract.revision,digest:contract.digest}
  const docs=(who,kind='index',expected=200,extra={})=>call(who,'/messages/projects/documents',null,expected,{...documentQuery,kind,...extra})
- assert.deepEqual([dossierQuote(1),dossierQuote(2),dossierQuote(10),dossierQuote(11),dossierQuote(50,2)],[4990,7990,7990,19990,4990])
+ assert.deepEqual([1,2,10,11,20,21,50].map(n=>dossierQuote(n)),[4990,7990,7990,12990,12990,19990,19990])
+ for(let n=1;n<=50;n++){assert.equal(dossierQuote(n),n===1?4990:n<=10?7990:n<=20?12990:19990);for(let stage=1;stage<=n;stage++)assert.equal(dossierQuote(n,stage),4990)}
+ for(const args of [[0],[51],[10,11],[10,-1],[1.5],[10,1.5]])assert.throws(()=>dossierQuote(...args))
+ console.log('MATCHTER_DOSSIER_PRICING_QA_OK '+JSON.stringify({complete:[4990,7990,12990,19990],boundaries:[1,10,20,50],all50StageCounts:true,individualStageQuotes:1275,realPayment:false}))
  for(const who of ['client','provider']){
  const index=await docs(who);assert.equal(index.contract.downloadAllowed,true);assert.ok(index.dossier.every(d=>!d.downloadAllowed&&!d.availableForPurchase))
  const signed=await docs(who,'contract');const raw=Buffer.from(buildProjectDocument(signed)).toString('latin1');assert.ok(raw.startsWith('%PDF-')&&raw.includes('SIN VALIDEZ LEGAL')&&raw.includes(contract.digest));assert.deepEqual(signed.contract.terms,contract.terms)
