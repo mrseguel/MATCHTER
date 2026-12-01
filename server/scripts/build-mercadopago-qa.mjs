@@ -1,3 +1,4 @@
+import {readQaContractFeeProjection} from '../src/mercadoPagoQaContractProjection.js'
 import {ledgerSelfTest} from '../src/mercadoPagoQaLedger.test.js'
 import {ledgerReadiness} from '../src/mercadoPagoQaLedger.js'
 import {webhookSelfTest} from '../src/mercadoPagoOrderWebhook.test.js'
@@ -18,6 +19,13 @@ try{
  console.log('MP_QA_ORIGINAL_REDIRECT_SELF_TEST_OK')
  if(qaEnabled()){
  await ledgerReadiness();console.log('MP_QA_LEDGER_DB_READINESS_OK')
+ const projection=await readQaContractFeeProjection()
+ assert.equal(projection.state.client_fee_status,'verified_test')
+ assert.equal(projection.state.provider_fee_status,'pending')
+ assert.equal(projection.state.both_fees_verified,false)
+ assert.equal(projection.receipts.length,1)
+ assert.equal(projection.events.length,1)
+ console.log('MP_QA_CONTRACT_PROJECTION_OK '+JSON.stringify({receipts:projection.receipts.length,events:projection.events.length,bothFeesVerified:projection.state.both_fees_verified,stageProgressChanged:projection.state.stage_progress_changed}))
  const outcome=await lookupExisting()
  console.log('MP_QA_LOOKUP '+JSON.stringify(publicStatus(outcome)))
  if(!['test_order_ready','test_payment_confirmed'].includes(outcome.status))process.exitCode=1
