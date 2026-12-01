@@ -1,3 +1,4 @@
+import {assessMpQaUnifiedFees} from './unifiedSandboxFeeAdapters.js'
 import pg from 'pg'
 import {ledgerOptions} from './mercadoPagoQaLedger.js'
 const {Client}=pg
@@ -23,6 +24,9 @@ export async function readQaContractFeeProjection(env=process.env,makeClient=opt
  }
  if(state[0].both_fees_verified!==(receipts.length===2))throw Error('QA bilateral fee gate mismatch')
  await client.query('COMMIT')
- return {state:state[0],receipts,events,sandboxOnly:true}
+ const projection={state:state[0],receipts,events,sandboxOnly:true}
+ const unifiedFeeVerification=assessMpQaUnifiedFees(projection)
+ if(unifiedFeeVerification.bothFeesVerified!==state[0].both_fees_verified||unifiedFeeVerification.client.status!==state[0].client_fee_status||unifiedFeeVerification.provider.status!==state[0].provider_fee_status)throw Error('Unified fee gate mismatch')
+ return {...projection,unifiedFeeVerification}
  }finally{await client.query('ROLLBACK').catch(()=>{});await client.end().catch(()=>{})}
 }

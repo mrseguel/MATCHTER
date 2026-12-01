@@ -25,7 +25,7 @@ export function unifiedFeesSelfTest(projection){
  assert.throws(()=>evaluateSandboxFees(scope,[k,m],{mode:'production'}))
  // Preserve the existing Khipu projection on a valid Khipu fixture; no old runtime changes.
  const old=projectSandboxFees({terms:{paymentMode:'direct',serviceFee:{version:2,amount:4990}}},[{side:'client',status:'verified_test',amount:4990,bound:true,notified:true,observedAt:at}])
- assert.equal(old.serviceFeePaidAt,assess([k]).client.paidAt.replace('.000Z','Z'));assert.equal(old.providerFeePaidAt,null)
+ assert.equal(old.serviceFeePaidAt,assess([k]).client.paidAt);assert.equal(old.providerFeePaidAt,null)
  if(projection){
  const actual=assessMpQaUnifiedFees(projection)
  assert.equal(actual.bothFeesVerified,true);assert.equal(actual.client.provider,'mercadopago');assert.equal(actual.provider.provider,'mercadopago')
