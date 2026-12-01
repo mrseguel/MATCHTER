@@ -1,0 +1,54 @@
+import {createHmac,timingSafeEqual} from 'node:crypto'
+import {lookupExisting,qaEnabled} from './mercadoPagoQaRedirect.js'
+const ID='ORDTST01M8N6B2PAACBR1K5ST32V8M0Q'
+const APP='7824558297497014'
+const SELLER='3886213261'
+const SECRET='MERCADOPAGOTESTWEBHOOKSECRET'
+const response=(http,status)=>({http,status})
+export function verifyOrderNotice({query,headers,body,secret,now=Date.now()}){
+ if(typeof secret!=='string'||secret.length<16||secret.length>512||/\s/.test(secret))return false
+ const id=query?.['data.id'], type=query?.type
+ const signature=headers?.['x-signature'], requestId=headers?.['x-request-id']
+ if(id!==ID||type!=='order'||typeof signature!=='string'||signature.length>256||typeof requestId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(requestId))return false
+ const parts=Object.create(null)
+ for(const segment of signature.split(',')){
+  const m=/^\s*(ts|v1)=([A-Za-z0-9]+)\s*$/.exec(segment)
+  if(!m||Object.hasOwn(parts,m[1]))return false
+  parts[m[1]]=m[2]
+ }
+ if(!/^\d{10}(?:\d{3})?$/.test(parts.ts||'')||!/^[a-f0-9]{64}$/i.test(parts.v1||''))return false
+ const ms=Number(parts.ts)*(parts.ts.length===10?1000:1)
+ if(!Number.isSafeInteger(ms)||!Number.isSafeInteger(now)||Math.abs(ms-now)>300000)return false
+ const expected=createHmac('sha256',secret).update('id:'+id.toLowerCase()+';request-id:'+requestId+';ts:'+parts.ts+';').digest()
+ if(!timingSafeEqual(expected,Buffer.from(parts.v1,'hex')))return false
+ // Body fields are filters, not authenticated payment facts. The order ID is signed.
+ return body?.type==='order'&&body.live_mode===false&&body.data?.id===id&&String(body.application_id)===APP&&String(body.user_id)===SELLER&&typeof body.action==='string'&&/^order\.[a-z_]{1,40}$/.test(body.action)
+}
+export async function receiveOrderNotice({env=process.env,query,headers,body,now=Date.now(),lookup=lookupExisting}={}){
+ if(!qaEnabled(env))return response(404,'disabled')
+ const secret=env[SECRET]
+ if(typeof secret!=='string'||secret.length<16||secret.length>512||/\s/.test(secret))return response(503,'webhook_secret_not_configured')
+ if(!verifyOrderNotice({query,headers,body,secret,now}))return response(401,'invalid_notification')
+ // Read-only, fixed order lookup; repeated deliveries cannot create payment or project records.
+ let result
+ try{result=await lookup(env)}catch{return response(503,'provider_lookup_failed')}
+ if(result?.status==='test_payment_confirmed'&&result.sandboxOrderVerified===true&&result.orderId===ID&&result.amountCLP===4990)return response(200,'test_payment_confirmed')
+ if(result?.sandboxOrderVerified===true&&result.orderId===ID&&result.amountCLP===4990&&['test_order_ready','not_open'].includes(result.status))return response(200,'test_order_not_confirmed')
+ return response(503,'provider_lookup_unverified')
+}
+export function registerMercadoPagoOrderWebhook(app,jsonParser){
+ const path='/api/qa/mercadopago/webhook'
+ app.get(path,(_req,res)=>{
+  res.set('Cache-Control','no-store')
+  if(!qaEnabled())return res.status(404).end()
+  const secret=process.env[SECRET]
+  return res.json({status:'qa_webhook_receiver',secretConfigured:typeof secret==='string'&&secret.length>=16&&secret.length<=512&&!/\s/.test(secret),sandboxOnly:true})
+ })
+ app.post(path,jsonParser,async(req,res)=>{
+  res.set('Cache-Control','no-store')
+  const result=await receiveOrderNotice({query:req.query,headers:req.headers,body:req.body})
+  // No raw notification, URL, credentials, card or buyer data in logs.
+  console.info('MP_ORDER_WEBHOOK_QA '+JSON.stringify(result))
+  return res.status(result.http).json({status:result.status,sandboxOnly:true})
+ },(_err,_req,res,_next)=>res.status(400).json({status:'invalid_json',sandboxOnly:true}))
+}

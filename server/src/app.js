@@ -7,10 +7,12 @@ import { repository } from './repository.js'
 import { requestQueryFilters } from './requestQuery.js'
 import {createAuthRouter} from './authPreviewRoutes.js'
 import {registerMercadoPagoQa} from './mercadoPagoQaRedirect.js'
+import {registerMercadoPagoOrderWebhook} from './mercadoPagoOrderWebhook.js'
 
 const app = express()
 app.use(helmet())
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(',') || 'http://localhost:5173' }))
+registerMercadoPagoOrderWebhook(app,express.json({limit:'64kb'}))
 app.use(express.json({ limit: '1mb' }))
 app.use(morgan('dev'))
 app.use('/api/auth-preview',createAuthRouter())
