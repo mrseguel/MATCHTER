@@ -110,3 +110,25 @@
 .mt-functional-shell .mp-root .mp-project-intro .mp-intro-add{width:100%;min-width:0;box-sizing:border-box;min-height:45px;background:#ff5a00;color:#fff}
 .mt-functional-shell .mp-root .mp-public-label{white-space:normal;overflow-wrap:anywhere;line-height:1.4;margin:4px 0 0}
 @media(max-width:350px){.mt-functional-shell .mp-root .mp-intro-main{gap:8px}.mt-functional-shell .mp-root .mp-project-intro .mw-intro-eyebrow{letter-spacing:.6px}}
+
+/* Published project selector: one compact bar above the deck; expandable list only on demand. */
+.mt-functional-shell .mp-root .mp-project-intro .mp-intro-explanation{font-size:11px;line-height:1.55;color:var(--mut);margin:0;white-space:normal;overflow-wrap:anywhere}
+.sw-project-selector{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;gap:7px;margin-bottom:9px;flex:none}
+.mt-functional-shell .sw-project-selector .sw-selector-trigger{display:flex;justify-content:flex-start;text-align:left;gap:10px;min-height:48px;padding:8px 12px;margin:0;border-radius:11px;background:#193650;color:#fff;min-width:0}
+.sw-selector-trigger>svg{flex:none;color:#fff}
+.sw-selector-copy{display:grid;flex:1;min-width:0;gap:2px}
+.sw-selector-copy small{font-size:10px;line-height:1.2;color:#c5d4e4;font-weight:500}
+.sw-selector-copy strong{font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:white}
+.sw-selector-options{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--tx)}
+.sw-selector-options h3{font-size:15px;margin:0}
+.sw-selector-list{display:grid;gap:6px;max-height:270px;overflow-y:auto;overscroll-behavior:contain}
+.mt-functional-shell .sw-selector-option{display:flex;align-items:center;gap:9px;padding:10px 9px;margin:0;border:1px solid var(--line);border-radius:9px;min-width:0;cursor:pointer;box-sizing:border-box}
+.mt-functional-shell .sw-selector-option.chosen{border-color:var(--o);background:var(--soft)}
+.mt-functional-shell .sw-selector-option input[type=radio]{width:17px;height:17px;min-height:0;margin:0;padding:0;flex:0 0 17px;accent-color:var(--o)}
+.sw-selector-option>span:not(.sw-selector-current){min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}
+.sw-selector-option strong{font-size:13px;line-height:1.3}
+.sw-selector-option small{font-size:11px;color:var(--mut);line-height:1.4}
+.sw-selector-current{color:#15803d;font-size:10px;flex:none}
+[data-matchter-theme=dark] .sw-selector-current{color:#70d69b}
+.mt-functional-shell .sw-selector-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.mt-functional-shell .sw-selector-actions button.sw-project-private{display:flex;align-items:center;justify-content:center;gap:4px;width:auto;min-height:32px;margin:0;white-space:normal;line-height:1.3}

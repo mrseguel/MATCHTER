@@ -56,8 +56,9 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  async function createProject(project){return run(async()=>{const r=await swipeRequest(client,'public-projects',role,{project});setPublicProjects(p=>[r.project,...p]);setSelectedProjectId(r.project.id);setWelcomeSeen(true);setPassed([]);setPassHistory([]);setTab('discover');setNotice('Proyecto publicado y seleccionado para Explorar.')})}
  async function closeProject(projectId){return run(async()=>{await swipeRequest(client,'close-project',role,{projectId});setPublicProjects(p=>p.map(x=>x.id===projectId?{...x,published:false}:x));if(selectedProject?.id===projectId)setSelectedProjectId('');setNotice('Proyecto retirado de Explorar.')})}
  async function editProject(projectId,project){return run(async()=>{const r=await swipeRequest(client,'edit-project',role,{projectId,project});setPublicProjects(p=>p.map(x=>x.id===projectId?r.project:x));setTab('discover');setNotice('Proyecto actualizado.')})}
- async function selectProject(id){return run(async()=>{const r=await swipeRequest(client,'select-project',role,{projectId:id});setSelectedProjectId(r.selectedProjectId);setWelcomeSeen(true);setPassed([]);setPassHistory([]);setTab('discover')})}
+ async function selectProject(id){return run(async()=>{const r=await swipeRequest(client,'select-project',role,{projectId:id});if(r.welcomeSeen!==true||r.selectedProjectId!==id)throw Error('No se pudo confirmar la selección del proyecto');setSelectedProjectId(r.selectedProjectId);setWelcomeSeen(true);setPassed([]);setPassHistory([]);setDetails(null);setFilterOpen(false);setTab('discover')})}
  function openProjectForm(){setProjectMode(selectedProject?'edit':'create');navigate('projects')}
+ function openNewProjectForm(){setProjectMode('create');navigate('projects')}
  function celebrate(button){
   const target=favoriteTab.current;
   if(!button?.isConnected||!target?.isConnected||details||tab!=='discover')return;
@@ -96,7 +97,7 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  {error&&<p className="mai-error" role="alert">{error}</p>}{notice&&<p className="mai-notice" role="status">{notice}</p>}
  {customer&&tab==='discover'&&projectLoadError&&<p role="alert">{projectLoadError} <button className="chip" onClick={refresh}>Reintentar</button></p>}
  {showWelcome?<SwipeWelcome busy={busy} onPublish={openProjectForm} onExplore={()=>selectProject(null)}/>:tab==='projects'&&customer?<PublicProjectsPanel key={projectMode+':'+(selectedProject?.id||'new')} projects={publicProjects} selectedId={selectedProject?.id} busy={busy} onCreate={createProject} onEdit={editProject} onClose={closeProject} onUse={selectProject} onBack={()=>navigate('discover')} initialMode={projectMode} initialProjectId={selectedProject?.id}/>:tab==='discover'?<>
- {customer&&<ProjectContext project={selectedProject} onManage={openProjectForm} ready={projectsReady&&welcomeSeen} busy={busy}/>}
+ {customer&&<ProjectContext projects={publicProjects} project={selectedProject} onManage={openProjectForm} onCreate={openNewProjectForm} onSelect={selectProject} ready={projectsReady&&welcomeSeen} busy={busy}/>}
  {customer&&!projectsReady&&!projectLoadError&&<p role="status">Consultando tus proyectos…</p>}
  {filterOpen&&<form className="fp sw-real-filters" onSubmit={e=>{e.preventDefault();setPassed([]);setPassHistory([]);setApplied({...filters});setAppliedRadius(referenceCity?radius:null);setFilterOpen(false)}}><div className="row sp"><b>Filtros</b><button type="button" className="chip" disabled={busy} onClick={()=>{const clean={search:"",city:"",kind:"",availability:""};setFilters(clean);setApplied(clean);setRadius(null);setAppliedRadius(null);setPassed([]);setPassHistory([]);setFilterOpen(false)}}>Limpiar</button></div>
  <label>Especialidad o nombre<input maxLength={120} value={filters.search} onChange={field('search',setFilters)} placeholder="Ej. Electricidad"/></label>
