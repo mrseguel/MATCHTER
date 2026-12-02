@@ -11,6 +11,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const p=new URL(url,'https://matchter.example.invalid').pathname;let data={},ok=true;
   if(p.endsWith('/config'))data={walletHistoryEnabled:true,myProjectsEnabled:true}
   else if(p.endsWith('/profiles'))data={activeRole:'Cliente',profiles:[{role:'Cliente',id:'fixture-client'}]}
+  else if(p.endsWith('/profiles/details'))data={role:'Cliente',details:{city:'Temuco',specialty:'',bio:'Descripción privada QA',workMode:'',businessName:''}}
+  else if(p.endsWith('/swipe/requests'))data={requests:[]}
   else if(p.endsWith('/messages'))data={threads:[{id:'fixture-match',peerName:'Proveedor QA',project:'Proyecto QA',peerRole:'Profesional',lastMessage:'Mensaje QA'}]}
   else if(p.endsWith('/my-projects'))data={projects:[],hasMore:false}
   else if(p.endsWith('/wallet'))data={demo:true,realPaymentsEnabled:false,movements:[]}
@@ -27,7 +29,16 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  function primary(title){assert.ok(nav());assert.equal(back(),null);if(title==='Explorar'){assert.equal(header().querySelector('.logo small'),null);assert.ok(header().querySelector('[aria-label="Volver al perfil anterior"]'));assert.ok(header().querySelector('[aria-label="Filtros de búsqueda"]'))}else assert.equal(header().querySelector('.logo small').textContent,title)}
  try{
  await act(async()=>{root.render(React.createElement(ProfileSwitchPanel,{client,session:{user:{name:'QA',email:'qa@example.invalid'}},profile:{role:'Cliente'},onLogout(){}}));await wait()});await act(wait);
- primary('Mi perfil');await click(tab('Mensajes'));primary('Mensajes');assert.ok(document.querySelector('.mt-message-list'));assert.equal(document.querySelector('.ov'),null);
+ primary('Mi perfil');
+ const profileAction=label=>Array.from(document.querySelectorAll('.cp-menu-row')).find(b=>b.textContent.includes(label));
+ assert.ok(document.querySelector('.cp-root'));assert.equal(document.querySelector('.cp-root form'),null);assert.equal(document.querySelector('.cp-root').textContent.includes('qa@example.invalid'),false);assert.match(document.querySelector('.cp-person').textContent,/Temuco/);
+ const camera=document.querySelector('.cp-avatar-wrap>.cp-camera');assert.ok(camera);assert.equal(camera.closest('.cp-switch'),null);assert.ok(document.querySelector('.cp-identity>.cp-switch'));await click(camera);assert.equal(header().querySelector('.logo small').textContent,'Fotografía de perfil');assert.match(document.querySelector('.cp-panel').textContent,/no se suben ni guardan/);await click(back());primary('Mi perfil');
+ await click(profileAction('Mis datos personales'));assert.match(document.querySelector('.cp-root').textContent,/qa@example.invalid/);assert.ok(document.querySelector('.mt-details form'));await click(back());
+ await click(profileAction('Mi perfil público'));assert.match(document.querySelector('.cp-root').textContent,/no publicado/);assert.doesNotMatch(document.querySelector('.cp-root').textContent,/qa@example.invalid/);await click(back());
+ await click(profileAction('Mis solicitudes'));assert.equal(header().querySelector('.logo small').textContent,'Mis solicitudes');assert.ok(document.querySelector('.sw-request-filters'));assert.equal(document.querySelector('.sw-real-tabs'),null);await click(back());
+ await click(document.querySelector('.cp-switch'));assert.ok(document.querySelector('.mt-profile-menu'));assert.equal(document.querySelectorAll('.mt-profile-menu button').length,4);await click(document.querySelector('.cp-switch'));
+ console.log('MATCHTER_CLIENT_PROFILE_CAMERA_PRIVACY_FIXTURE_OK');
+ await click(tab('Mensajes'));primary('Mensajes');assert.ok(document.querySelector('.mt-message-list'));assert.equal(document.querySelector('.ov'),null);
  const sources=()=>Array.from(document.querySelectorAll('.mt-message-sources button'));
  const all=()=>document.querySelector('.mt-all-messages');
  assert.deepEqual(sources().map(b=>b.textContent),['Matches','Play','Works']);
