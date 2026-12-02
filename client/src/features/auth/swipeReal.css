@@ -194,3 +194,13 @@
 .sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:248px;min-height:248px}
 @media(max-height:700px){.sw-real .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:199px;min-height:199px}.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:213px;min-height:213px}}
 @media(max-width:350px){.mt-functional-shell .sw-real:has(.sw-live-deck) .sw-real-hint{font-size:9px!important;letter-spacing:-.15px}}
+
+/* Two controls on each side of the centered Swipe wordmark. */
+.mt-functional-shell>.mt-swipe-header{grid-template-columns:minmax(72px,1fr) auto minmax(72px,1fr)}
+.mt-swipe-header .sw-header-slot{display:flex;align-items:center;gap:1px}
+.mt-functional-shell .mt-swipe-header .sw-header-control{width:35px;height:40px;flex:none}
+.mt-functional-shell .mt-notifications-bell{position:relative}
+.mt-notifications-count{position:absolute;right:0;top:3px;background:var(--o);color:#fff;font-size:9px;font-weight:700;min-width:14px;min-height:14px;border-radius:20px;padding:1px 3px;line-height:12px}
+.mt-notifications-empty{text-align:center;padding:32px 12px;color:var(--tx)}
+.mt-notifications-empty>svg{margin:auto;color:var(--mut)}
+@media(max-width:350px){.mt-functional-shell>.mt-swipe-header{grid-template-columns:64px auto 64px;padding-inline:5px;gap:1px}.mt-functional-shell .mt-swipe-header .sw-header-control{width:31px}.mt-functional-shell .mt-swipe-header>.logo{font-size:clamp(15px,4.4vw,18px)}.mt-functional-shell .mt-swipe-header>.logo small{margin-left:4px;padding-left:4px}.mt-functional-shell .mt-swipe-header .mn-gear{width:31px;min-width:0}}
