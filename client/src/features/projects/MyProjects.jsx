@@ -10,7 +10,7 @@ function Plan({p}){return <span className={'mp-plan '+(p.plan==='Premium'?'premi
 function State({p}){return <span className={'mp-state '+(p.final?'complete':'')}>{p.final?<CheckCircle size={15}/>:<Clock size={15}/>} {p.state}</span>}
 function Progress({p}){return <div className="mp-progress"><div><span>Avance físico</span><b>{p.progress==null?'Por registrar':p.progress+'%'}</b></div><div className="mp-bar"><i style={{width:(p.progress??0)+'%',background:p.final?'#16a34a':p.plan==='Premium'?'#e88821':'var(--mp-navy-ink)'}}/></div><small>{received(p)}</small></div>}
 function DocRow({children,note}){return <div className="mp-docrow"><FileText size={15}/><div>{children}{note&&<small>{note}</small>}</div></div>}
-export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier,renderStageDownloads,onHeaderChange}){
+export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier,renderStageDownloads,onHeaderChange,renderPublicHeader}){
  const real=Array.isArray(realProjects),projects=real?realProjects:jobs.map(j=>demoProjectSummary(j,contacts.find(c=>c.id===j.id)))
  const [filter,setFilter]=useState('Todos'),[selected,setSelected]=useState(null),[expanded,setExpanded]=useState([])
  const p=projects.find(x=>x.id===selected),peer=role==='Cliente'?'Prestador':'Cliente'
@@ -48,6 +48,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  }
  return <section className="mp-root">
  {!p?<><header className="mp-header"><div><h2>Mis proyectos</h2><p>Gestiona tus obras y su documentación.</p></div><FolderOpen size={28} color="var(--mp-navy-ink)"/></header>
+ {renderPublicHeader?.()}
  <div className="mp-stats">{[[projects.length,'Proyectos'],[projects.filter(x=>x.state==='En ejecución').length,'En ejecución'],[projects.filter(x=>x.final).length,'Finalizados']].map(([n,label])=><div key={label}><b>{n}</b><small>{label}</small></div>)}</div>
  {real&&hasMore&&<small>Contadores de proyectos cargados. Carga más para consultar el historial completo.</small>}
  <div className="mp-filter" role="group" aria-label="Filtrar proyectos">{['Todos','En ejecución','Finalizado'].map(v=><button key={v} type="button" aria-pressed={filter===v} className={filter===v?'active':''} onClick={()=>setFilter(v)}>{v==='Finalizado'?'Finalizados':v}</button>)}</div>

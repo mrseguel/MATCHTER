@@ -12,6 +12,7 @@ import {StageClaimsPanel} from './StageClaimsPanel.jsx'
 import {RealProjectReview} from './RealProjectReview.jsx'
 import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
 import './realMyProjects.css'
+import {PublishedProjectsHeader} from './PublicSwipeProjects.jsx'
 
 const threadOf=p=>({id:p.id,project:p.title,peerName:p.person,peerRole:p.peerRole})
 const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',contractDocument:'Contrato escrito',stages:'Etapas y pagos',progress:'Avances del proyecto',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
@@ -67,7 +68,7 @@ export function RealMyProjects({client,role,onPublic,onHeaderChange}){
  useEffect(()=>{alive.current=true;loading.current=false;load();return()=>{alive.current=false;++seq.current;loading.current=false}},[client,role])
  const refresh=()=>load(null,true)
  return <div className="real-my-projects">
- <MyProjects onHeaderChange={onHeaderChange} realProjects={projects} role={role} busy={busy} error={error} hasMore={!!cursor} onMore={()=>load(cursor)} onRetry={()=>load()} onPublic={onPublic}
+ <MyProjects onHeaderChange={onHeaderChange} realProjects={projects} role={role} busy={busy} error={error} hasMore={!!cursor} onMore={()=>load(cursor)} onRetry={()=>load()} onPublic={role==='Cliente'?undefined:onPublic} renderPublicHeader={role==='Cliente'?()=> <PublishedProjectsHeader client={client} role={role} onExplore={onPublic}/>:undefined}
  onOpen={v=>setDocument({project:v.project,target:v.t})}
  renderStageDownloads={p=><ProjectStageDownloads key={p.id} client={client} role={role} requestId={p.id} enabled={p.formal&&p.documentAccessAvailable}/>} renderDossier={p=><ProjectDossierPanel key={p.id} compact client={client} role={role} requestId={p.id} access={{download:p.canDossier===true,zipEnabled:p.canZip===true}}/>}/>
  {document&&<ProjectDocument key={document.project.id+':'+document.target} client={client} role={role} project={document.project} target={document.target} onUpdated={refresh} onBack={()=>{setDocument(null);refresh()}}/>}

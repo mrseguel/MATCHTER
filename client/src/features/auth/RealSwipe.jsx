@@ -11,7 +11,7 @@ import {referenceLocality,localityDistance,distanceLabel,withinRadius} from './l
 import {RequestForm} from '../../components/RequestForm.jsx'
 import {createPortal} from 'react-dom'
 import {MatchScreen} from '../../approved/visual.js'
-import {ProjectContext,PublicProjectsPanel,projectCard,PROJECT_CATEGORIES} from './PublicSwipeProjects.jsx'
+import {SwipeWelcome,ProjectContext,PublicProjectsPanel,projectCard,PROJECT_CATEGORIES} from './PublicSwipeProjects.jsx'
 const modes=['Maestro o contratista','Profesional','Empresa']
 const money=n=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n)
 const statusLabel={pending:'Pendiente',accepted:'Match',rejected:'Rechazada'}
@@ -22,9 +22,10 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  useEffect(()=>{let alive=true;setReferenceCity(null);setRadius(null);setAppliedRadius(null);const getPrivate=()=>detailsRequest(client,role).then(d=>referenceLocality(d.city));const lookup=customer?getPrivate():swipeRequest(client,'own',role).then(d=>referenceLocality(d.card?.city)||getPrivate()).catch(getPrivate);lookup.then(city=>{if(alive)setReferenceCity(city)}).catch(()=>{});return()=>{alive=false}},[client,role,customer])
  const [tab,setTab]=useState(favoritesOnly?'favorites':requestsOnly?'inbox':publishOnly?'publish':'discover')
  const [cards,setCards]=useState([]),[passed,setPassed]=useState([]),[filters,setFilters]=useState({search:'',city:'',kind:'',availability:''}),[applied,setApplied]=useState({search:'',city:'',kind:'',availability:''}),[requests,setRequests]=useState([]),[card,setCard]=useState(emptyCard),[published,setPublished]=useState(false),[consent,setConsent]=useState(false),[invite,setInvite]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ready,setReady]=useState(false),[version,setVersion]=useState(0)
- const [publicProjects,setPublicProjects]=useState([]),[projectsReady,setProjectsReady]=useState(!customer),[selectedProjectId,setSelectedProjectId]=useState(undefined),[projectLoadError,setProjectLoadError]=useState('')
- const selectedProject=publicProjects.find(p=>p.published&&p.id===(selectedProjectId===undefined?publicProjects.find(x=>x.published)?.id:selectedProjectId))
- useEffect(()=>{if(!customer)return;let alive=true;setProjectsReady(false);setProjectLoadError('');swipeRequest(client,'public-projects',role).then(r=>{if(alive){setPublicProjects(r.projects||[]);setProjectsReady(true)}}).catch(e=>{if(alive)setProjectLoadError(e.message)});return()=>{alive=false}},[client,role,customer,version])
+ const [publicProjects,setPublicProjects]=useState([]),[projectsReady,setProjectsReady]=useState(!customer),[selectedProjectId,setSelectedProjectId]=useState(null),[projectLoadError,setProjectLoadError]=useState(''),[welcomeSeen,setWelcomeSeen]=useState(false),[projectMode,setProjectMode]=useState('create')
+ const selectedProject=publicProjects.find(p=>p.published&&p.id===selectedProjectId)
+ useEffect(()=>{if(!customer)return;let alive=true;setProjectsReady(false);setProjectLoadError('');swipeRequest(client,'public-projects',role).then(r=>{if(alive){setPublicProjects(r.projects||[]);setSelectedProjectId(r.selectedProjectId??null);setWelcomeSeen(r.welcomeSeen===true);setProjectsReady(true)}}).catch(e=>{if(alive)setProjectLoadError(e.message)});return()=>{alive=false}},[client,role,customer,version])
+ const showWelcome=customer&&tab==='discover'&&projectsReady&&!welcomeSeen&&!favoritesOnly&&!requestsOnly&&!publishOnly
  const lock=useRef(false),favoriteTab=useRef(null),mounted=useRef(true),animation=useRef(null)
  const [passHistory,setPassHistory]=useState([]),[requestFilter,setRequestFilter]=useState('pending')
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;animation.current?.cancel?.()}},[])
@@ -36,7 +37,7 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  useEffect(()=>{
   let alive=true
   setBusy(true);setReady(false);setError('')
-  if(tab==='projects'){setReady(true);setBusy(false);return()=>{alive=false}}
+  if(tab==='projects'||customer&&tab==='discover'&&(!projectsReady||!welcomeSeen)){setReady(false);setBusy(false);return()=>{alive=false}}
   const query=customer?{...applied,...(selectedProject&&selectedProject.targetRole!=='Todos'?{kind:selectedProject.targetRole}:{})}:{search:applied.search,city:applied.city,category:applied.kind}
   const call=tab==='discover'?swipeRequest(client,customer?'cards':'project-cards',role,undefined,query):tab==='favorites'?swipeRequest(client,customer?'favorites':'project-favorites',role):tab==='inbox'?swipeRequest(client,'requests',role):swipeRequest(client,'own',role)
   call.then(d=>{if(!alive)return
@@ -46,15 +47,17 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
    setReady(true)
   }).catch(e=>{if(alive)setError(e.message)}).finally(()=>{if(alive)setBusy(false)})
   return()=>{alive=false}
- },[client,role,tab,applied,version,selectedProject?.id])
+ },[client,role,tab,applied,version,selectedProject?.id,projectsReady,welcomeSeen])
  function navigate(next){if(busy||lock.current||next===tab)return;setDetails(null);setFilterOpen(false);setTab(next);setInvite(null);setNotice('');setError('');setReady(false)}
  async function run(fn){if(lock.current||busy)return false;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();return true}catch(e){setError(e.message);return false}finally{lock.current=false;setBusy(false)}}
  function pass(c){if(c&&!busy&&!passed.includes(c.id)){setPassed(p=>[...p,c.id]);setPassHistory(p=>[...p,c.id])}}
  function undoPass(){if(busy||lock.current||tab!=='discover'||!passHistory.length)return;const id=passHistory.at(-1);setPassed(p=>p.filter(v=>v!==id));setPassHistory(p=>p.slice(0,-1));setNotice('');setDetails(null)}
  function startInvite(c){if(!c||busy||lock.current)return;setDetails(null);setError('');setNotice('');if(customer&&!projectsReady){setError(projectLoadError||'Espera a que se consulten tus proyectos.');return}if(customer&&selectedProject){run(async()=>{const d=await swipeRequest(client,'project-invite',role,{targetId:c.id,projectId:selectedProject.id});setNotice(d.duplicate?'Esta solicitud ya existe.':'Proyecto enviado. Habrá Match solo si el destinatario acepta.');setPassed(p=>p.includes(c.id)?p:[...p,c.id]);setPassHistory(p=>p.filter(id=>id!==c.id))});return}setInvite(c)}
- async function createProject(project){return run(async()=>{const r=await swipeRequest(client,'public-projects',role,{project});setPublicProjects(p=>[r.project,...p]);setSelectedProjectId(r.project.id);setPassed([]);setPassHistory([]);setNotice('Proyecto publicado y seleccionado para Explorar.')})}
+ async function createProject(project){return run(async()=>{const r=await swipeRequest(client,'public-projects',role,{project});setPublicProjects(p=>[r.project,...p]);setSelectedProjectId(r.project.id);setWelcomeSeen(true);setPassed([]);setPassHistory([]);setTab('discover');setNotice('Proyecto publicado y seleccionado para Explorar.')})}
  async function closeProject(projectId){return run(async()=>{await swipeRequest(client,'close-project',role,{projectId});setPublicProjects(p=>p.map(x=>x.id===projectId?{...x,published:false}:x));if(selectedProject?.id===projectId)setSelectedProjectId('');setNotice('Proyecto retirado de Explorar.')})}
- function selectProject(id){setSelectedProjectId(id);setPassed([]);setPassHistory([])}
+ async function editProject(projectId,project){return run(async()=>{const r=await swipeRequest(client,'edit-project',role,{projectId,project});setPublicProjects(p=>p.map(x=>x.id===projectId?r.project:x));setTab('discover');setNotice('Proyecto actualizado.')})}
+ async function selectProject(id){return run(async()=>{const r=await swipeRequest(client,'select-project',role,{projectId:id});setSelectedProjectId(r.selectedProjectId);setWelcomeSeen(true);setPassed([]);setPassHistory([]);setTab('discover')})}
+ function openProjectForm(){setProjectMode(selectedProject?'edit':'create');navigate('projects')}
  function celebrate(button){
   const target=favoriteTab.current;
   if(!button?.isConnected||!target?.isConnected||details||tab!=='discover')return;
@@ -86,13 +89,15 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  const detailCard=details?cards.find(c=>c.id===details.id):null
  useEffect(()=>{if(details&&!detailCard)setDetails(null)},[details,detailCard])
  return <section className="sw-real" aria-label="SWIPE real">
- {!favoritesOnly&&!requestsOnly&&!publishOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Volver al perfil anterior" title="Volver al perfil anterior" disabled={busy||tab!=='discover'||!passHistory.length} onClick={undoPass}><Undo2 size={25}/></button>,headerLeft)}
- {!favoritesOnly&&!requestsOnly&&!publishOnly&&headerRight&&createPortal(<button type="button" className="sw-header-control" aria-label="Filtros de búsqueda" title="Filtros" aria-expanded={filterOpen} disabled={busy} onClick={()=>{if(tab!=='discover'){navigate('discover');setFilterOpen(true)}else setFilterOpen(v=>!v)}}><SlidersHorizontal size={22}/></button>,headerRight)}
- {!favoritesOnly&&!requestsOnly&&!publishOnly&&<div className="mp-filter sw-real-tabs sw-section-tabs" role="group" aria-label="Secciones SWIPE">{([['discover','Explorar'],['favorites','Favoritos'],['inbox','Solicitudes'],...(!customer?[['publish','Mi tarjeta']]:[])]).map(([k,l])=><button ref={k==='favorites'?favoriteTab:null} type="button" key={k} disabled={busy} aria-pressed={tab===k} className={'sw-section-tab'+(tab===k?' active':'')} data-swipe-section={k} onClick={()=>navigate(k)}>{l}</button>)}</div>}
+ {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Volver al perfil anterior" title="Volver al perfil anterior" disabled={busy||tab!=='discover'||!passHistory.length} onClick={undoPass}><Undo2 size={25}/></button>,headerLeft)}
+ {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&headerRight&&createPortal(<button type="button" className="sw-header-control" aria-label="Filtros de búsqueda" title="Filtros" aria-expanded={filterOpen} disabled={busy} onClick={()=>{if(tab!=='discover'){navigate('discover');setFilterOpen(true)}else setFilterOpen(v=>!v)}}><SlidersHorizontal size={22}/></button>,headerRight)}
+ {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&<div className="mp-filter sw-real-tabs sw-section-tabs" role="group" aria-label="Secciones SWIPE">{([['discover','Explorar'],['favorites','Favoritos'],['inbox','Solicitudes'],...(!customer?[['publish','Mi tarjeta']]:[])]).map(([k,l])=><button ref={k==='favorites'?favoriteTab:null} type="button" key={k} disabled={busy} aria-pressed={tab===k} className={'sw-section-tab'+(tab===k?' active':'')} data-swipe-section={k} onClick={()=>navigate(k)}>{l}</button>)}</div>}
  {favoritesOnly&&<div className="row sp"><b>Perfiles guardados</b><button type="button" className="chip" disabled={busy} onClick={refresh}><RefreshCw size={16}/></button></div>}
  {error&&<p className="mai-error" role="alert">{error}</p>}{notice&&<p className="mai-notice" role="status">{notice}</p>}
- {customer&&tab==='discover'&&<><ProjectContext projects={publicProjects} selectedId={selectedProject?.id} onSelect={selectProject} onManage={()=>navigate('projects')} ready={projectsReady}/>{projectLoadError&&<p role="alert">{projectLoadError} <button className="chip" onClick={refresh}>Reintentar</button></p>}</>}
- {tab==='projects'&&customer?<PublicProjectsPanel projects={publicProjects} busy={busy} onCreate={createProject} onClose={closeProject} onUse={id=>{selectProject(id);navigate('discover')}} onBack={()=>navigate('discover')}/>:tab==='discover'?<>
+ {customer&&tab==='discover'&&projectLoadError&&<p role="alert">{projectLoadError} <button className="chip" onClick={refresh}>Reintentar</button></p>}
+ {showWelcome?<SwipeWelcome busy={busy} onPublish={openProjectForm} onExplore={()=>selectProject(null)}/>:tab==='projects'&&customer?<PublicProjectsPanel key={projectMode+':'+(selectedProject?.id||'new')} projects={publicProjects} selectedId={selectedProject?.id} busy={busy} onCreate={createProject} onEdit={editProject} onClose={closeProject} onUse={selectProject} onBack={()=>navigate('discover')} initialMode={projectMode} initialProjectId={selectedProject?.id}/>:tab==='discover'?<>
+ {customer&&<ProjectContext project={selectedProject} onManage={openProjectForm} ready={projectsReady&&welcomeSeen} busy={busy}/>}
+ {customer&&!projectsReady&&!projectLoadError&&<p role="status">Consultando tus proyectos…</p>}
  {filterOpen&&<form className="fp sw-real-filters" onSubmit={e=>{e.preventDefault();setPassed([]);setPassHistory([]);setApplied({...filters});setAppliedRadius(referenceCity?radius:null);setFilterOpen(false)}}><div className="row sp"><b>Filtros</b><button type="button" className="chip" disabled={busy} onClick={()=>{const clean={search:"",city:"",kind:"",availability:""};setFilters(clean);setApplied(clean);setRadius(null);setAppliedRadius(null);setPassed([]);setPassHistory([]);setFilterOpen(false)}}>Limpiar</button></div>
  <label>Especialidad o nombre<input maxLength={120} value={filters.search} onChange={field('search',setFilters)} placeholder="Ej. Electricidad"/></label>
  <label>Ciudad<select value={filters.city} onChange={field('city',setFilters)}><option value="">Todas las ciudades</option>{ARAUCANIA_CITIES.map(c=><option key={c}>{c}</option>)}</select></label>
