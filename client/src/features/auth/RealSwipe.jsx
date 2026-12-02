@@ -14,6 +14,8 @@ import {MatchScreen,Overlay} from '../../approved/visual.js'
 import {CaseNotices} from './CaseCompletionPanels.jsx'
 import {messagesRequest} from './messagesApi.js'
 import {SwipeWelcome,ProjectContext,PublicProjectsPanel,projectCard,PROJECT_CATEGORIES} from './PublicSwipeProjects.jsx'
+const quickSpecialties=[["","Todas las especialidades"],["electricidad","Electricistas"],["gasfiteria","Gasfíteres"],["albanileria","Albañiles"],["enfierradura","Enfierradores"],["soldadura","Soldadores"],["carpinteria","Carpinteros"],["pintura","Pintores"],["techumbres","Techumbres"],["obra-gruesa","Obra gruesa"],["remodelacion","Remodelaciones"],["arquitectura","Arquitectura"],["ingenieria","Ingeniería"],["ceramica","Ceramistas"],["yeso","Yeso-cartón"],["climatizacion","Climatización"]]
+function QuickSpecialties({value,onSelect,busy}){return <div className="sw-quick-specialties" role="group" aria-label="Filtro rápido de especialidades">{quickSpecialties.map(([id,label])=><button key={id} type="button" aria-pressed={value===id} disabled={busy} onClick={()=>onSelect(id)}>{value===id&&<span aria-hidden="true">✓</span>}{label}</button>)}</div>}
 const modes=['Maestro o contratista','Profesional','Empresa']
 const money=n=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n)
 const statusLabel={pending:'Pendiente',accepted:'Match',rejected:'Rechazada'}
@@ -24,6 +26,7 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  useEffect(()=>{let alive=true;setReferenceCity(null);setRadius(null);setAppliedRadius(null);const getPrivate=()=>detailsRequest(client,role).then(d=>referenceLocality(d.city));const lookup=customer?getPrivate():swipeRequest(client,'own',role).then(d=>referenceLocality(d.card?.city)||getPrivate()).catch(getPrivate);lookup.then(city=>{if(alive)setReferenceCity(city)}).catch(()=>{});return()=>{alive=false}},[client,role,customer])
  const [tab,setTab]=useState(favoritesOnly?'favorites':requestsOnly?'inbox':publishOnly?'publish':'discover')
  const [cards,setCards]=useState([]),[passed,setPassed]=useState([]),[filters,setFilters]=useState({search:'',city:'',kind:'',availability:''}),[applied,setApplied]=useState({search:'',city:'',kind:'',availability:''}),[requests,setRequests]=useState([]),[card,setCard]=useState(emptyCard),[published,setPublished]=useState(false),[consent,setConsent]=useState(false),[invite,setInvite]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ready,setReady]=useState(false),[version,setVersion]=useState(0)
+ const [quickSpecialty,setQuickSpecialty]=useState('')
  const [noticesOpen,setNoticesOpen]=useState(false),[noticesEnabled,setNoticesEnabled]=useState(false),[noticeCount,setNoticeCount]=useState(0)
  useEffect(()=>{if(!headerRight)return;let alive=true;fetch('/api/auth-preview/config').then(r=>r.ok?r.json():null).then(r=>{if(alive)setNoticesEnabled(r?.caseCompletionEnabled===true)}).catch(()=>{});return()=>{alive=false}},[headerRight])
  useEffect(()=>{if(!noticesEnabled)return;let alive=true;setNoticeCount(0);async function load(){try{const r=await messagesRequest(client,'case-notices',role);if(alive)setNoticeCount(r.notices.filter(n=>!n.read).length)}catch{}}load();const timer=setInterval(load,15000);return()=>{alive=false;clearInterval(timer)}},[noticesEnabled,client,role])
@@ -45,7 +48,7 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
   let alive=true
   setBusy(true);setReady(false);setError('')
   if(tab==='projects'||customer&&tab==='discover'&&(!projectsReady||!welcomeSeen)){setReady(false);setBusy(false);return()=>{alive=false}}
-  const query=customer?{...applied,...(selectedProject&&selectedProject.targetRole!=='Todos'?{kind:selectedProject.targetRole}:{})}:{search:applied.search,city:applied.city,category:applied.kind}
+  const query=customer?{...applied,...(!selectedProject&&quickSpecialty?{specialtyFilter:quickSpecialty}:{}),...(selectedProject&&selectedProject.targetRole!=='Todos'?{kind:selectedProject.targetRole}:{})}:{search:applied.search,city:applied.city,category:applied.kind}
   const call=tab==='discover'?swipeRequest(client,customer?'cards':'project-cards',role,undefined,query):tab==='favorites'?swipeRequest(client,customer?'favorites':'project-favorites',role):tab==='inbox'?swipeRequest(client,'requests',role):swipeRequest(client,'own',role)
   call.then(d=>{if(!alive)return
    if(tab==='discover'||tab==='favorites')setCards(customer?(Array.isArray(d.cards)?d.cards:[]):(Array.isArray(d.projects)?d.projects.map(projectCard):[]))
@@ -54,7 +57,8 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
    setReady(true)
   }).catch(e=>{if(alive)setError(e.message)}).finally(()=>{if(alive)setBusy(false)})
   return()=>{alive=false}
- },[client,role,tab,applied,version,selectedProject?.id,projectsReady,welcomeSeen])
+ },[client,role,tab,applied,version,selectedProject?.id,projectsReady,welcomeSeen,quickSpecialty])
+ function chooseQuickSpecialty(id){if(busy||lock.current||quickSpecialty===id)return;setDetails(null);setInvite(null);setPassed([]);setPassHistory([]);setNotice('');setFavoriteNotice('');setReady(false);setQuickSpecialty(id)}
  function navigate(next){if(busy||lock.current||next===tab)return;setDetails(null);setFilterOpen(false);setTab(next);setInvite(null);setNotice('');setFavoriteNotice('');setError('');setReady(false)}
  async function run(fn){if(lock.current||busy)return false;lock.current=true;setBusy(true);setError('');setNotice('');setFavoriteNotice('');try{await fn();return true}catch(e){setError(e.message);return false}finally{lock.current=false;setBusy(false)}}
  function pass(c){if(c&&!busy&&!passed.includes(c.id)){setPassed(p=>[...p,c.id]);setPassHistory(p=>[...p,c.id])}}
@@ -106,9 +110,11 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  {error&&<p className="mai-error" role="alert">{error}</p>}{notice&&<p className="mai-notice" role="status">{notice}</p>}{favoriteNotice&&<div className="sw-favorite-toast" role="status" aria-live="polite">{favoriteNotice}</div>}
  {customer&&tab==='discover'&&projectLoadError&&<p role="alert">{projectLoadError} <button className="chip" onClick={refresh}>Reintentar</button></p>}
  {showWelcome?<SwipeWelcome busy={busy} onPublish={openProjectForm} onExplore={()=>selectProject(null)}/>:tab==='projects'&&customer?<PublicProjectsPanel key={projectMode+':'+(selectedProject?.id||'new')} projects={publicProjects} selectedId={selectedProject?.id} busy={busy} onCreate={createProject} onEdit={editProject} onClose={closeProject} onUse={selectProject} onBack={()=>navigate('discover')} initialMode={projectMode} initialProjectId={selectedProject?.id}/>:tab==='discover'?<>
- {customer&&<ProjectContext projects={publicProjects} project={selectedProject} onManage={openProjectForm} onCreate={openNewProjectForm} onSelect={selectProject} ready={projectsReady&&welcomeSeen} busy={busy}/>}
+ {customer&&selectedProject&&<ProjectContext projects={publicProjects} project={selectedProject} onManage={openProjectForm} onCreate={openNewProjectForm} onSelect={selectProject} ready={projectsReady&&welcomeSeen} busy={busy}/>}
+ {customer&&projectsReady&&welcomeSeen&&!selectedProject&&<QuickSpecialties value={quickSpecialty} onSelect={chooseQuickSpecialty} busy={busy}/>}
  {customer&&!projectsReady&&!projectLoadError&&<p role="status">Consultando tus proyectos…</p>}
- {filterOpen&&<form className="fp sw-real-filters" onSubmit={e=>{e.preventDefault();setPassed([]);setPassHistory([]);setApplied({...filters});setAppliedRadius(referenceCity?radius:null);setFilterOpen(false)}}><div className="row sp"><b>Filtros</b><button type="button" className="chip" disabled={busy} onClick={()=>{const clean={search:"",city:"",kind:"",availability:""};setFilters(clean);setApplied(clean);setRadius(null);setAppliedRadius(null);setPassed([]);setPassHistory([]);setFilterOpen(false)}}>Limpiar</button></div>
+ {filterOpen&&<form className="fp sw-real-filters" onSubmit={e=>{e.preventDefault();setPassed([]);setPassHistory([]);setApplied({...filters});setAppliedRadius(referenceCity?radius:null);setFilterOpen(false)}}><div className="row sp"><b>Filtros</b><button type="button" className="chip" disabled={busy} onClick={()=>{const clean={search:"",city:"",kind:"",availability:""};setFilters(clean);setApplied(clean);setQuickSpecialty('');setRadius(null);setAppliedRadius(null);setPassed([]);setPassHistory([]);setFilterOpen(false)}}>Limpiar</button></div>
+ {customer&&!selectedProject&&<ProjectContext projects={publicProjects} project={null} onManage={openProjectForm} onCreate={openNewProjectForm} onSelect={selectProject} ready={projectsReady&&welcomeSeen} busy={busy}/>}
  <label>Especialidad o nombre<input maxLength={120} value={filters.search} onChange={field('search',setFilters)} placeholder="Ej. Electricidad"/></label>
  <label>Ciudad<select value={filters.city} onChange={field('city',setFilters)}><option value="">Todas las ciudades</option>{ARAUCANIA_CITIES.map(c=><option key={c}>{c}</option>)}</select></label>
  <label>{customer?'Tipo de proveedor':'Categoría del proyecto'}<select value={customer&&selectedProject&&selectedProject.targetRole!=='Todos'?selectedProject.targetRole:filters.kind} disabled={customer&&!!selectedProject&&selectedProject.targetRole!=='Todos'} onChange={field('kind',setFilters)}><option value="">Todos</option>{(customer?modes:PROJECT_CATEGORIES).map(m=><option key={m} value={m}>{customer?displayRole(m):m}</option>)}</select></label>

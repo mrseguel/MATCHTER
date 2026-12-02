@@ -253,3 +253,11 @@
 [data-matchter-theme=dark] .sw-v3-tag{background:var(--soft);border-color:var(--line);color:var(--tx)}
 [data-matchter-theme=dark] .sw-v3-tag:first-child{color:#ff790c}
 @media(max-width:355px){.mt-functional-shell .mt-swipe-header>.logo:has(.sw-v3-logo){font-size:23px;gap:6px}.sw-v3-logo{width:25px;height:25px}.sw-v3-tag{font-size:9px;gap:2px}.mt-functional-shell .sw-real .sw-v3-card .sw-v3-links>button{font-size:10px;gap:4px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .act>button{width:76px;height:76px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .sw-save>button{width:50px;height:50px}}
+
+/* Private exploration only: one horizontal line, same height as the project selector. */
+.mt-functional-shell .sw-real .sw-quick-specialties{display:flex;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0;width:100%;height:34px;flex:0 0 34px;margin:0 0 3px;padding:0 1px;overscroll-behavior-x:contain;box-sizing:border-box;touch-action:pan-x}
+.sw-quick-specialties::-webkit-scrollbar{display:none}
+.mt-functional-shell .sw-real .sw-quick-specialties>button{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;white-space:nowrap;width:auto;height:30px;min-height:30px;padding:0 9px;margin:0;border:1px solid #e2e5eb;border-radius:8px;background:#fff;color:#193650;font:650 11px system-ui;line-height:1;box-shadow:none}
+.mt-functional-shell .sw-real .sw-quick-specialties>button[aria-pressed=true]{background:#ff5900;border-color:#ff5900;color:#fff}
+.mt-functional-shell .sw-real .sw-quick-specialties>button:disabled{opacity:.8}
+[data-matchter-theme=dark] .mt-functional-shell .sw-real .sw-quick-specialties>button:not([aria-pressed=true]){background:var(--card);border-color:var(--line);color:var(--tx)}

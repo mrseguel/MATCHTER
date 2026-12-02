@@ -49,7 +49,7 @@ test('provider availability persists by verified active role, never implicitly m
   if(sql.startsWith('SELECT p.id,p.account_id'))return {rows:[actors[p[1]]].filter(Boolean)}
   if(sql.startsWith('SELECT status FROM matchter.provider_availability'))return {rows:states.has(p[0])?[{status:states.get(p[0])}]:[]}
   if(sql.startsWith('INSERT INTO matchter.provider_availability')){states.set(p[0],p[1]);return {rows:[{status:p[1]}]}}
-  if(sql.includes('COALESCE(f.saved,false)')){assert.ok(sql.includes('av.status AS availability'));assert.ok(sql.indexOf('AND ($6=')<sql.indexOf('LIMIT 100'));return {rows:[b,c].filter(id=>!p[5]||states.get(id)==='available'||p[5]==='available_limited'&&states.get(id)==='limited').map(id=>({id,availability:states.get(id)||null}))}}
+  if(sql.includes('COALESCE(f.saved,false)')){assert.ok(sql.includes('av.status AS availability'));assert.ok(sql.indexOf('AND ($6=')<sql.indexOf('LIMIT 100'));assert.ok(sql.indexOf('AND ($7=')<sql.indexOf('LIMIT 100'));assert.equal(typeof p[6],'string');return {rows:[b,c].filter(id=>!p[5]||states.get(id)==='available'||p[5]==='available_limited'&&states.get(id)==='limited').map(id=>({id,availability:states.get(id)||null}))}}
   if(sql.includes('true AS saved')){assert.ok(sql.includes('LEFT JOIN matchter.provider_availability'));return {rows:[{id:b,availability:states.get(b)}]}}
   throw Error('Unexpected query '+sql)
  }}
@@ -69,6 +69,10 @@ test('provider availability persists by verified active role, never implicitly m
  assert.equal((await s.favorites('client','Cliente')).cards[0].availability,'unavailable')
  assert.equal((await s.browse('client',{role:'Cliente',availability:'available_limited'})).cards.length,1)
  await assert.rejects(s.browse('client',{role:'Cliente',availability:'fake'}),e=>e.status===400)
+ await s.browse('client',{role:'Cliente',specialtyFilter:'gasfiteria'});assert.match(calls.at(-1).p[6],/gasfit/);
+ await s.browse('client',{role:'Cliente',specialtyFilter:'albanileria'});assert.match(calls.at(-1).p[6],/albanil/);
+ await assert.rejects(s.browse('client',{role:'Cliente',specialtyFilter:'fake'}),e=>e.status===400);
+ await assert.rejects(s.browse('client',{role:'Cliente',specialtyFilter:'__proto__'}),e=>e.status===400);
 })
 
 test('work coverage is explicit, saved per active provider and never exposes private coordinates',async()=>{

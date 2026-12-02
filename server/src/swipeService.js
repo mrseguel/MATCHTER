@@ -35,6 +35,8 @@ export function validatePublicProject(body){
 const projectColumns='p.id,p.category,p.target_role AS "targetRole",p.details,p.published,p.created_at AS "createdAt"'
 const availabilityStates=['available','limited','unavailable']
 const validAvailability=v=>availabilityStates.includes(v)
+// Curated search stems for publicly declared specialties; never search private profile fields.
+const quickSpecialtyPatterns=Object.freeze({"electricidad":"electric|electromecan","gasfiteria":"gasfit|plomer|fontaner|sanitari","albanileria":"albanil|mamposter","enfierradura":"enfierr|armadur|fierr","soldadura":"soldad|solda|metalurg","carpinteria":"carpinter|ebanist","pintura":"pintor|pintur","techumbres":"techumbr|techador|cubierta","obra-gruesa":"obra gruesa|hormigon|fundacion","remodelacion":"remodel|reform","arquitectura":"arquitect","ingenieria":"ingenier","ceramica":"ceram|porcelanat|alicat","yeso":"yeso|tabiquer|drywall","climatizacion":"climatiz|aire acondicionado|calefaccion"})
 const cardColumns='c.profile_id AS id,p.role,c.display_name AS "displayName",c.city,c.specialty,c.bio,c.work_mode AS "workMode",av.status AS availability,CASE WHEN cv.radius=\'national\' THEN to_jsonb(cv.radius) ELSE to_jsonb(cv.radius::integer) END AS "coverageRadius"'
 const requestColumns='r.id,r.sender_profile_id AS "senderId",r.recipient_profile_id AS "recipientId",r.details,r.status,r.created_at AS "createdAt",r.responded_at AS "respondedAt"'
 export function createSwipeService({db,verifyIdentity}){
@@ -77,10 +79,12 @@ export function createSwipeService({db,verifyIdentity}){
   async projectInvite(header,body){shape(body,['role','projectId','targetId']);const a=await actor(header,body.role);customer(a);const p=await openProject(body.projectId);if(p.ownerId!==a.id)throw new AuthError(404,'Proyecto no disponible');const t=await target(a,body.targetId);return projectRequest(a,p,t,a.id)},
 
   async browse(header,query){const a=await actor(header,query.role);customer(a)
-   const search=str(query.search??'',120),city=str(query.city??'',100),kind=query.kind??'',availability=query.availability??''
+   const search=str(query.search??'',120),city=str(query.city??'',100),kind=query.kind??'',availability=query.availability??'',specialtyFilter=query.specialtyFilter??''
+   if(typeof specialtyFilter!=='string'||specialtyFilter&&!Object.hasOwn(quickSpecialtyPatterns,specialtyFilter))throw new AuthError(400,'Especialidad no válida')
+   const specialtyPattern=specialtyFilter?quickSpecialtyPatterns[specialtyFilter]:''
    if(!['','available','available_limited'].includes(availability))throw new AuthError(400,'Filtro de disponibilidad no válido')
    if(kind&&!isProvider(kind))throw new AuthError(400,'Categoría no válida')
-   const rows=(await db.query('SELECT '+cardColumns+',COALESCE(f.saved,false) AS saved FROM matchter.swipe_cards c JOIN matchter.account_profiles p ON p.id=c.profile_id LEFT JOIN matchter.provider_availability av ON av.profile_id=c.profile_id LEFT JOIN matchter.provider_coverage cv ON cv.profile_id=c.profile_id LEFT JOIN matchter.swipe_favorites f ON f.target_profile_id=c.profile_id AND f.owner_profile_id=$1 WHERE c.published=true AND p.account_id<>$2 AND p.role<>\'Cliente\' AND ($3=\'\' OR strpos(lower(c.specialty||\' \'||c.display_name),lower($3))>0) AND ($4=\'\' OR c.city=$4) AND ($5=\'\' OR p.role=$5) AND ($6=\'\' OR av.status=\'available\' OR ($6=\'available_limited\' AND av.status=\'limited\')) ORDER BY c.updated_at DESC,c.profile_id LIMIT 100',[a.id,a.accountId,search,city,kind,availability])).rows
+   const rows=(await db.query('SELECT '+cardColumns+',COALESCE(f.saved,false) AS saved FROM matchter.swipe_cards c JOIN matchter.account_profiles p ON p.id=c.profile_id LEFT JOIN matchter.provider_availability av ON av.profile_id=c.profile_id LEFT JOIN matchter.provider_coverage cv ON cv.profile_id=c.profile_id LEFT JOIN matchter.swipe_favorites f ON f.target_profile_id=c.profile_id AND f.owner_profile_id=$1 WHERE c.published=true AND p.account_id<>$2 AND p.role<>\'Cliente\' AND ($3=\'\' OR strpos(lower(c.specialty||\' \'||c.display_name),lower($3))>0) AND ($4=\'\' OR c.city=$4) AND ($5=\'\' OR p.role=$5) AND ($6=\'\' OR av.status=\'available\' OR ($6=\'available_limited\' AND av.status=\'limited\')) AND ($7=\'\' OR translate(lower(c.specialty),\'áéíóúüñ\',\'aeiouun\') ~ $7) ORDER BY c.updated_at DESC,c.profile_id LIMIT 100',[a.id,a.accountId,search,city,kind,availability,specialtyPattern])).rows
    return {cards:rows}
   },
   async availability(header,role){const a=await actor(header,role);if(!isProvider(a.role))throw new AuthError(403,'Solo proveedores')
