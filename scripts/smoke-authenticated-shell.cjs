@@ -1,0 +1,40 @@
+// Browser-like regression of the real authenticated shell against isolated API fixtures.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom'),{buildSync}=require('esbuild');
+(async()=>{
+ const output=path.resolve('scripts/.shell-smoke-bundle.cjs');
+ buildSync({stdin:{contents:"export {ProfileSwitchPanel} from './client/src/features/auth/ProfileSwitch.jsx'",resolveDir:process.cwd(),loader:'jsx'},bundle:true,platform:'node',format:'cjs',loader:{'.css':'empty','.js':'jsx','.webp':'dataurl','.png':'dataurl','.svg':'dataurl'},external:['react','react-dom','react-dom/client','react/jsx-runtime'],outfile:output,logLevel:'silent'});
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://matchter.example.invalid/',pretendToBeVisual:true});
+ global.window=dom.window;global.document=dom.window.document;global.FormData=dom.window.FormData;global.sessionStorage=dom.window.sessionStorage;global.localStorage=dom.window.localStorage;global.IS_REACT_ACT_ENVIRONMENT=true;
+ window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});window.HTMLElement.prototype.scrollIntoView=()=>{};
+ const React=require('react'),{createRoot}=require('react-dom/client'),{ProfileSwitchPanel}=require(output),{act}=React;
+ global.fetch=async(url)=>{
+  const p=new URL(url,'https://matchter.example.invalid').pathname;let data={},ok=true;
+  if(p.endsWith('/config'))data={walletHistoryEnabled:true,myProjectsEnabled:true}
+  else if(p.endsWith('/profiles'))data={activeRole:'Cliente',profiles:[{role:'Cliente',id:'fixture-client'}]}
+  else if(p.endsWith('/messages'))data={threads:[]}
+  else if(p.endsWith('/my-projects'))data={projects:[],hasMore:false}
+  else if(p.endsWith('/wallet'))data={demo:true,realPaymentsEnabled:false,movements:[]}
+  else if(p.endsWith('/swipe/cards'))data={cards:[]}
+  else{ok=false;data={message:'Fixture: no disponible'}}
+  return {ok,status:ok?200:403,json:async()=>data};
+ };
+ const root=createRoot(document.getElementById('root')),client={getJWTToken:async()=>'aaa.bbb.ccc'};
+ const wait=()=>new Promise(r=>setTimeout(r,30));
+ const click=async(el)=>{assert.ok(el,'Expected control');await act(async()=>{el.click();await wait()})};
+ const header=()=>document.querySelector('.mt-shared-header'),nav=()=>document.querySelector('.mt-functional-shell>.mn-nav'),back=()=>header().querySelector('.mt-header-back');
+ const tab=label=>nav()?.querySelector('[aria-label="'+label+'"]');
+ function primary(title){assert.ok(nav());assert.equal(back(),null);assert.equal(header().querySelector('.logo small').textContent,title)}
+ try{
+ await act(async()=>{root.render(React.createElement(ProfileSwitchPanel,{client,session:{user:{name:'QA',email:'qa@example.invalid'}},profile:{role:'Cliente'},onLogout(){}}));await wait()});await act(wait);
+ primary('Mi perfil');await click(tab('Mensajes'));primary('Mensajes');assert.ok(document.querySelector('.mt-message-list'));assert.equal(document.querySelector('.ov'),null);
+ await click(tab('Mis proyectos'));primary('Mis proyectos');assert.ok(document.querySelector('.mp-root'));
+ await click(tab('Explorar'));primary('Explorar');assert.ok(document.querySelector('.sw-real'));
+ await click(header().querySelector('[aria-label="Ajustes"]'));assert.equal(header().querySelector('.logo small').textContent,'Ajustes');assert.equal(nav(),null);assert.ok(back());
+ await click(Array.from(document.querySelectorAll('.ms-modes button')).find(b=>b.textContent.includes('Oscuro')));assert.equal(document.documentElement.dataset.matchterTheme,'dark');
+ await click(back());primary('Explorar');
+ await click(tab('Mi perfil'));primary('Mi perfil');
+ await click(Array.from(document.querySelectorAll('.mt-functional-shortcuts button')).find(b=>b.textContent.includes('Wallet')));assert.ok(back());assert.equal(nav(),null);assert.equal(header().querySelector('.logo small').textContent,'Wallet');
+ await click(back());primary('Mi perfil');
+ console.log('MATCHTER_PRIMARY_NAV_HEADER_THEME_FIXTURE_OK');
+ }finally{await act(async()=>root.unmount());dom.window.close();fs.rmSync(output,{force:true})}
+})().catch(e=>{console.error(e.stack);process.exit(1)});
