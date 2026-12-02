@@ -1,0 +1,11 @@
+// Only public fields explicitly returned by the authenticated SWIPE endpoint.
+export function publicSwipeCard(c){
+ if(!c||typeof c.id!=='string'||typeof c.displayName!=='string')throw Error('Tarjeta no válida')
+ return {id:c.id,name:c.displayName,role:c.role,city:c.city||'',specialty:c.specialty||'',bio:c.bio||'',workMode:c.workMode||'',saved:c.saved===true}
+}
+export function swipeDirection(dx,dy){
+ return Number.isFinite(dx)&&Number.isFinite(dy)&&Math.abs(dx)>110&&Math.abs(dx)>Math.abs(dy)*1.4?(dx>0?'like':'pass'):null
+}
+export function invitationDetails(values){
+ return {projectTitle:String(values.projectTitle||'').trim(),description:String(values.description||'').trim(),specifications:String(values.specifications||'').trim(),location:String(values.location||'').trim(),budget:values.budget===''||values.budget==null?null:Number(values.budget),antecedents:String(values.antecedents||'').trim()}
+}
