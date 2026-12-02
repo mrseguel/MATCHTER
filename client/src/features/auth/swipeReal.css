@@ -133,3 +133,7 @@
 [data-matchter-theme=dark] .sw-selector-current{color:#70d69b}
 .mt-functional-shell .sw-selector-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 .mt-functional-shell .sw-selector-actions button.sw-project-private{display:flex;align-items:center;justify-content:center;gap:4px;width:auto;min-height:32px;margin:0;white-space:normal;line-height:1.3}
+
+/* Reinvest the compact selector's 14px vertical saving into the main portrait, not the card details. */
+.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:204px;min-height:204px}
+@media(max-height:700px){.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:169px;min-height:169px}}
