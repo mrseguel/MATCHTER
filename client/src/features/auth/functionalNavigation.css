@@ -65,3 +65,6 @@
 .mt-functional-shell .mai-card .sw-real-hint{color:var(--mut)}
 [data-matchter-theme=dark] #root:has(.mt-functional-shell) .ov,[data-matchter-theme=dark] #root:has(.mt-functional-shell) .ov .main{background:var(--brand-navy)}
 [data-matchter-theme=dark] #root:has(.mt-functional-shell) .ov .card{background:var(--card);color:var(--tx);border-color:var(--line)}
+
+/* Preserve the approved title-case wordmark; do not capitalize section subtitles. */
+.mt-functional-shell>.mt-shared-header>.logo,#root:has(.mt-functional-shell) .ov>.hd>.logo,.sw-live-overlay .ov>.hd>.logo{text-transform:none}
