@@ -4,6 +4,7 @@ import {Play,BriefcaseBusiness,MessagesSquare,UserRound,ChevronRight} from 'luci
 import {Chat,Overlay} from '../../approved/visual.js'
 import {messagesRequest} from './messagesApi.js'
 import '../projects/myProjects.css'
+import './walletApproved.css'
 import './messageSources.css'
 import {RealProjectAgreement} from './RealProjectAgreement.jsx'
 import {RealContractDemo} from './RealContractDemo.jsx'
@@ -78,8 +79,9 @@ export function RealMessages({client,role,initialRequestId,onBack,embedded=false
  const sources=[['matches','Matches'],['play','Play'],['works','Works']]
  const visible=source==='all'||source==='matches'?threads:[]
  const list=<div className="mt-message-list">
+  <div className="mw-approved mt-message-intro"><header className="mw-approved-intro mt-message-intro-card"><div className="mt-message-intro-main"><div className="mw-intro-copy"><div className="mw-intro-eyebrow"><span/> TUS MENSAJES, EN ORDEN</div><h2>Mensajes</h2><p>Encuentra tus conversaciones y mantén el contacto con tu comunidad en un solo lugar.</p></div><span className="mw-approved-intro-icon" aria-hidden="true"><MessagesSquare size={30} strokeWidth={1.65}/></span></div>
   <div className="mp-filter mt-message-sources" role="group" aria-label="Origen de los mensajes">{sources.map(([id,label])=><button key={id} type="button" className={source===id?'active':''} aria-pressed={source===id} onClick={()=>setSource(id)}>{label}</button>)}</div>
-  <button type="button" className={'mt-all-messages'+(source==='all'?' active':'')} aria-pressed={source==='all'} onClick={()=>setSource('all')}><MessagesSquare size={20}/><span>Todos los mensajes</span><ChevronRight size={16}/></button>
+  <button type="button" className={'mt-all-messages'+(source==='all'?' active':'')} aria-pressed={source==='all'} onClick={()=>setSource('all')}><MessagesSquare size={20}/><span>Todos los mensajes</span><ChevronRight size={16}/></button></header></div>
   {source==='all'||source==='matches'?<><div className="row sp mt-message-refresh"><span className="mut">Conversaciones</span><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>{error&&<p role="alert" style={{color:'#a02222'}}>{error}</p>}{busy?<p className="mut" role="status">Cargando conversaciones…</p>:visible.length?<div className="mt-inbox-rows">{visible.map(t=><button type="button" className="card row mt-inbox-thread" key={t.id} onClick={()=>setActive(t)}><span className="mt-inbox-avatar" aria-hidden="true"><UserRound size={23}/></span><span className="mt-inbox-copy"><span className="mt-inbox-name"><b>{t.peerName}</b>{source==='all'&&<span className="mt-inbox-origin">Matches</span>}</span><span className="mut mt-inbox-preview">{t.lastMessage||'Inicia la conversación'}</span></span><ChevronRight size={17} className="mt-inbox-arrow"/></button>)}</div>:!error&&<div className="mt-message-source-empty"><span className="mt-source-icon"><MessagesSquare size={26}/></span><b>No tienes conversaciones</b><p>Cuando se acepte una solicitud, tu conversación aparecerá aquí.</p></div>}</>:<div className="mt-message-source-empty"><span className="mt-source-icon" aria-hidden="true">{source==='play'?<Play size={26}/>:<BriefcaseBusiness size={26}/>}</span><b>{source==='play'?'Mensajes de Play':'Mensajes de Works'}</b><p>Las conversaciones de {source==='play'?'Play':'Works'} estarán disponibles cuando se complete la integración de este módulo.</p></div>}
  </div>
  return embedded?list:<Overlay title="Mensajes" onBack={onBack}>{list}</Overlay>
