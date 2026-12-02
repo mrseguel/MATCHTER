@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const dom=new JSDOM('<div id="root"></div>',{url:'https://matchter.example.invalid/',pretendToBeVisual:true});
  global.window=dom.window;global.document=dom.window.document;global.FormData=dom.window.FormData;global.sessionStorage=dom.window.sessionStorage;global.IS_REACT_ACT_ENVIRONMENT=true;
  const React=require('react'),{createRoot}=require('react-dom/client'),{RealSwipe}=require(output),{act}=React;
- const calls=[],profile={id:'provider-fixture',displayName:'Profesional QA',role:'Profesional',city:'Temuco',specialty:'Electricidad',bio:'Instalaciones',saved:false};
+ const calls=[],profile={id:'provider-fixture',displayName:'Profesional QA',role:'Profesional',city:'Temuco',specialty:'Electricidad',bio:'Instalaciones eléctricas domiciliarias, mantenimiento y proyectos. Trabajamos con planificación y atención a los detalles.',saved:false};
  let saved=false,requestStatus='pending',messageOpened=null;
  global.fetch=async(url,opts)=>{
   const pathName=new URL(url,'https://matchter.example.invalid').pathname.split('/').pop(),body=opts.body?JSON.parse(opts.body):null;
@@ -26,6 +26,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  try{
   await act(async()=>{root.render(React.createElement(RealSwipe,{key:'client',client,role:'Cliente',onOpenMessages:id=>messageOpened=id}));await delay()});await act(delay);
   assert.ok(document.querySelector('.sw-live-card'));assert.match(document.body.textContent,/Profesional QA/);assert.equal(document.querySelector('.sw-live-card img'),null);
+  assert.equal(document.querySelector('.sw-live-about strong').textContent,'Sobre mí');assert.equal(document.querySelector('.sw-live-bio').textContent,profile.bio);assert.equal(document.querySelector('.sw-live-bio').classList.contains('clamp'),false);assert.ok(document.querySelector('.sw-live-portfolio'));
   await click(document.querySelector('[aria-label="Guardar perfil"]'));assert.equal(saved,true);assert.equal(calls.filter(x=>x.pathName==='invite').length,0);
   await click(byText('Más información'));assert.match(document.body.textContent,/Sobre mí/);
   await click(document.querySelector('.sw-live-overlay [aria-label="Me interesa"]'));
