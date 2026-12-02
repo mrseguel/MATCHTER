@@ -124,6 +124,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.post('/messages/media',handle((s,r)=>s.swipeMedia.send(r.get('authorization'),r.body)))
   router.get('/messages/chat-privacy',handle((s,r)=>s.messages.chatPrivacy(r.get('authorization'),r.query)))
   router.post('/messages/chat-privacy',handle((s,r)=>s.messages.changeChatPrivacy(r.get('authorization'),r.body)))
+  router.post('/messages/report',handle((s,r)=>s.messages.reportChat(r.get('authorization'),r.body)))
   router.post('/messages/edit',handle((s,r)=>s.messages.editMessage(r.get('authorization'),r.body)))
   router.post('/messages/receipts',handle((s,r)=>s.messages.receipts(r.get('authorization'),r.body)))
   router.get('/messages/history',handle((s,r)=>s.messages.history(r.get('authorization'),r.query)))
