@@ -10,3 +10,18 @@
 .mt-message-source-empty{display:grid;justify-items:center;text-align:center;gap:9px;padding:30px 16px;color:var(--tx)}
 .mt-message-source-empty .mt-source-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:14px;background:var(--card);color:var(--o);border:1px solid var(--line)}
 .mt-message-source-empty p{font-size:13px;line-height:1.5;color:var(--mut);max-width:300px;margin:0}
+
+.mt-message-list .mt-all-messages{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--tx);margin:0;padding:11px 15px;font:inherit;font-size:14px;font-weight:700}
+.mt-message-list .mt-all-messages span{flex:1;text-align:center}
+.mt-message-list .mt-all-messages.active{background:var(--brand-navy,#13202d);border-color:var(--brand-navy,#13202d);color:#fff}
+[data-matchter-theme=dark] .mt-message-list .mt-all-messages.active{background:#34495c;border-color:#52677b;color:#fff}
+.mt-message-list .mt-inbox-rows{display:grid;gap:8px}
+.mt-message-list .mt-inbox-thread{display:flex;align-items:center;gap:10px;width:100%;min-width:0;text-align:left;margin:0;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--card);color:var(--tx);font:inherit}
+.mt-inbox-avatar{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;background:var(--soft);color:var(--tx);border-radius:50%}
+.mt-inbox-copy{display:grid;gap:5px;flex:1;min-width:0}
+.mt-inbox-name{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mt-inbox-name b{font-size:14px;overflow-wrap:anywhere;color:var(--tx)}
+.mt-inbox-origin{display:inline-flex;align-items:center;white-space:nowrap;border-radius:6px;background:#eef1f5;color:#13202d;font-size:10px;font-weight:650;line-height:1.3;padding:3px 7px}
+[data-matchter-theme=dark] .mt-inbox-origin{background:#34495c;color:#e1e8f1}
+.mt-inbox-preview{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mt-inbox-arrow{flex-shrink:0;color:var(--mut)}
