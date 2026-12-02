@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {RefreshCw,Inbox,EyeOff,SlidersHorizontal,Undo2,Bell,Compass,Hammer,Zap,Wrench,Ruler,BrickWall,PaintRoller,House,Briefcase,Layers,Flame} from 'lucide-react'
+import {RefreshCw,Inbox,EyeOff,SlidersHorizontal,Undo2,Bell,Compass,Hammer,Zap,Wrench,Ruler,BrickWall,PaintRoller,House,Briefcase,Layers,Flame,Plus} from 'lucide-react'
 import {displayRole} from '../../profileRoles.js'
 import {ARAUCANIA_CITIES} from './araucaniaCities.js'
 import {swipeRequest} from './swipeApi.js'
@@ -40,6 +40,9 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  const selectedProject=publicProjects.find(p=>p.published&&p.id===selectedProjectId)
  useEffect(()=>{if(!customer)return;let alive=true;setProjectsReady(false);setProjectLoadError('');swipeRequest(client,'public-projects',role).then(r=>{if(alive){setPublicProjects(r.projects||[]);setSelectedProjectId(r.selectedProjectId??null);setWelcomeSeen(r.welcomeSeen===true);setProjectsReady(true)}}).catch(e=>{if(alive)setProjectLoadError(e.message)});return()=>{alive=false}},[client,role,customer,version])
  const showWelcome=customer&&tab==='discover'&&projectsReady&&!welcomeSeen&&!favoritesOnly&&!requestsOnly&&!publishOnly
+ const [addProjectTip,setAddProjectTip]=useState(false),addTipShown=useRef(false)
+ const addProjectVisible=customer&&projectsReady&&welcomeSeen&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&!!headerLeft
+ useEffect(()=>{if(!addProjectVisible||addTipShown.current)return;addTipShown.current=true;setAddProjectTip(true);const timer=setTimeout(()=>setAddProjectTip(false),2800);return()=>{clearTimeout(timer);setAddProjectTip(false)}},[addProjectVisible])
  const lock=useRef(false),favoriteTab=useRef(null),mounted=useRef(true),animation=useRef(null)
  const [passHistory,setPassHistory]=useState([]),[requestFilter,setRequestFilter]=useState('pending')
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;animation.current?.cancel?.()}},[])
@@ -111,6 +114,7 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  {noticesOpen&&createPortal(<div className="sw-live-overlay"><Overlay title="Notificaciones" onBack={()=>setNoticesOpen(false)}>{noticesEnabled?<CaseNotices client={client} role={role} onCount={setNoticeCount} onBack={()=>setNoticesOpen(false)}/>:<section className="mt-notifications-empty"><Bell size={32} strokeWidth={1.5}/><h2>Notificaciones</h2><p>El centro de notificaciones aún está en integración.</p><p className="mut">No hay notificaciones disponibles para mostrar.</p></section>}</Overlay></div>,document.getElementById('root')||document.body)}
  {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Volver al perfil anterior" title="Volver al perfil anterior" disabled={busy||tab!=='discover'||!passHistory.length} onClick={undoPass}><Undo2 size={25}/></button>,headerLeft)}
  {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Filtros de búsqueda" title="Filtros" aria-expanded={filterOpen} disabled={busy} onClick={()=>{if(tab!=='discover'){navigate('discover');setFilterOpen(true)}else setFilterOpen(v=>!v)}}><SlidersHorizontal size={22}/></button>,headerLeft)}
+ {addProjectVisible&&createPortal(<span className="sw-add-project-anchor"><button type="button" className="sw-header-control" aria-label="Agregar nuevo proyecto" title="Agregar nuevo proyecto" disabled={busy} onClick={()=>{setAddProjectTip(false);openNewProjectForm()}}><Plus size={22} strokeWidth={2}/></button>{addProjectTip&&<span className="sw-add-project-tip" role="status">Agregar nuevo proyecto</span>}</span>,headerLeft)}
  {tab==='discover'&&!showWelcome&&!favoritesOnly&&!requestsOnly&&!publishOnly&&<p className="sw-real-hint sw-v5-hint">Desliza: izquierda para pasar · derecha para solicitar</p>}
  {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&<div className="mp-filter sw-real-tabs sw-section-tabs" role="group" aria-label="Secciones SWIPE">{([['discover','Explorar'],['favorites','Favoritos'],['inbox','Solicitudes'],...(!customer?[['publish','Mi tarjeta']]:[])]).map(([k,l])=><button ref={k==='favorites'?favoriteTab:null} type="button" key={k} disabled={busy} aria-pressed={tab===k} className={'sw-section-tab'+(tab===k?' active':'')} data-swipe-section={k} onClick={()=>navigate(k)}>{l}</button>)}</div>}
  {favoritesOnly&&<div className="row sp"><b>Perfiles guardados</b><button type="button" className="chip" disabled={busy} onClick={refresh}><RefreshCw size={16}/></button></div>}
