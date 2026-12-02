@@ -93,6 +93,8 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.get('/swipe/cards',handle((s,r)=>s.swipe.browse(r.get('authorization'),r.query)))
   router.get('/swipe/availability',handle((s,r)=>s.swipe.availability(r.get('authorization'),r.query.role)))
   router.post('/swipe/availability',handle((s,r)=>s.swipe.setAvailability(r.get('authorization'),r.body)))
+  router.get('/swipe/coverage',handle((s,r)=>s.swipe.coverage(r.get('authorization'),r.query.role)))
+  router.post('/swipe/coverage',handle((s,r)=>s.swipe.setCoverage(r.get('authorization'),r.body)))
   router.get('/swipe/own',handle((s,r)=>s.swipe.own(r.get('authorization'),r.query.role)))
   router.post('/swipe/publish',handle((s,r)=>s.swipe.publish(r.get('authorization'),r.body)))
   router.post('/swipe/hide',handle((s,r)=>s.swipe.hide(r.get('authorization'),r.body)))

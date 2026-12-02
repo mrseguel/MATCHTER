@@ -1,0 +1,5 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {validCoverage,coverageRelation,mapGeometry} from './coverageModel.js'
+test('only approved radius options, no default coverage',()=>{assert.equal(validCoverage(null),false);assert.equal(validCoverage('50'),false);assert.equal(validCoverage(50),true);assert.equal(coverageRelation('Temuco','Temuco',null),null);assert.equal(coverageRelation('Temuco','Temuco',10),true);assert.equal(coverageRelation('Temuco','Pucón',10),false);assert.equal(coverageRelation('Temuco','Pucón','national'),true);assert.equal(coverageRelation('unknown','Temuco',50),null)})
+test('map uses actual locality projection and proportionate radii',()=>{const a=mapGeometry('Temuco',50);assert.equal(a.markerX,160);assert.equal(a.markerY,110);assert.ok(a.tiles.every(t=>t.url.startsWith('https://tile.openstreetmap.org/')));assert.ok(a.radiusPx>0);assert.equal(mapGeometry('Unknown',50),null);assert.equal(mapGeometry('Temuco','national').radiusPx,0);assert.ok(mapGeometry('Temuco',50,1).radiusPx>a.radiusPx)})

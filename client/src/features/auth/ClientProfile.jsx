@@ -7,6 +7,7 @@ import {ProfileRating} from './ProfileReputation.jsx'
 import {AvailabilityBadge,useProviderAvailability} from './ProviderAvailability.jsx'
 import {displayRole} from '../../profileRoles.js'
 import {swipeRequest} from './swipeApi.js'
+import {ProviderCoveragePage} from './ProviderCoverage.jsx'
 
 function usePrivateDetails(client,enabled=true,role='Cliente'){
  const [details,setDetails]=useState(null)
@@ -49,7 +50,8 @@ export function ClientProfilePage({section,client,session,role='Cliente'}){
  const provider=role!=='Cliente',details=usePrivateDetails(client,section==='public-profile',role)
  const [published,setPublished]=useState(null),[loading,setLoading]=useState(false)
  useEffect(()=>{let alive=true;if(provider&&section==='public-profile'){setLoading(true);swipeRequest(client,'own',role).then(r=>{if(alive)setPublished(r.card||null)}).catch(()=>{}).finally(()=>{if(alive)setLoading(false)})}return()=>{alive=false}},[client,section,role,provider])
- if(section==='professional'||section==='workzone')return <div className="cp-root">{section==='workzone'&&<section className="cp-panel"><h3>Localidad de referencia</h3><p>Actualiza tu localidad privada. La ubicación pública y las distancias de Explorar se basan en la ciudad de tu tarjeta publicada. El radio máximo de trabajo aún no está integrado.</p></section>}<ProfileDetailsEditor client={client} role={role}/></div>
+ if(section==='workzone'&&provider)return <ProviderCoveragePage client={client} role={role}/>
+ if(section==='professional')return <div className="cp-root">{section==='workzone'&&<section className="cp-panel"><h3>Localidad de referencia</h3><p>Actualiza tu localidad privada. La ubicación pública y las distancias de Explorar se basan en la ciudad de tu tarjeta publicada. El radio máximo de trabajo aún no está integrado.</p></section>}<ProfileDetailsEditor client={client} role={role}/></div>
  if(section==='portfolio')return <div className="cp-root"><section className="cp-panel"><span className="cp-icon"><Images size={25}/></span><h3>Mi portafolio</h3><p>El almacenamiento de fotografías y videos de tus proyectos todavía no está habilitado.</p></section></div>
  if(section==='public-profile'&&provider)return <div className="cp-root"><section className="cp-panel"><small className="cp-preview">Vista previa de tu tarjeta de Explorar</small>{loading?<p>Consultando tarjeta…</p>:published?<><h3>{published.displayName}</h3><p>{published.city} · {published.specialty}</p><p>{published.bio||'Sin descripción publicada.'}</p><p>{published.published?'Tarjeta publicada en el directorio de pruebas.':'Tarjeta no publicada.'}</p></>:<p>No hay una tarjeta disponible. Puedes prepararla desde Mi tarjeta de Explorar.</p>}</section></div>
  if(section==='personal')return <div className="cp-root"><section className="cp-panel"><h3>Datos de la cuenta</h3><dl><dt>Nombre</dt><dd>{session?.user?.name||'No indicado'}</dd><dt>Correo electrónico</dt><dd>{session?.user?.email||'No indicado'}</dd></dl><p>Los datos de la cuenta provienen de tu sesión. La edición de RUT, teléfono y dirección todavía no está habilitada.</p></section>{!provider&&<ProfileDetailsEditor client={client} role="Cliente"/>}</div>

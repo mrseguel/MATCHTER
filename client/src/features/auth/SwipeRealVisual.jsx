@@ -5,6 +5,7 @@ import {displayRole} from '../../profileRoles.js'
 import {swipeDirection,publicSwipeCard} from './swipeVisualModel.js'
 import {createPortal} from 'react-dom'
 import {AvailabilityBadge} from './ProviderAvailability.jsx'
+import {CoverageCard} from './ProviderCoverage.jsx'
 
 const initials=name=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')
 const modeLabel=v=>({Independiente:'Maestro independiente','Con equipo':'Maestro con equipo',Contratista:'Contratista'})[v]||v
@@ -32,10 +33,10 @@ export function SwipeRealCard({card:source,onAct,onOpen,onPortfolio,busy=false,s
   </div>
  </article>
 }
-export function SwipeRealDetail({card:source,portfolio=false,onBack,onPortfolio,onAct,busy,allowPass=true,distance=''}){
+export function SwipeRealDetail({card:source,portfolio=false,onBack,onPortfolio,onAct,busy,allowPass=true,distance='',referenceCity=''}){
  const card=publicSwipeCard(source)
  return createPortal(<div className="sw-live-overlay"><Overlay title={portfolio?'Portafolio':'Perfil profesional'} onBack={onBack} footer={<div className="matchter-explore-actions"><SwipeRealActions card={card} onAct={onAct} busy={busy} allowPass={allowPass}/></div>}>
   <div className="card row"><div className="av sw-live-detail-avatar">{initials(card.name)}</div><div><b>{card.name}</b><div className="mut">{displayRole(card.role)} · {card.city}</div>{distance&&<small className="sw-distance-label" title="Distancia aproximada en línea recta entre localidades de referencia">{distance}</small>}<small>Sin fotografía publicada</small><AvailabilityBadge status={card.availability}/></div></div>
-  {portfolio?<div className="card sw-live-empty"><ImageOff size={30}/><b>Portafolio no disponible</b><p className="mut">La publicación de fotografías y videos aún no está conectada a SWIPE funcional.</p></div>:<><h2>Sobre mí</h2><div className="card"><b>{card.specialty}</b><p>{card.bio||'Sin descripción publicada.'}</p>{card.workMode&&<small>{modeLabel(card.workMode)}</small>}</div><div className="card"><div className="row sp"><b>Portafolio de proyectos</b><button type="button" className="chip" onClick={onPortfolio}>Ver portafolio</button></div><p className="mut">Contenido audiovisual aún no disponible.</p></div><div className="card"><b>Calificaciones y verificación</b><p className="mut">Sin datos de reputación o verificación disponibles. Los antecedentes visibles fueron declarados por el proveedor.</p></div></>}
+  {portfolio?<div className="card sw-live-empty"><ImageOff size={30}/><b>Portafolio no disponible</b><p className="mut">La publicación de fotografías y videos aún no está conectada a SWIPE funcional.</p></div>:<><h2>Sobre mí</h2><div className="card"><b>{card.specialty}</b><p>{card.bio||'Sin descripción publicada.'}</p>{card.workMode&&<small>{modeLabel(card.workMode)}</small>}</div><div className="card"><div className="row sp"><b>Portafolio de proyectos</b><button type="button" className="chip" onClick={onPortfolio}>Ver portafolio</button></div><p className="mut">Contenido audiovisual aún no disponible.</p></div><div className="card"><b>Calificaciones y verificación</b><p className="mut">Sin datos de reputación o verificación disponibles. Los antecedentes visibles fueron declarados por el proveedor.</p></div><CoverageCard city={card.city} radius={card.coverageRadius??null} distance={distance} referenceCity={referenceCity}/></>}
  </Overlay></div>,document.getElementById('root')||document.body)
 }
