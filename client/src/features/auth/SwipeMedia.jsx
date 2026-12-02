@@ -72,3 +72,27 @@ export function ProjectReferencePhoto({client,role,projectId,detail=false,childr
  useEffect(()=>{let active=true;setSrc(null);if(client&&role&&uuid.test(projectId))swipeRequest(client,'project-reference',role,undefined,{projectId}).then(r=>{if(active&&r.photo)setSrc(fromFile(r.photo))}).catch(()=>{});return()=>{active=false}},[client,role,projectId])
  return src?<img className={detail?'mt-media-preview':'sw-main-photo'} src={src} alt="Fotografía de referencia del proyecto" onError={()=>setSrc(null)}/>:children||null
 }
+
+const localDate=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric'})
+const localHour=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',hour:'2-digit',minute:'2-digit',hour12:false})
+export function chatMessageTime(value,now=new Date()){
+ const d=new Date(value);if(!value||!Number.isFinite(d.getTime()))return ''
+ const time=localHour.format(d),date=localDate.format(d)
+ return date===localDate.format(now)?time:date+' · '+time
+}
+export function ChatMessageFrame({m,onRead,children}){
+ const ref=useRef(null),notify=useRef(onRead);notify.current=onRead
+ const actual=m.kind!=='workflow'&&typeof m.id==='string'&&uuid.test(m.id)
+ useEffect(()=>{
+  if(!actual||m.me||!ref.current||typeof IntersectionObserver==='undefined')return
+  let visible=false
+  const seen=()=>{if(visible&&document.visibilityState==='visible')notify.current?.(m.id)}
+  const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting&&e.intersectionRatio>0);seen()},{threshold:0.05})
+  observer.observe(ref.current);document.addEventListener('visibilitychange',seen)
+  return()=>{observer.disconnect();document.removeEventListener('visibilitychange',seen)}
+ },[actual,m.id,m.me])
+ const time=chatMessageTime(m.createdAt)
+ if(!actual)return children
+ const status=m.receipt==='read'?'Leído':m.receipt==='delivered'?'Recibido':'Enviado'
+ return <div ref={ref} className={'mt-message-frame'+(m.me?' mt-message-own':'')}>{children}{time&&<div className="mt-message-meta"><time dateTime={new Date(m.createdAt).toISOString()}>{time}</time>{m.me&&<span className={'mt-message-receipt'+(status==='Leído'?' mt-receipt-read':'')} role="img" aria-label={status} title={status}><svg width="17" height="13" viewBox="0 0 20 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 8 4 4 8-9"/>{status!=='Enviado'&&<path d="m9 11 2 1 8-9"/>}</svg></span>}</div>}</div>
+}

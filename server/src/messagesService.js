@@ -118,7 +118,31 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
    if(query.before!==undefined&&query.before!==''){before=id(query.before);const cursor=(await db.query('SELECT id FROM matchter.swipe_messages WHERE id=$1 AND request_id=$2',[before,rid])).rows[0];if(!cursor)throw new AuthError(404,'Mensaje no disponible')}
    const rows=(await db.query('SELECT '+messageCols+' FROM matchter.swipe_messages m WHERE m.request_id=$1 AND ($3::uuid IS NULL OR (m.created_at,m.id)<(SELECT created_at,id FROM matchter.swipe_messages WHERE request_id=$1 AND id=$3)) ORDER BY m.created_at DESC,m.id DESC LIMIT 101',[rid,a.id,before])).rows
    const more=rows.length>100,items=rows.slice(0,100).reverse()
+   if(query.receipts==='1'){
+    const own=items.filter(m=>m.me).map(m=>m.id)
+    if(own.length){
+     const states=(await db.query('SELECT f.message_id AS id,f.delivered_at AS "deliveredAt",f.read_at AS "readAt" FROM matchter.swipe_message_receipts f JOIN matchter.swipe_messages m ON m.id=f.message_id WHERE m.request_id=$1 AND m.sender_profile_id=$2 AND m.id=ANY($3::uuid[])',[rid,a.id,own])).rows
+     const byId=new Map(states.map(r=>[r.id,r]))
+     for(const m of items)if(m.me){const r=byId.get(m.id);m.receipt=r?.readAt?'read':r?.deliveredAt?'delivered':'sent'}
+    }
+   }
    return {messages:items.map(readMessage),hasMore:more}
+  },
+  async receipts(header,body){
+   const a=await actor(header,body?.role)
+   if(!body||Object.keys(body).some(k=>!['role','requestId','delivered','read'].includes(k)))throw new AuthError(400,'Confirmación no válida')
+   const list=v=>{if(!Array.isArray(v)||v.length>100)throw new AuthError(400,'Confirmación no válida');return [...new Set(v.map(id))]}
+   const delivered=list(body.delivered),read=list(body.read),ids=[...new Set([...delivered,...read])]
+   if(ids.length>100)throw new AuthError(400,'Demasiados mensajes')
+   const rid=await match(a,body.requestId)
+   if(ids.length)await db.query(`INSERT INTO matchter.swipe_message_receipts AS receipt(message_id,delivered_at,read_at)
+    SELECT m.id,now(),CASE WHEN m.id=ANY($4::uuid[]) THEN now() ELSE NULL END
+    FROM matchter.swipe_messages m JOIN matchter.swipe_requests r ON r.id=m.request_id
+    WHERE m.request_id=$1 AND m.sender_profile_id<>$2 AND m.id=ANY($3::uuid[]) AND r.status='accepted'
+    AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
+    ON CONFLICT(message_id) DO UPDATE SET read_at=COALESCE(receipt.read_at,EXCLUDED.read_at)
+    WHERE receipt.read_at IS NULL AND EXCLUDED.read_at IS NOT NULL`,[rid,a.id,ids,read])
+   return {ok:true}
   },
   async send(header,body){const a=await actor(header,body?.role),d=validateMessage(body),rid=await match(a,d.requestId)
    if(d.request?.kind==='quote'&&a.role!=='Cliente')throw new AuthError(403,'Solo el cliente puede solicitar una cotización')

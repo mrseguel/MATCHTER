@@ -122,6 +122,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.get('/messages/wallet',handle((s,r)=>s.messages.wallet(r.get('authorization'),r.query)))
   router.get('/messages/media',handle((s,r)=>s.swipeMedia.file(r.get('authorization'),r.query)))
   router.post('/messages/media',handle((s,r)=>s.swipeMedia.send(r.get('authorization'),r.body)))
+  router.post('/messages/receipts',handle((s,r)=>s.messages.receipts(r.get('authorization'),r.body)))
   router.get('/messages/history',handle((s,r)=>s.messages.history(r.get('authorization'),r.query)))
   router.post('/messages/send',handle((s,r)=>s.messages.send(r.get('authorization'),r.body)))
   router.get('/messages/agreement',handle((s,r)=>s.messages.agreement(r.get('authorization'),r.query)))
