@@ -50,3 +50,9 @@ export function ChatMediaMessage({m,context}){
  async function open(){if(busy||src)return;setBusy(true);setError('');try{const r=await messagesRequest(context.client,'media',context.role,undefined,{requestId:context.requestId,messageId:m.id});if(r.file?.mediaType!==m.attachment.mediaType)throw Error('El archivo no coincide con el mensaje');setSrc(fromFile(r.file))}catch(e){setError(e.message)}finally{setBusy(false)}}
  return <div className={'msg mt-media-message'+(m.me?' me':'')}><div className="row"><Icon size={19}/><b>{m.body}</b></div><small>{m.attachment.filename}</small>{src?(image?<img src={src} alt="Fotografía del chat" loading="lazy"/>:<video src={src} controls playsInline preload="metadata"/>):<button type="button" className="chip" disabled={busy} onClick={open}>{busy?'Cargando…':image?'Ver fotografía':'Ver video'}</button>}{error&&<small role="alert">{error}</small>}</div>
 }
+
+export function ProjectReferencePhoto({client,role,projectId,detail=false,children}){
+ const [src,setSrc]=useState(null)
+ useEffect(()=>{let active=true;setSrc(null);if(client&&role&&uuid.test(projectId))swipeRequest(client,'project-reference',role,undefined,{projectId}).then(r=>{if(active&&r.photo)setSrc(fromFile(r.photo))}).catch(()=>{});return()=>{active=false}},[client,role,projectId])
+ return src?<img className={detail?'mt-media-preview':'sw-main-photo'} src={src} alt="Fotografía de referencia del proyecto" onError={()=>setSrc(null)}/>:children||null
+}

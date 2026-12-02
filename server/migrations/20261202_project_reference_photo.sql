@@ -1,0 +1,3 @@
+ALTER TABLE matchter.swipe_public_projects ADD COLUMN IF NOT EXISTS reference_photo bytea, ADD COLUMN IF NOT EXISTS reference_sha256 text;
+ALTER TABLE matchter.swipe_public_projects ADD CONSTRAINT swipe_public_projects_reference_photo_check CHECK ((reference_photo IS NULL AND reference_sha256 IS NULL) OR (reference_photo IS NOT NULL AND reference_sha256 IS NOT NULL AND octet_length(reference_photo) BETWEEN 1 AND 512000 AND reference_sha256 ~ '^[0-9a-f]{64}$'));
+GRANT SELECT (reference_photo,reference_sha256), UPDATE (reference_photo,reference_sha256) ON matchter.swipe_public_projects TO matchter_auth_app;

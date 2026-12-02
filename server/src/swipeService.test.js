@@ -102,6 +102,10 @@ test('work coverage is explicit, saved per active provider and never exposes pri
 test('public project validates category, target role, locality and budget',()=>{
  const p={title:'Obra',description:'Reparación',category:'Electricidad',city:'Temuco',targetRole:'Profesional',budget:50000}
  assert.equal(validatePublicProject(p).details.location,'Temuco')
+ assert.equal(validatePublicProject({...p,budget:null}).details.budget,null)
+ assert.equal(validatePublicProject({title:'Obra',description:'Prueba',city:'Temuco'}).category,'Otros')
+ assert.equal(validatePublicProject({...p,targetRole:'Maestro o contratista',targetWorkMode:'Contratista'}).details.targetWorkMode,'Contratista')
+ assert.throws(()=>validatePublicProject({...p,targetWorkMode:'Contratista'}),e=>e.status===400)
  assert.throws(()=>validatePublicProject({...p,targetRole:'Cliente'}),e=>e.status===400)
  assert.throws(()=>validatePublicProject({...p,budget:0}),e=>e.status===400)
  assert.throws(()=>validatePublicProject({...p,ownerId:a}),e=>e.status===400)

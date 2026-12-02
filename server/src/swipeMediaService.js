@@ -28,6 +28,16 @@ export function mediaMessage(row){
  if(typeof row?.body!=='string'||!row.body.startsWith(MEDIA_PREFIX))return null
  try{const m=JSON.parse(row.body.slice(MEDIA_PREFIX.length));if(typeof m.filename!=='string'||m.filename.length>180||!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(m.mediaType)||!Number.isSafeInteger(m.size)||m.size<1||m.size>VIDEO_MAX)return null;return {...row,body:m.mediaType.startsWith('image/')?'Fotografía adjunta':'Video adjunto',kind:'media',attachment:{filename:m.filename,mediaType:m.mediaType,size:m.size}}}catch{return null}
 }
+export async function withSwipeMediaTransaction(db,fn){
+  const q=await db.connect()
+  try{await q.query('BEGIN');await q.query('SELECT pg_advisory_xact_lock(109721311,117007)');const result=await fn(q);await q.query('COMMIT');return result}
+  catch(e){try{await q.query('ROLLBACK')}catch{}throw e}finally{q.release()}
+ }
+export async function checkSwipeMediaQuota(q,a,bytes,replacing=0){
+  const row=(await q.query("SELECT COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_main_photos),0)+COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_chat_media),0) +COALESCE((SELECT sum(octet_length(reference_photo)) FROM matchter.swipe_public_projects),0) AS total,COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_main_photos WHERE profile_id=$1),0)+COALESCE((SELECT sum(octet_length(f.bytes)) FROM matchter.swipe_chat_media f JOIN matchter.swipe_messages m ON m.id=f.message_id WHERE m.sender_profile_id=$1),0) +COALESCE((SELECT sum(octet_length(reference_photo)) FROM matchter.swipe_public_projects WHERE owner_profile_id=$1),0) AS owned",[a.id])).rows[0]
+  if(Number(row.total)+bytes-replacing>TOTAL_MAX||Number(row.owned)+bytes-replacing>PROFILE_MAX)fail(409,'Límite de almacenamiento de la beta alcanzado')
+ }
+
 export function createSwipeMediaService({db,verifyIdentity}){
  async function actor(header,role){
   const identity=await verifyIdentity(header)
@@ -41,17 +51,13 @@ export function createSwipeMediaService({db,verifyIdentity}){
   const row=(await q.query("SELECT id FROM matchter.swipe_requests WHERE id=$1 AND status='accepted' AND (sender_profile_id=$2 OR recipient_profile_id=$2)",[id(rid),a.id])).rows[0]
   if(!row)fail(404,'Conversación no disponible')
  }
- async function transaction(fn){
-  const q=await db.connect()
-  try{await q.query('BEGIN');await q.query('SELECT pg_advisory_xact_lock(109721311,117007)');const result=await fn(q);await q.query('COMMIT');return result}
-  catch(e){try{await q.query('ROLLBACK')}catch{}throw e}finally{q.release()}
- }
- async function quota(q,a,bytes,replacing=0){
-  const row=(await q.query("SELECT COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_main_photos),0)+COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_chat_media),0) AS total,COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_main_photos WHERE profile_id=$1),0)+COALESCE((SELECT sum(octet_length(f.bytes)) FROM matchter.swipe_chat_media f JOIN matchter.swipe_messages m ON m.id=f.message_id WHERE m.sender_profile_id=$1),0) AS owned",[a.id])).rows[0]
-  if(Number(row.total)+bytes-replacing>TOTAL_MAX||Number(row.owned)+bytes-replacing>PROFILE_MAX)fail(409,'Límite de almacenamiento de la beta alcanzado')
- }
  const fileResult=(row,mediaType)=>{if(!Buffer.isBuffer(row.bytes)||!row.bytes.length||row.sha256!==hash(row.bytes))fail(409,'No se pudo comprobar la integridad del archivo');return {filename:row.filename||'foto-principal.jpg',mediaType:row.mediaType||mediaType,size:row.bytes.length,base64:row.bytes.toString('base64')}}
  return Object.freeze({
+  async projectReference(header,query){
+   const a=await actor(header,query.role),projectId=id(query.projectId)
+   const row=(await db.query("SELECT p.reference_photo AS bytes,p.reference_sha256 AS sha256 FROM matchter.swipe_public_projects p JOIN matchter.account_profiles owner ON owner.id=p.owner_profile_id JOIN matchter.account_profiles viewer ON viewer.id=$2 WHERE p.id=$1 AND p.reference_photo IS NOT NULL AND (p.owner_profile_id=$2 OR (p.published=true AND viewer.role<>'Cliente' AND owner.account_id<>viewer.account_id AND (p.target_role='Todos' OR p.target_role=viewer.role) AND (COALESCE(p.details->>'targetWorkMode','')='' OR EXISTS(SELECT 1 FROM matchter.swipe_cards c WHERE c.profile_id=$2 AND c.work_mode=p.details->>'targetWorkMode'))))",[projectId,a.id])).rows[0]
+   return {photo:row?fileResult(row,'image/jpeg'):null}
+  },
   async photo(header,query){
    const a=await actor(header,query.role),target=query.profileId?id(query.profileId):a.id
    if(target!==a.id){
@@ -66,19 +72,19 @@ export function createSwipeMediaService({db,verifyIdentity}){
   async savePhoto(header,body){
    shape(body,['role','file','consent','remove']);const a=await actor(header,body.role)
    if(a.role==='Cliente')fail(403,'Solo los prestadores pueden editar su tarjeta')
-   if(body.remove===true){if(body.file!==undefined)fail(400,'Solicitud no válida');return transaction(async q=>{await q.query('UPDATE matchter.swipe_main_photos SET bytes=NULL,sha256=NULL,updated_at=now() WHERE profile_id=$1',[a.id]);return {photo:null}})}
+   if(body.remove===true){if(body.file!==undefined)fail(400,'Solicitud no válida');return withSwipeMediaTransaction(db,async q=>{await q.query('UPDATE matchter.swipe_main_photos SET bytes=NULL,sha256=NULL,updated_at=now() WHERE profile_id=$1',[a.id]);return {photo:null}})}
    if(body.consent!==true)fail(400,'Confirma la publicación de la fotografía en Swipe')
    const file=validateSwipeMedia(body.file,true)
-   return transaction(async q=>{const old=(await q.query('SELECT COALESCE(octet_length(bytes),0) AS size FROM matchter.swipe_main_photos WHERE profile_id=$1',[a.id])).rows[0];await quota(q,a,file.bytes.length,Number(old?.size||0));await q.query('INSERT INTO matchter.swipe_main_photos(profile_id,bytes,sha256) VALUES($1,$2,$3) ON CONFLICT(profile_id) DO UPDATE SET bytes=EXCLUDED.bytes,sha256=EXCLUDED.sha256,updated_at=now()',[a.id,file.bytes,file.sha256]);return {photo:fileResult(file,'image/jpeg')}})
+   return withSwipeMediaTransaction(db,async q=>{const old=(await q.query('SELECT COALESCE(octet_length(bytes),0) AS size FROM matchter.swipe_main_photos WHERE profile_id=$1',[a.id])).rows[0];await checkSwipeMediaQuota(q,a,file.bytes.length,Number(old?.size||0));await q.query('INSERT INTO matchter.swipe_main_photos(profile_id,bytes,sha256) VALUES($1,$2,$3) ON CONFLICT(profile_id) DO UPDATE SET bytes=EXCLUDED.bytes,sha256=EXCLUDED.sha256,updated_at=now()',[a.id,file.bytes,file.sha256]);return {photo:fileResult(file,'image/jpeg')}})
   },
   async send(header,body){
    shape(body,['role','requestId','clientMessageId','file']);const a=await actor(header,body.role),rid=id(body.requestId),key=id(body.clientMessageId),file=validateSwipeMedia(body.file)
    const encoded=MEDIA_PREFIX+JSON.stringify({filename:file.filename,mediaType:file.mediaType,size:file.bytes.length})
-   return transaction(async q=>{
+   return withSwipeMediaTransaction(db,async q=>{
     await match(q,a,rid)
     const saved=(await q.query('SELECT m.id,m.body,m.created_at AS "createdAt",true AS me,f.sha256 FROM matchter.swipe_messages m LEFT JOIN matchter.swipe_chat_media f ON f.message_id=m.id WHERE m.request_id=$1 AND m.sender_profile_id=$2 AND m.client_message_id=$3',[rid,a.id,key])).rows[0]
     if(saved){if(saved.body!==encoded||saved.sha256!==file.sha256)fail(409,'El identificador corresponde a otro mensaje');const {sha256,...row}=saved;return {message:mediaMessage(row)}}
-    await quota(q,a,file.bytes.length)
+    await checkSwipeMediaQuota(q,a,file.bytes.length)
     const row=(await q.query("INSERT INTO matchter.swipe_messages(request_id,sender_profile_id,client_message_id,body) SELECT r.id,$2,$3,$4 FROM matchter.swipe_requests r WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2) ON CONFLICT(request_id,sender_profile_id,client_message_id) DO NOTHING RETURNING id,body,created_at AS \"createdAt\",true AS me",[rid,a.id,key,encoded])).rows[0]
     if(!row)fail(409,'No se pudo confirmar el mensaje')
     await q.query('INSERT INTO matchter.swipe_chat_media(message_id,filename,media_type,bytes,sha256) VALUES($1,$2,$3,$4,$5)',[row.id,file.filename,file.mediaType,file.bytes,file.sha256])
