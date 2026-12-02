@@ -4,17 +4,22 @@ import {displayRole} from '../../profileRoles.js'
 import {ARAUCANIA_CITIES} from './araucaniaCities.js'
 import {swipeRequest} from './swipeApi.js'
 import './swipeReal.css'
+import {SwipeRealCard,SwipeRealDetail} from './SwipeRealVisual.jsx'
+import {invitationDetails} from './swipeVisualModel.js'
+import {RequestForm} from '../../components/RequestForm.jsx'
+import {createPortal} from 'react-dom'
+import {MatchScreen} from '../../approved/visual.js'
 const modes=['Maestro o contratista','Profesional','Empresa']
 const money=n=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n)
 const statusLabel={pending:'Pendiente',accepted:'Match',rejected:'Rechazada'}
-const emptyInvite=()=>({projectTitle:'',description:'',specifications:'',location:'',budget:'',antecedents:''})
 const emptyCard=()=>({displayName:'',city:'',specialty:'',bio:'',workMode:''})
 const modeLabel=v=>({Independiente:'Maestro independiente','Con equipo':'Maestro con equipo',Contratista:'Contratista'})[v]||v
 export function RealSwipe({client,role,onOpenMessages}){
  const customer=role==='Cliente'
  const [tab,setTab]=useState(customer?'discover':'inbox')
- const [cards,setCards]=useState([]),[passed,setPassed]=useState([]),[filters,setFilters]=useState({search:'',city:'',kind:''}),[applied,setApplied]=useState({search:'',city:'',kind:''}),[requests,setRequests]=useState([]),[card,setCard]=useState(emptyCard),[published,setPublished]=useState(false),[consent,setConsent]=useState(false),[invite,setInvite]=useState(null),[draft,setDraft]=useState(emptyInvite),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ready,setReady]=useState(false),[version,setVersion]=useState(0)
- const drag=useRef(null),lock=useRef(false)
+ const [cards,setCards]=useState([]),[passed,setPassed]=useState([]),[filters,setFilters]=useState({search:'',city:'',kind:''}),[applied,setApplied]=useState({search:'',city:'',kind:''}),[requests,setRequests]=useState([]),[card,setCard]=useState(emptyCard),[published,setPublished]=useState(false),[consent,setConsent]=useState(false),[invite,setInvite]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ready,setReady]=useState(false),[version,setVersion]=useState(0)
+ const lock=useRef(false)
+ const [details,setDetails]=useState(null),[filterOpen,setFilterOpen]=useState(false),[match,setMatch]=useState(null)
  const refresh=()=>setVersion(v=>v+1)
  const active=cards.find(c=>!passed.includes(c.id))
  useEffect(()=>{
@@ -29,50 +34,37 @@ export function RealSwipe({client,role,onOpenMessages}){
   }).catch(e=>{if(alive)setError(e.message)}).finally(()=>{if(alive)setBusy(false)})
   return()=>{alive=false}
  },[client,role,tab,applied,version])
- function navigate(next){setTab(next);setPassed([]);setInvite(null);setNotice('');setError('');setReady(false)}
- async function run(fn){if(lock.current||busy)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError(e.message)}finally{lock.current=false;setBusy(false)}}
+ function navigate(next){if(busy||lock.current)return;setDetails(null);setFilterOpen(false);setTab(next);setPassed([]);setInvite(null);setNotice('');setError('');setReady(false)}
+ async function run(fn){if(lock.current||busy)return false;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();return true}catch(e){setError(e.message);return false}finally{lock.current=false;setBusy(false)}}
  function pass(c){if(c&&!busy)setPassed(p=>p.includes(c.id)?p:[...p,c.id])}
- function startInvite(c){if(!c||busy)return;setInvite(c);setDraft(emptyInvite());setError('');setNotice('')}
+ function startInvite(c){if(!c||busy||lock.current)return;setDetails(null);setInvite(c);setError('');setNotice('')}
  async function saveFavorite(c){await run(async()=>{const saved=!c.saved;await swipeRequest(client,'favorite',role,{targetId:c.id,saved});setCards(prev=>tab==='favorites'&&!saved?prev.filter(p=>p.id!==c.id):prev.map(p=>p.id===c.id?{...p,saved}:p));setNotice(saved?'Perfil guardado. No se ha enviado ninguna solicitud.':'Perfil eliminado de favoritos.')})}
- async function send(e){e.preventDefault();if(e.nativeEvent?.submitter?.dataset?.explicit!=='true')return;await run(async()=>{
-  const budget=draft.budget===''?null:Number(draft.budget)
-  const d=await swipeRequest(client,'invite',role,{targetId:invite.id,details:{...draft,budget}})
+ async function send(values){return run(async()=>{
+  const current=invite;if(!current)throw Error('Selecciona un perfil');
+  const d=await swipeRequest(client,'invite',role,{targetId:current.id,details:invitationDetails(values)})
   setNotice(d.duplicate?'Esta solicitud ya existe: '+(statusLabel[d.request.status]||d.request.status)+'.':'Solicitud privada enviada. Habrá Match solo si el destinatario acepta.')
-  setPassed(p=>[...p,invite.id]);setInvite(null)
+  setPassed(p=>p.includes(current.id)?p:[...p,current.id]);setInvite(null)
  })}
- async function respond(r,decision){await run(async()=>{const d=await swipeRequest(client,'respond',role,{requestId:r.id,decision});setRequests(prev=>prev.map(x=>x.id===r.id?{...x,...d.request}:x));setNotice(d.match?'¡Es un Match! La solicitud fue aceptada.':'Solicitud rechazada.')})}
+ async function respond(r,decision){await run(async()=>{const d=await swipeRequest(client,'respond',role,{requestId:r.id,decision});setRequests(prev=>prev.map(x=>x.id===r.id?{...x,...d.request}:x));if(d.match&&d.request?.status==='accepted'&&d.match.requestId===r.id){setMatch({id:r.id,name:'Cliente'});setNotice('¡Es un Match! La solicitud fue aceptada.')}else setNotice(d.request?.status==='rejected'?'Solicitud rechazada.':'Solicitud actualizada.')})}
  async function publish(e){e.preventDefault();await run(async()=>{if(!consent)throw Error('Confirma qué datos serán visibles para otros usuarios de prueba');const d=await swipeRequest(client,'publish',role,{card});setPublished(d.card.published===true);setConsent(false);setNotice('Tarjeta publicada en el directorio privado de pruebas.')})}
  async function hide(){await run(async()=>{await swipeRequest(client,'hide',role,{});setPublished(false);setConsent(false);setNotice('Tarjeta retirada. Tus antecedentes y solicitudes anteriores se conservan.')})}
  const field=(key,setter)=>e=>setter(v=>({...v,[key]:e.target.value}))
- const cardView=(c,swipe=false)=><article className="sw-real-card" key={c.id}>
- <div className="sw-real-hero" onPointerDown={swipe?e=>{if(e.isPrimary){drag.current={x:e.clientX,y:e.clientY,id:c.id};e.currentTarget.setPointerCapture?.(e.pointerId)}}:undefined} onPointerCancel={()=>{drag.current=null}} onPointerUp={swipe?e=>{const s=drag.current;drag.current=null;if(!s||s.id!==c.id)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.4){dx>0?startInvite(c):pass(c)}}:undefined}>
- <UserRound size={60} strokeWidth={1.1}/><small>Tarjeta de servicios</small></div><div className="sw-real-body">
- <span className="sw-real-tag">{displayRole(c.role)}</span><h3>{c.displayName}</h3><strong>{c.specialty}</strong><p className="sw-real-location"><MapPin size={15}/>{c.city}{c.workMode?' · '+modeLabel(c.workMode):''}</p>
- <p>{c.bio||'Sin descripción de servicios.'}</p><small>Antecedentes declarados por el proveedor. Identidad profesional no acreditada.</small>
- <div className="sw-real-actions">{swipe&&<button className="mai-secondary" disabled={busy} onClick={()=>pass(c)}><X size={18}/> Pasar</button>}<button className="mai-secondary" disabled={busy} onClick={()=>saveFavorite(c)}><Bookmark size={17} fill={c.saved?'currentColor':'none'}/>{c.saved?'Quitar guardado':'Guardar perfil'}</button><button disabled={busy} onClick={()=>startInvite(c)}><Heart size={17}/> Me interesa</button></div>
- </div></article>
+ function act(c,action){if(busy||lock.current)return;if(action==='pass'){setDetails(null);pass(c)}else if(action==='save')saveFavorite(c);else if(action==='like')startInvite(c)}
+ const cardView=(c,swipe=false)=><div className={swipe?'deck sw-live-deck':'sw-live-favorite'} key={c.id}><SwipeRealCard card={c} swipe={swipe} busy={busy} onAct={action=>act(c,action)} onOpen={()=>setDetails({id:c.id,portfolio:false})} onPortfolio={()=>setDetails({id:c.id,portfolio:true})}/></div>
+ const detailCard=details?cards.find(c=>c.id===details.id):null
+ useEffect(()=>{if(details&&!detailCard)setDetails(null)},[details,detailCard])
  return <section className="sw-real" aria-label="SWIPE real">
- <div className="sw-real-title"><h2>SWIPE</h2><button type="button" className="mai-secondary sw-refresh" disabled={busy} onClick={refresh}><RefreshCw size={15}/> Actualizar</button></div>
- <p className="mai-note">Entorno privado · solo perfiles reales que elijan publicar su tarjeta. No se muestran proveedores ficticios.</p>
+ <div className="sw-real-title"><h2>{customer?"Explorar":"SWIPE"}</h2><div className="sw-live-tools">{customer&&tab==="discover"&&<button type="button" className="chip mn-filter" aria-expanded={filterOpen} aria-label="Filtros de búsqueda" onClick={()=>setFilterOpen(v=>!v)}><Filter size={18}/> Filtros</button>}<button type="button" className="chip sw-refresh" disabled={busy} aria-label="Actualizar" onClick={refresh}><RefreshCw size={18}/></button></div></div>
  <nav className="sw-real-tabs" aria-label="Secciones SWIPE">{(customer?[['discover','Explorar'],['favorites','Favoritos'],['inbox','Solicitudes']]:[['inbox','Solicitudes'],['publish','Mi tarjeta']]).map(([k,l])=><button type="button" key={k} disabled={busy} aria-current={tab===k?'page':undefined} className={tab===k?'on':'mai-secondary'} onClick={()=>navigate(k)}>{l}</button>)}</nav>
  {error&&<p className="mai-error" role="alert">{error}</p>}{notice&&<p className="mai-notice" role="status">{notice}</p>}
- {invite?<form className="sw-real-form" onKeyDown={e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()}} onSubmit={send}>
- <h3>Solicitud privada · {invite.displayName}</h3><p>Describe tu proyecto. No compartas dirección exacta, RUT, datos bancarios ni documentos personales.</p>
- <label>Nombre del proyecto *<input required maxLength={150} value={draft.projectTitle} onChange={field('projectTitle',setDraft)}/></label>
- <label>Descripción *<textarea required rows={4} maxLength={2000} value={draft.description} onChange={field('description',setDraft)}/></label>
- <label>Especificaciones<textarea rows={3} maxLength={1500} value={draft.specifications} onChange={field('specifications',setDraft)}/></label>
- <label>Ciudad o sector *<input required maxLength={120} value={draft.location} onChange={field('location',setDraft)}/></label>
- <label>Presupuesto aproximado (CLP, opcional)<input type="number" min={0} max={100000000000} step={1} value={draft.budget} onChange={field('budget',setDraft)}/></label>
- <label>Antecedentes adicionales<textarea rows={3} maxLength={1000} value={draft.antecedents} onChange={field('antecedents',setDraft)}/></label>
- <button disabled={busy} type="submit" data-explicit="true">Enviar solicitud privada</button><button disabled={busy} type="button" className="mai-secondary" onClick={()=>setInvite(null)}>Cancelar</button>
- </form>:tab==='discover'?<>
- <form className="sw-real-filters" onSubmit={e=>{e.preventDefault();setPassed([]);setApplied({...filters})}}>
+ {tab==='discover'?<>
+ {filterOpen&&<form className="fp sw-real-filters" onSubmit={e=>{e.preventDefault();setPassed([]);setApplied({...filters});setFilterOpen(false)}}><div className="row sp"><b>Filtros</b><button type="button" className="chip" disabled={busy} onClick={()=>{const clean={search:"",city:"",kind:""};setFilters(clean);setApplied(clean);setPassed([]);setFilterOpen(false)}}>Limpiar</button></div>
  <label>Especialidad o nombre<input maxLength={120} value={filters.search} onChange={field('search',setFilters)} placeholder="Ej. Electricidad"/></label>
  <label>Ciudad<select value={filters.city} onChange={field('city',setFilters)}><option value="">Todas las ciudades</option>{ARAUCANIA_CITIES.map(c=><option key={c}>{c}</option>)}</select></label>
  <label>Tipo de proveedor<select value={filters.kind} onChange={field('kind',setFilters)}><option value="">Todos</option>{modes.map(m=><option key={m} value={m}>{displayRole(m)}</option>)}</select></label>
- <button disabled={busy}>Aplicar filtros</button></form>
+ <p className="mut">Los filtros por distancia, disponibilidad y verificación aún no están conectados.</p><button className="btn" disabled={busy}>Aplicar filtros</button></form>}
  {ready&&(active?<><p className="sw-real-hint">Desliza hacia la izquierda para pasar o hacia la derecha para enviar una solicitud.</p>{cardView(active,true)}</>:<div className="sw-real-empty"><Inbox size={32}/><h3>{cards.length?'Ya exploraste estas tarjetas':'Aún no hay tarjetas disponibles'}</h3><p>{cards.length?'Puedes volver a recorrerlas.':'Amplía los filtros o espera a que otros usuarios de prueba publiquen sus servicios.'}</p>{cards.length>0&&<button type="button" className="mai-secondary" onClick={()=>setPassed([])}>Volver a explorar</button>}</div>)}
- </>:tab==='favorites'?ready&&(cards.length?cards.map(c=>cardView(c)): <p>No tienes perfiles guardados disponibles.</p>):tab==='inbox'?ready&&(requests.length?requests.map(r=><article key={r.id} className="sw-real-request"><span className="sw-real-tag">{statusLabel[r.status]||r.status}</span><h3>{r.details?.projectTitle}</h3><small>{r.direction==='outgoing'?'Enviada a '+r.providerName:'Solicitud recibida de un cliente'}</small><p>{r.details?.description}</p>{r.details?.specifications&&<p>Especificaciones: {r.details.specifications}</p>}<p>{r.details?.location}{r.details?.budget!=null?' · '+money(r.details.budget):''}</p>{r.details?.antecedents&&<p>Antecedentes: {r.details.antecedents}</p>}
+ </>:tab==='favorites'?ready&&(cards.length?cards.map(c=>cardView(c)): <p>No tienes perfiles guardados disponibles.</p>):tab==='inbox'?ready&&(requests.length?requests.map(r=><article key={r.id} className="card private-request sw-real-request"><span className={"tag "+(r.status==="accepted"?"g":r.status==="rejected"?"r":"")}>{statusLabel[r.status]||r.status}</span><h3>{r.details?.projectTitle}</h3><small>{r.direction==='outgoing'?'Enviada a '+r.providerName:'Solicitud recibida de un cliente'}</small><p>{r.details?.description}</p>{r.details?.specifications&&<p>Especificaciones: {r.details.specifications}</p>}<p>{r.details?.location}{r.details?.budget!=null?' · '+money(r.details.budget):''}</p>{r.details?.antecedents&&<p>Antecedentes: {r.details.antecedents}</p>}
  {r.status==='pending'&&r.direction==='incoming'&&<div className="sw-real-actions"><button className="mai-secondary" disabled={busy} onClick={()=>respond(r,'rejected')}>Rechazar</button><button disabled={busy} onClick={()=>respond(r,'accepted')}>Aceptar y crear Match</button></div>}
  {r.status==='accepted'&&<><p className="mai-notice">Match confirmado.</p><button type="button" disabled={busy} onClick={()=>onOpenMessages(r.id)}>Iniciar conversación</button></>}</article>):<div className="sw-real-empty"><Inbox size={30}/><p>Aún no tienes solicitudes.</p></div>):tab==='publish'&&ready?<form className="sw-real-form" onSubmit={publish}>
  <h3>{published?'Tu tarjeta está visible':'Publica tu tarjeta de servicios'}</h3><p>Elige expresamente la información que podrán ver los demás usuarios autenticados del entorno de pruebas. Tus antecedentes privados no se publican automáticamente.</p>
@@ -86,5 +78,8 @@ export function RealSwipe({client,role,onOpenMessages}){
  {published&&<button disabled={busy} type="button" className="mai-secondary" onClick={hide}><EyeOff size={16}/> Retirar tarjeta</button>}
  </form>:null}
  {!ready&&busy&&<p role="status">Cargando SWIPE…</p>}
+ {detailCard&&!invite&&<SwipeRealDetail card={detailCard} portfolio={details.portfolio} onBack={()=>setDetails(details.portfolio?{id:detailCard.id,portfolio:false}:null)} onPortfolio={()=>setDetails({id:detailCard.id,portfolio:true})} onAct={action=>act(detailCard,action)} busy={busy} allowPass={tab==="discover"}/>}
+ {invite&&createPortal(<div className="sw-live-overlay"><RequestForm functional draft={{kind:"profile_invitation",client:{id:"active-authenticated-profile",loc:""},provider:{id:invite.id,name:invite.displayName}}} onClose={()=>{if(!lock.current){setInvite(null);setError("")}}} onSubmit={send} error={error}/></div>,document.getElementById("root")||document.body)}
+ {match&&createPortal(<div className="sw-live-overlay"><MatchScreen p={{name:match.name,c:"#16334e",e:"👤"}} onContract={()=>{const id=match.id;setMatch(null);onOpenMessages(id)}} onClose={()=>setMatch(null)}/></div>,document.getElementById("root")||document.body)}
  </section>
 }
