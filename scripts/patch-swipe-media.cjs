@@ -6,8 +6,8 @@ patch('client/src/approved/visual.js',s=>{
  s="import {ChatMediaComposer,ChatMediaMessage} from '../features/auth/SwipeMedia.jsx';\n"+s;
  const start='function ChatRequestCard({m,job,real}){'
  s=once(s,start,start+"if(real&&m.kind==='media'&&m.attachment&&job?.agreementContext)return html\x60<\x24{ChatMediaMessage} m=\x24{m} context=\x24{job.agreementContext}/>\x60;");
- const anchor='<div className="row"><input type="text" value=${t} disabled=${sending}';
- s=once(s,anchor,'<div className="row">${real&&job?.sendMedia&&html\x60<${ChatMediaComposer} sendMedia=${job.sendMedia} disabled=${sending||loading}/>\x60}<input type="text" value=${t} disabled=${sending}');
+ const anchor="<div className=\"row\"><input type=\"text\" value=${t} disabled=${sending} maxLength=${real?3000:undefined} placeholder=\"Escribe un mensaje…\" onChange=${e=>setT(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&!e.nativeEvent?.isComposing&&go()}/><button className=\"btn sm\" disabled=${sending} onClick=${go}>${sending?'Enviando…':'Enviar'}</button></div>";
+ s=once(s,anchor,"${real&&job?.sendMedia?html`<${ChatMediaComposer} sendMedia=${job.sendMedia} sendText=${body=>send(p.id,body)} disabled=${sending||loading}/>`:html`<div className=\"row\"><input type=\"text\" value=${t} disabled=${sending} maxLength=${real?3000:undefined} placeholder=\"Escribe un mensaje…\" onChange=${e=>setT(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&!e.nativeEvent?.isComposing&&go()}/><button className=\"btn sm\" disabled=${sending} onClick=${go}>${sending?'Enviando…':'Enviar'}</button></div>`}");
  return s
 })
 console.log('MATCHTER_MEDIA_UI_PATCH_OK')
