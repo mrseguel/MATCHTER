@@ -10,11 +10,12 @@ function Plan({p}){return <span className={'mp-plan '+(p.plan==='Premium'?'premi
 function State({p}){return <span className={'mp-state '+(p.final?'complete':'')}>{p.final?<CheckCircle size={15}/>:<Clock size={15}/>} {p.state}</span>}
 function Progress({p}){return <div className="mp-progress"><div><span>Avance físico</span><b>{p.progress==null?'Por registrar':p.progress+'%'}</b></div><div className="mp-bar"><i style={{width:(p.progress??0)+'%',background:p.final?'#16a34a':p.plan==='Premium'?'#e88821':'var(--mp-navy-ink)'}}/></div><small>{received(p)}</small></div>}
 function DocRow({children,note}){return <div className="mp-docrow"><FileText size={15}/><div>{children}{note&&<small>{note}</small>}</div></div>}
-export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier,renderStageDownloads}){
+export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier,renderStageDownloads,onHeaderChange}){
  const real=Array.isArray(realProjects),projects=real?realProjects:jobs.map(j=>demoProjectSummary(j,contacts.find(c=>c.id===j.id)))
  const [filter,setFilter]=useState('Todos'),[selected,setSelected]=useState(null),[expanded,setExpanded]=useState([])
  const p=projects.find(x=>x.id===selected),peer=role==='Cliente'?'Prestador':'Cliente'
- const open=(id,section)=>{setSelected(id);setExpanded(section?[section]:[])}
+ const close=()=>{setSelected(null);setExpanded([]);onHeaderChange?.(null)}
+ const open=(id,section)=>{setSelected(id);setExpanded(section?[section]:[]);onHeaderChange?.({title:'Detalle del proyecto',back:close})}
  const toggle=id=>setExpanded(old=>old.includes(id)?old.filter(v=>v!==id):[...old,id])
  const action=(type)=>onOpen({t:type,id:p.id,project:p})
  const list=projects.filter(x=>filter==='Todos'||x.state===filter)
@@ -60,7 +61,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  </article>)}
  {real&&hasMore&&<button className="btn out" disabled={busy} onClick={onMore}>Cargar más proyectos</button>}{onPublic&&<button className="btn out" onClick={onPublic}>{role==='Cliente'?'Publicar o gestionar encargos públicos':'Explorar proyectos públicos'}</button>}
  </>:<>
- <div className="mp-back"><button type="button" onClick={()=>setSelected(null)} aria-label="Volver a mis proyectos"><ArrowLeft size={20}/></button><b>Detalle del proyecto</b></div>
+ {!onHeaderChange&&<div className="mp-back"><button type="button" onClick={close} aria-label="Volver a mis proyectos"><ArrowLeft size={20}/></button><b>Detalle del proyecto</b></div>}
  <div className="mp-row"><Plan p={p}/><State p={p}/></div><h2>{p.title}</h2><small>{peer}: {p.person}</small>{real&&p.demo&&<small>Seguimiento de prueba · No acredita pagos ni firmas reales.</small>}
  <div className="mp-summary"><div><small>Valor del proyecto</small><b>{clp(p.amount)}</b></div><div><small>Etapas recibidas</small><b>{p.received==null?'—':p.received+' de '+p.stageCount}</b></div></div>
  <div className="mp-ringrow"><svg viewBox="0 0 100 100" width="92" height="92" aria-label="Avance físico"><circle cx="50" cy="50" r="42" stroke="#e6e9ef" strokeWidth="8" fill="none"/><circle cx="50" cy="50" r="42" stroke={p.final?'#16a34a':p.plan==='Premium'?'#e88821':'var(--mp-navy-ink)'} strokeWidth="8" fill="none" strokeLinecap="round" strokeDasharray={264*(p.progress??0)/100+' 264'} transform="rotate(-90 50 50)"/><text x="50" y="56" fontSize="22" textAnchor="middle" fontWeight="600" fill="currentColor">{p.progress==null?'—':p.progress+'%'}</text></svg>
