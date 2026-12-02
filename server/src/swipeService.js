@@ -22,7 +22,9 @@ export function validateCard(role,body){
  if(role==='Maestro o contratista'&&!d.workMode)throw new AuthError(400,'Selecciona tu modalidad de trabajo')
  return {displayName,city:d.city,specialty:d.specialty,bio:d.bio,workMode:d.workMode}
 }
-const cardColumns='c.profile_id AS id,p.role,c.display_name AS "displayName",c.city,c.specialty,c.bio,c.work_mode AS "workMode"'
+const availabilityStates=['available','limited','unavailable']
+const validAvailability=v=>availabilityStates.includes(v)
+const cardColumns='c.profile_id AS id,p.role,c.display_name AS "displayName",c.city,c.specialty,c.bio,c.work_mode AS "workMode",av.status AS availability'
 const requestColumns='r.id,r.sender_profile_id AS "senderId",r.recipient_profile_id AS "recipientId",r.details,r.status,r.created_at AS "createdAt",r.responded_at AS "respondedAt"'
 export function createSwipeService({db,verifyIdentity}){
  async function actor(header,expected){
@@ -41,10 +43,20 @@ export function createSwipeService({db,verifyIdentity}){
  }
  return Object.freeze({
   async browse(header,query){const a=await actor(header,query.role);customer(a)
-   const search=str(query.search??'',120),city=str(query.city??'',100),kind=query.kind??''
+   const search=str(query.search??'',120),city=str(query.city??'',100),kind=query.kind??'',availability=query.availability??''
+   if(!['','available','available_limited'].includes(availability))throw new AuthError(400,'Filtro de disponibilidad no válido')
    if(kind&&!isProvider(kind))throw new AuthError(400,'Categoría no válida')
-   const rows=(await db.query('SELECT '+cardColumns+',COALESCE(f.saved,false) AS saved FROM matchter.swipe_cards c JOIN matchter.account_profiles p ON p.id=c.profile_id LEFT JOIN matchter.swipe_favorites f ON f.target_profile_id=c.profile_id AND f.owner_profile_id=$1 WHERE c.published=true AND p.account_id<>$2 AND p.role<>\'Cliente\' AND ($3=\'\' OR strpos(lower(c.specialty||\' \'||c.display_name),lower($3))>0) AND ($4=\'\' OR c.city=$4) AND ($5=\'\' OR p.role=$5) ORDER BY c.updated_at DESC,c.profile_id LIMIT 100',[a.id,a.accountId,search,city,kind])).rows
+   const rows=(await db.query('SELECT '+cardColumns+',COALESCE(f.saved,false) AS saved FROM matchter.swipe_cards c JOIN matchter.account_profiles p ON p.id=c.profile_id LEFT JOIN matchter.provider_availability av ON av.profile_id=c.profile_id LEFT JOIN matchter.swipe_favorites f ON f.target_profile_id=c.profile_id AND f.owner_profile_id=$1 WHERE c.published=true AND p.account_id<>$2 AND p.role<>\'Cliente\' AND ($3=\'\' OR strpos(lower(c.specialty||\' \'||c.display_name),lower($3))>0) AND ($4=\'\' OR c.city=$4) AND ($5=\'\' OR p.role=$5) AND ($6=\'\' OR av.status=\'available\' OR ($6=\'available_limited\' AND av.status=\'limited\')) ORDER BY c.updated_at DESC,c.profile_id LIMIT 100',[a.id,a.accountId,search,city,kind,availability])).rows
    return {cards:rows}
+  },
+  async availability(header,role){const a=await actor(header,role);if(!isProvider(a.role))throw new AuthError(403,'Solo proveedores')
+   const row=(await db.query('SELECT status FROM matchter.provider_availability WHERE profile_id=$1',[a.id])).rows[0]
+   return {role:a.role,status:row?.status||null}
+  },
+  async setAvailability(header,body){shape(body,['role','status']);const a=await actor(header,body.role);if(!isProvider(a.role))throw new AuthError(403,'Solo proveedores')
+   if(!validAvailability(body.status))throw new AuthError(400,'Disponibilidad no válida')
+   const row=(await db.query('INSERT INTO matchter.provider_availability(profile_id,status) VALUES ($1,$2) ON CONFLICT(profile_id) DO UPDATE SET status=EXCLUDED.status,updated_at=now() RETURNING status',[a.id,body.status])).rows[0]
+   return {role:a.role,status:row.status}
   },
   async own(header,role){const a=await actor(header,role);if(!isProvider(a.role))throw new AuthError(403,'Solo proveedores')
    const row=(await db.query('SELECT display_name AS "displayName",city,specialty,bio,work_mode AS "workMode",published FROM matchter.swipe_cards WHERE profile_id=$1',[a.id])).rows[0]
@@ -65,7 +77,7 @@ export function createSwipeService({db,verifyIdentity}){
    return {targetId:t,saved:body.saved}
   },
   async favorites(header,role){const a=await actor(header,role);customer(a)
-   const rows=(await db.query('SELECT '+cardColumns+',true AS saved FROM matchter.swipe_favorites f JOIN matchter.swipe_cards c ON c.profile_id=f.target_profile_id JOIN matchter.account_profiles p ON p.id=c.profile_id WHERE f.owner_profile_id=$1 AND f.saved=true AND c.published=true AND p.account_id<>$2 ORDER BY c.display_name LIMIT 100',[a.id,a.accountId])).rows
+   const rows=(await db.query('SELECT '+cardColumns+',true AS saved FROM matchter.swipe_favorites f JOIN matchter.swipe_cards c ON c.profile_id=f.target_profile_id JOIN matchter.account_profiles p ON p.id=c.profile_id LEFT JOIN matchter.provider_availability av ON av.profile_id=c.profile_id WHERE f.owner_profile_id=$1 AND f.saved=true AND c.published=true AND p.account_id<>$2 ORDER BY c.display_name LIMIT 100',[a.id,a.accountId])).rows
    return {cards:rows}
   },
   async invite(header,body){shape(body,['role','targetId','details']);const a=await actor(header,body.role);customer(a);const t=await target(a,body.targetId),{d,dedupe}=validateInvitation(body.details)
