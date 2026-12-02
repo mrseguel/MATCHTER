@@ -3,6 +3,30 @@ import {AuthError,PROFILE_ROLES} from './identityAccounts.js'
 export const MEDIA_PREFIX='MATCHTER_MEDIA_V1:'
 export const PHOTO_MAX=512000,VIDEO_MAX=2000000
 const TOTAL_MAX=50000000,PROFILE_MAX=10000000
+const PDF='application/pdf',DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document',XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const documentTypes=[PDF,DOCX,XLSX]
+const mediaTypes=['image/jpeg','image/png','image/webp','video/mp4','video/webm',...documentTypes]
+// Inspect ZIP metadata without inflating untrusted files.
+function officeZip(bytes,kind){
+ try{
+  if(bytes.length<22||bytes.readUInt32LE(0)!==0x04034b50)return false
+  let end=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(bytes.readUInt32LE(i)===0x06054b50&&i+22+bytes.readUInt16LE(i+20)===bytes.length){end=i;break}}
+  if(end<0||bytes.readUInt16LE(end+4)||bytes.readUInt16LE(end+6))return false
+  const count=bytes.readUInt16LE(end+10),size=bytes.readUInt32LE(end+12),start=bytes.readUInt32LE(end+16)
+  if(!count||count>2000||count!==bytes.readUInt16LE(end+8)||start+size!==end)return false
+  let off=start,total=0;const names=new Set()
+  for(let i=0;i<count;i++){
+   if(off+46>end||bytes.readUInt32LE(off)!==0x02014b50)return false
+   const flags=bytes.readUInt16LE(off+8),method=bytes.readUInt16LE(off+10),packed=bytes.readUInt32LE(off+20),unpacked=bytes.readUInt32LE(off+24),n=bytes.readUInt16LE(off+28),extra=bytes.readUInt16LE(off+30),comment=bytes.readUInt16LE(off+32),local=bytes.readUInt32LE(off+42)
+   if(flags&1||![0,8].includes(method)||!n||off+46+n+extra+comment>end||local+30>start||bytes.readUInt32LE(local)!==0x04034b50||bytes.readUInt16LE(local+6)!==flags||bytes.readUInt16LE(local+8)!==method)return false
+   const name=bytes.subarray(off+46,off+46+n).toString('utf8'),ln=bytes.readUInt16LE(local+26),lx=bytes.readUInt16LE(local+28)
+   if(!name||name.includes('\\')||name.includes('\u0000')||name.startsWith('/')||name.split('/').includes('..')||/vbaProject|activeX|embeddings\//i.test(name)||names.has(name)||ln!==n||!bytes.subarray(local+30,local+30+ln).equals(bytes.subarray(off+46,off+46+n))||local+30+ln+lx+packed>start)return false
+   names.add(name);total+=unpacked;if(total>30000000)return false
+   off+=46+n+extra+comment
+  }
+  return off===end&&names.has('[Content_Types].xml')&&names.has('_rels/.rels')&&names.has(kind==='docx'?'word/document.xml':'xl/workbook.xml')
+ }catch{return false}
+}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const fail=(status,message)=>{throw new AuthError(status,message)}
 const id=v=>{if(typeof v!=='string'||!uuid.test(v))fail(400,'Identificador no válido');return v}
@@ -12,7 +36,7 @@ export function validateSwipeMedia(file,photoOnly=false){
  shape(file,['filename','mediaType','base64'])
  const {filename,mediaType,base64}=file
  if(typeof filename!=='string'||!filename.trim()||filename.length>180||/[\\/\x00-\x1f\x7f]/.test(filename))fail(400,'Nombre de archivo no válido')
- const limit=mediaType==='video/mp4'||mediaType==='video/webm'?VIDEO_MAX:PHOTO_MAX
+ const limit=mediaType==='video/mp4'||mediaType==='video/webm'||documentTypes.includes(mediaType)?VIDEO_MAX:PHOTO_MAX
  if(typeof base64!=='string'||!base64.length||base64.length>Math.ceil(limit/3)*4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))fail(400,'Archivo no válido o demasiado grande')
  const bytes=Buffer.from(base64,'base64'),ext=filename.toLowerCase().split('.').at(-1)
  if(!bytes.length||bytes.length>limit||bytes.toString('base64')!==base64)fail(400,'Archivo no válido o demasiado grande')
@@ -21,12 +45,14 @@ export function validateSwipeMedia(file,photoOnly=false){
  const webp=mediaType==='image/webp'&&ext==='webp'&&bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP'
  const mp4=mediaType==='video/mp4'&&ext==='mp4'&&bytes.length>=16&&bytes.subarray(4,8).toString()==='ftyp'
  const webm=mediaType==='video/webm'&&ext==='webm'&&bytes.subarray(0,4).equals(Buffer.from([26,69,223,163]))
- if(photoOnly?!jpeg:!(jpeg||png||webp||mp4||webm))fail(400,'Formato de archivo no admitido')
+ const pdf=mediaType===PDF&&ext==='pdf'&&bytes.subarray(0,5).toString()==='%PDF-'&&bytes.subarray(-2048).includes(Buffer.from('%%EOF'))
+ const office=mediaType===DOCX&&ext==='docx'&&officeZip(bytes,'docx')||mediaType===XLSX&&ext==='xlsx'&&officeZip(bytes,'xlsx')
+ if(photoOnly?!jpeg:!(jpeg||png||webp||mp4||webm||pdf||office))fail(400,'Formato de archivo no admitido')
  return {filename:filename.trim(),mediaType,bytes,sha256:hash(bytes)}
 }
 export function mediaMessage(row){
  if(typeof row?.body!=='string'||!row.body.startsWith(MEDIA_PREFIX))return null
- try{const m=JSON.parse(row.body.slice(MEDIA_PREFIX.length));if(typeof m.filename!=='string'||m.filename.length>180||!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(m.mediaType)||!Number.isSafeInteger(m.size)||m.size<1||m.size>VIDEO_MAX)return null;return {...row,body:m.mediaType.startsWith('image/')?'Fotografía adjunta':'Video adjunto',kind:'media',attachment:{filename:m.filename,mediaType:m.mediaType,size:m.size}}}catch{return null}
+ try{const m=JSON.parse(row.body.slice(MEDIA_PREFIX.length));if(typeof m.filename!=='string'||m.filename.length>180||!mediaTypes.includes(m.mediaType)||!Number.isSafeInteger(m.size)||m.size<1||m.size>VIDEO_MAX)return null;return {...row,body:m.mediaType.startsWith('image/')?'Fotografía adjunta':m.mediaType.startsWith('video/')?'Video adjunto':'Archivo adjunto',kind:'media',attachment:{filename:m.filename,mediaType:m.mediaType,size:m.size,caption:typeof m.caption==='string'?m.caption:''}}}catch{return null}
 }
 export async function withSwipeMediaTransaction(db,fn){
   const q=await db.connect()
@@ -78,8 +104,11 @@ export function createSwipeMediaService({db,verifyIdentity}){
    return withSwipeMediaTransaction(db,async q=>{const old=(await q.query('SELECT COALESCE(octet_length(bytes),0) AS size FROM matchter.swipe_main_photos WHERE profile_id=$1',[a.id])).rows[0];await checkSwipeMediaQuota(q,a,file.bytes.length,Number(old?.size||0));await q.query('INSERT INTO matchter.swipe_main_photos(profile_id,bytes,sha256) VALUES($1,$2,$3) ON CONFLICT(profile_id) DO UPDATE SET bytes=EXCLUDED.bytes,sha256=EXCLUDED.sha256,updated_at=now()',[a.id,file.bytes,file.sha256]);return {photo:fileResult(file,'image/jpeg')}})
   },
   async send(header,body){
-   shape(body,['role','requestId','clientMessageId','file']);const a=await actor(header,body.role),rid=id(body.requestId),key=id(body.clientMessageId),file=validateSwipeMedia(body.file)
-   const encoded=MEDIA_PREFIX+JSON.stringify({filename:file.filename,mediaType:file.mediaType,size:file.bytes.length})
+   shape(body,['role','requestId','clientMessageId','file','caption']);const a=await actor(header,body.role),rid=id(body.requestId),key=id(body.clientMessageId),file=validateSwipeMedia(body.file)
+   const caption=body.caption??''
+   if(typeof caption!=='string'||caption.length>1000)fail(400,'El texto del adjunto debe tener hasta 1000 caracteres')
+   const encoded=MEDIA_PREFIX+JSON.stringify({filename:file.filename,mediaType:file.mediaType,size:file.bytes.length,...(caption.trim()?{caption:caption.trim()}:{})})
+   if(encoded.length>3000)fail(400,'El texto del adjunto es demasiado largo')
    return withSwipeMediaTransaction(db,async q=>{
     await match(q,a,rid)
     const saved=(await q.query('SELECT m.id,m.body,m.created_at AS "createdAt",true AS me,f.sha256 FROM matchter.swipe_messages m LEFT JOIN matchter.swipe_chat_media f ON f.message_id=m.id WHERE m.request_id=$1 AND m.sender_profile_id=$2 AND m.client_message_id=$3',[rid,a.id,key])).rows[0]

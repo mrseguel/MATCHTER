@@ -46,3 +46,15 @@ test('photo and chat attachment operations enforce explicit consent and transact
  assert.equal(inserted,1);assert.equal(txCount,2)
  await assert.rejects(()=>s.send('provider',{...cmd,file:mp4}),e=>e.status===409)
 })
+
+test('documents have bounded sizes and allowed signatures; legacy formats and renamed archives are rejected',()=>{
+ const pdf={filename:'plano.pdf',mediaType:'application/pdf',base64:Buffer.from('%PDF-1.7\n%%EOF\n').toString('base64')}
+ assert.equal(validateSwipeMedia(pdf).mediaType,'application/pdf')
+ assert.throws(()=>validateSwipeMedia({...pdf,filename:'plano.exe'}),e=>e.status===400)
+ assert.throws(()=>validateSwipeMedia({...pdf,base64:jpeg.base64}),e=>e.status===400)
+ assert.throws(()=>validateSwipeMedia({...pdf,base64:'A'.repeat(2666672)}),e=>e.status===400)
+ assert.throws(()=>validateSwipeMedia(pdf,true),e=>e.status===400)
+ assert.throws(()=>validateSwipeMedia({...pdf,filename:'plano.docx',mediaType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),e=>e.status===400)
+ const doc=mediaMessage({id:mid,body:MEDIA_PREFIX+JSON.stringify({filename:'plano.pdf',mediaType:'application/pdf',size:15,caption:'Te envío el plano'})})
+ assert.equal(doc.body,'Archivo adjunto');assert.equal(doc.attachment.caption,'Te envío el plano')
+})

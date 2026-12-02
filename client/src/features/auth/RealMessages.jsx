@@ -52,11 +52,11 @@ export function Thread({client,role,thread,onBack}){
    if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('');if(payload.request)refreshCoordination()}
   }finally{sending.current=false}
  }
- async function sendMedia(file){
+ async function sendMedia(file,caption=''){
   if(sending.current||!loaded.current)throw Error('La conversación aún no está disponible o hay un envío en curso')
-  const fingerprint=JSON.stringify(file),key=retry.current?.fingerprint===fingerprint?retry.current.key:crypto.randomUUID()
+  const fingerprint=JSON.stringify({file,caption}),key=retry.current?.fingerprint===fingerprint?retry.current.key:crypto.randomUUID()
   retry.current={fingerprint,key};sending.current=true
-  try{const data=await messagesRequest(client,'media',role,{requestId:thread.id,clientMessageId:key,file});if(!data.message?.id||data.message.kind!=='media')throw Error('El servidor no confirmó el adjunto');retry.current=null;if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('')}}finally{sending.current=false}
+  try{const data=await messagesRequest(client,'media',role,{requestId:thread.id,clientMessageId:key,file,caption});if(!data.message?.id||data.message.kind!=='media')throw Error('El servidor no confirmó el adjunto');retry.current=null;if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('')}}finally{sending.current=false}
  }
  const p={id:thread.id,name:thread.peerName,e:'👤',c:'#e6e9ef'}
  const context={client,role,requestId:thread.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined,providerLabel:workflow?.providerLabel||({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role==='Cliente'?thread.peerRole:role]||'Contraparte')}
