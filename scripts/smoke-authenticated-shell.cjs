@@ -15,6 +15,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   else if(p.endsWith('/my-projects'))data={projects:[],hasMore:false}
   else if(p.endsWith('/wallet'))data={demo:true,realPaymentsEnabled:false,movements:[]}
   else if(p.endsWith('/swipe/cards'))data={cards:[]}
+  else if(p.endsWith('/swipe/favorites'))data={cards:[]}
   else{ok=false;data={message:'Fixture: no disponible'}}
   return {ok,status:ok?200:403,json:async()=>data};
  };
@@ -23,7 +24,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const click=async(el)=>{assert.ok(el,'Expected control');await act(async()=>{el.click();await wait()})};
  const header=()=>document.querySelector('.mt-shared-header'),nav=()=>document.querySelector('.mt-functional-shell>.mn-nav'),back=()=>header().querySelector('.mt-header-back');
  const tab=label=>nav()?.querySelector('[aria-label="'+label+'"]');
- function primary(title){assert.ok(nav());assert.equal(back(),null);assert.equal(header().querySelector('.logo small').textContent,title)}
+ function primary(title){assert.ok(nav());assert.equal(back(),null);if(title==='Explorar'){assert.equal(header().querySelector('.logo small'),null);assert.ok(header().querySelector('[aria-label="Volver al perfil anterior"]'));assert.ok(header().querySelector('[aria-label="Filtros de búsqueda"]'))}else assert.equal(header().querySelector('.logo small').textContent,title)}
  try{
  await act(async()=>{root.render(React.createElement(ProfileSwitchPanel,{client,session:{user:{name:'QA',email:'qa@example.invalid'}},profile:{role:'Cliente'},onLogout(){}}));await wait()});await act(wait);
  primary('Mi perfil');await click(tab('Mensajes'));primary('Mensajes');assert.ok(document.querySelector('.mt-message-list'));assert.equal(document.querySelector('.ov'),null);
@@ -42,6 +43,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await click(Array.from(document.querySelectorAll('.ms-modes button')).find(b=>b.textContent.includes('Oscuro')));assert.equal(document.documentElement.dataset.matchterTheme,'dark');
  await click(back());primary('Explorar');
  await click(tab('Mi perfil'));primary('Mi perfil');
+ await click(Array.from(document.querySelectorAll('.mt-functional-shortcuts button')).find(b=>b.textContent.includes('Mis favoritos')));assert.equal(header().querySelector('.logo small').textContent,'Mis favoritos');assert.ok(back());assert.equal(nav(),null);assert.match(document.querySelector('.sw-real').textContent,/Perfiles guardados/);await click(back());primary('Mi perfil');
  await click(Array.from(document.querySelectorAll('.mt-functional-shortcuts button')).find(b=>b.textContent.includes('Wallet')));assert.ok(back());assert.equal(nav(),null);assert.equal(header().querySelector('.logo small').textContent,'Wallet');
  await click(back());primary('Mi perfil');
  console.log('MATCHTER_PRIMARY_NAV_HEADER_THEME_FIXTURE_OK');
