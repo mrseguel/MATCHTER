@@ -59,3 +59,26 @@
 .sw-real .sw-live-card .sw-live-actions{margin:3px 0 5px}
 .sw-real .sw-live-card .sw-live-portfolio{margin:0;min-height:44px}
 @media(max-height:700px){.sw-real .sw-live-card>.sw-live-hero{flex-basis:155px;min-height:155px}.sw-real .sw-live-card>.inf{padding:9px 12px;gap:5px}.sw-live-about{padding:7px 0 4px}}
+
+/* Approved compact Explore header and interaction hierarchy. */
+.mt-functional-shell>.mt-swipe-header{grid-template-columns:minmax(76px,1fr) auto minmax(76px,1fr)}
+.mt-swipe-header .mn-head-tools{gap:2px}
+.sw-header-slot{display:flex;align-items:center}
+.sw-header-control{display:grid;place-items:center;width:36px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--tx);padding:0;cursor:pointer}
+.sw-header-control:disabled{opacity:.35;cursor:default}
+.sw-header-control:focus-visible{outline:2px solid var(--o)}
+.mt-functional-shell .sw-real .mp-filter.sw-real-tabs,.mt-functional-shell .sw-real .sw-request-filters{display:flex;flex-wrap:nowrap;gap:3px;background:#f0f2f5;padding:3px;border-radius:12px;margin:0 0 9px}
+.mt-functional-shell .sw-real .mp-filter>button{flex:1;min-width:0;width:auto;margin:0;border:0;border-radius:9px;padding:10px 3px;background:transparent;color:var(--mut);font-size:12px;box-shadow:none}
+.mt-functional-shell .sw-real .mp-filter>button.active{background:#fff;color:#13202d;box-shadow:0 1px 4px #00000016}
+[data-matchter-theme=dark] .mt-functional-shell .sw-real .mp-filter{background:var(--card)}
+[data-matchter-theme=dark] .mt-functional-shell .sw-real .mp-filter>button.active{background:#34495c;color:var(--tx)}
+.sw-live-actions,.mt-functional-shell .sw-live-actions{align-items:center;justify-content:space-around;gap:8px}
+.sw-live-actions .act,.mt-functional-shell .sw-live-actions .act{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:600;color:var(--tx)}
+.sw-live-actions .sw-pass>button,.mt-functional-shell .sw-live-actions .sw-pass>button,.sw-live-actions .sw-interest>button,.mt-functional-shell .sw-live-actions .sw-interest>button{width:78px;height:78px}
+.sw-live-actions .sw-pass>button,.mt-functional-shell .sw-live-actions .sw-pass>button{border:2px solid var(--o);background:var(--card);color:var(--o)}
+.sw-live-actions .sw-interest>button,.mt-functional-shell .sw-live-actions .sw-interest>button{background:var(--o);color:white}
+.sw-live-actions .sw-save>button,.mt-functional-shell .sw-live-actions .sw-save>button{width:54px;height:54px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+.sw-live-actions .sw-save>button[aria-pressed=true],.mt-functional-shell .sw-live-actions .sw-save>button[aria-pressed=true]{color:#dca817;background:#fffdf5}
+.sw-favorite-flight{position:fixed;z-index:10000;pointer-events:none;width:36px;height:36px;display:grid;place-items:center;filter:drop-shadow(0 2px 4px #b88b2933)}
+.sw-favorite-flight svg{width:36px;height:36px;fill:#ffd447;stroke:#dca817}
+@media(max-width:350px){.mt-functional-shell>.mt-swipe-header{grid-template-columns:72px auto 72px;padding-inline:6px;gap:1px}.sw-header-control{width:32px}.sw-live-actions .sw-pass>button,.mt-functional-shell .sw-live-actions .sw-pass>button,.sw-live-actions .sw-interest>button,.mt-functional-shell .sw-live-actions .sw-interest>button{width:68px;height:68px}}
