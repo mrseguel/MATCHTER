@@ -23,3 +23,11 @@ test('only explicitly public portrait and completed verification fields are proj
  for(const url of ['javascript:alert(1)','data:image/png;base64,AA','http://example.invalid/avatar','https://user:pass@example.invalid/avatar'])assert.equal(publicSwipeCard({...c,publicProfilePhotoUrl:url}).publicProfilePhotoUrl,undefined);
  assert.equal(publicSwipeCard({...c,identityVerificationStatus:'pending',verified:true}).identityVerified,undefined);
 })
+
+test('public reputation accepts only valid aggregate values, never generic ratings or private demo reviews',()=>{
+ const c={id:'qa',displayName:'QA',role:'Maestro o contratista'};
+ assert.deepEqual(publicSwipeCard({...c,publicReputation:{average:4.5,count:20,privateReviews:['private']}}).reputation,{average:4.5,count:20});
+ assert.deepEqual(publicSwipeCard({...c,publicReputation:{average:null,count:0}}).reputation,{average:null,count:0});
+ for(const value of [{average:6,count:20},{average:0,count:0},{average:4.5,count:-1},{average:4.5,count:0},{average:'4.5',count:20},{average:4.5,count:1.2}])assert.equal(publicSwipeCard({...c,publicReputation:value}).reputation,undefined);
+ assert.equal(publicSwipeCard({...c,rating:4.5,reviewCount:20}).reputation,undefined);
+})

@@ -156,3 +156,10 @@
 .sw-real .sw-live-card .sw-live-actions{margin:7px 0 9px;gap:10px}
 .sw-real .sw-live-card .sw-live-portfolio{margin-top:3px}
 @media(max-width:350px){.sw-live-name>b{font-size:17px}.sw-real .sw-live-card .sw-live-actions{gap:7px}}
+
+/* Compact public reputation below the worker modality, over the existing photo gradient. */
+.sw-live-identity>.sw-live-reputation{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:12px;line-height:1.2;color:#fff;font-variant-numeric:tabular-nums}
+.sw-live-reputation>svg{flex:none}
+.sw-live-reputation>strong{font-size:12px;font-weight:700;color:#fff}
+.sw-live-reputation>span{color:#e2e8f0;font-size:11px}
+.sw-live-reputation>.sw-live-reputation-empty{font-size:11px;font-weight:400}
