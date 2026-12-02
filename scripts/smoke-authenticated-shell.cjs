@@ -11,7 +11,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const p=new URL(url,'https://matchter.example.invalid').pathname;let data={},ok=true;
   if(p.endsWith('/config'))data={walletHistoryEnabled:true,myProjectsEnabled:true}
   else if(p.endsWith('/profiles'))data={activeRole:'Cliente',profiles:[{role:'Cliente',id:'fixture-client'}]}
-  else if(p.endsWith('/messages'))data={threads:[]}
+  else if(p.endsWith('/messages'))data={threads:[{id:'fixture-match',peerName:'Proveedor QA',project:'Proyecto QA',peerRole:'Profesional',lastMessage:'Mensaje QA'}]}
   else if(p.endsWith('/my-projects'))data={projects:[],hasMore:false}
   else if(p.endsWith('/wallet'))data={demo:true,realPaymentsEnabled:false,movements:[]}
   else if(p.endsWith('/swipe/cards'))data={cards:[]}
@@ -27,6 +27,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  try{
  await act(async()=>{root.render(React.createElement(ProfileSwitchPanel,{client,session:{user:{name:'QA',email:'qa@example.invalid'}},profile:{role:'Cliente'},onLogout(){}}));await wait()});await act(wait);
  primary('Mi perfil');await click(tab('Mensajes'));primary('Mensajes');assert.ok(document.querySelector('.mt-message-list'));assert.equal(document.querySelector('.ov'),null);
+ const sources=()=>Array.from(document.querySelectorAll('.mt-message-sources button'));
+ const all=()=>document.querySelector('.mt-all-messages');
+ assert.deepEqual(sources().map(b=>b.textContent),['Matches','Play','Works']);
+ assert.equal(all().getAttribute('aria-pressed'),'true');assert.equal(document.querySelector('.mt-inbox-origin').textContent,'Matches');assert.match(document.querySelector('.mt-message-list').textContent,/Proveedor QA/);
+ await click(sources()[0]);primary('Mensajes');assert.equal(sources()[0].getAttribute('aria-pressed'),'true');assert.match(document.querySelector('.mt-message-list').textContent,/Proveedor QA/);assert.equal(document.querySelector('.mt-inbox-origin'),null);
+ await click(sources()[1]);primary('Mensajes');assert.equal(sources()[1].getAttribute('aria-pressed'),'true');assert.match(document.querySelector('.mt-message-list').textContent,/Mensajes de Play/);assert.doesNotMatch(document.querySelector('.mt-message-list').textContent,/Proveedor QA/);
+ await click(sources()[2]);primary('Mensajes');assert.match(document.querySelector('.mt-message-list').textContent,/Mensajes de Works/);assert.doesNotMatch(document.querySelector('.mt-message-list').textContent,/Proveedor QA/);
+ await click(all());primary('Mensajes');assert.equal(document.querySelector('.mt-inbox-origin').textContent,'Matches');assert.equal(document.querySelectorAll('.mt-inbox-thread').length,1);
+ console.log('MATCHTER_INBOX_SOURCE_SELECTOR_FIXTURE_OK');
  await click(tab('Mis proyectos'));primary('Mis proyectos');assert.ok(document.querySelector('.mp-root'));
  await click(tab('Explorar'));primary('Explorar');assert.ok(document.querySelector('.sw-real'));
  await click(header().querySelector('[aria-label="Ajustes"]'));assert.equal(header().querySelector('.logo small').textContent,'Ajustes');assert.equal(nav(),null);assert.ok(back());
