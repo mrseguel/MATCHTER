@@ -1,0 +1,42 @@
+/* Shared reputation treatment, scoped only to profile screens. */
+.pr-rating{--pr-empty:#dce2e8}
+.mt-functional-shell .pr-rating{display:flex;align-items:center;justify-content:flex-end;gap:7px;width:auto;min-width:0;flex:0 0 auto;padding:0;margin:0;border:0;border-radius:8px;background:transparent;color:var(--tx);text-align:left;cursor:pointer;align-self:center;box-shadow:none}
+.pr-score{display:flex;justify-content:center;align-items:center;white-space:nowrap;flex-shrink:0;background:#13202d;border:1px solid #36495c;border-radius:8px;padding:8px 7px;color:#fff;font-weight:750;font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.45px}
+.pr-rating-copy{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.pr-stars{display:block;width:92px;height:auto;flex-shrink:0;overflow:visible}
+.pr-count{display:flex;gap:1px;align-items:center;font-size:9px;font-weight:500;line-height:1.25;color:var(--mut);white-space:nowrap}
+.pr-count svg{flex-shrink:0}
+.cp-root .cp-identity{container-type:inline-size}
+.cp-root .cp-identity-row:has(.pr-rating){gap:8px}
+.cp-root .cp-identity-row:has(.pr-rating)>.cp-person h2{font-size:18px}
+.pr-page{display:grid;gap:12px;width:100%;min-width:0;padding:2px 0 16px;color:var(--tx)}
+.pr-summary{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px 13px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+:root:not([data-matchter-theme=dark]) .pr-summary{background:#f5f7fa}
+.pr-overview{display:grid;justify-items:center;align-content:center;gap:7px}
+.pr-overview .pr-score{font-size:28px;padding:10px 12px}
+.pr-overview .pr-stars{width:105px}
+.pr-overview small,.pr-bar-row small{font-size:11px;color:var(--mut)}
+.pr-distribution{display:grid;gap:6px;align-content:center;min-width:0}
+.pr-bar-row{display:flex;align-items:center;gap:7px;font-size:12px;font-variant-numeric:tabular-nums}
+.pr-bar-row>span:first-child{width:22px;white-space:nowrap}
+.pr-bar-row small{width:20px;text-align:right}
+.pr-track{display:block;flex:1;min-width:0;height:7px;background:#dce2e8;border-radius:9px;overflow:hidden}
+.pr-track>span{display:block;background:#ffd447;height:100%;border-radius:9px}
+.pr-role{display:flex;align-items:center;justify-content:center;gap:7px;grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;font-size:13px;font-weight:600}
+.mt-functional-shell .pr-page h3{font-size:15px;margin:2px 0}
+.mt-functional-shell .pr-filters button{margin:0;background:transparent;color:var(--mut);font-size:12px;padding:10px 3px}
+.mt-functional-shell .pr-filters button.active{background:var(--card);color:var(--tx)}
+.pr-review{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:13px;display:grid;gap:9px}
+.pr-review-head{display:flex;align-items:center;gap:8px}
+.pr-review-head>div{flex:1;min-width:0;display:grid;gap:3px}
+.pr-review-avatar{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:#dfe6ef;color:#63738a;flex-shrink:0}
+.pr-review-head b{font-size:13px;overflow-wrap:anywhere}
+.pr-review-head small{font-size:11px;color:var(--mut)}
+.pr-review-head .pr-stars{width:80px}
+.mt-functional-shell .pr-review p{margin:0;font-size:13px;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere}
+[data-matchter-theme=dark] .pr-rating,[data-matchter-theme=dark] .pr-page{--pr-empty:#52677b}
+[data-matchter-theme=dark] .pr-track,[data-matchter-theme=dark] .pr-review-avatar{background:#34495c}
+[data-matchter-theme=dark] .pr-filters{background:var(--card)}
+/* Preserve the horizontal arrangement and avoid collisions within the approved avatar row. */
+@container(max-width:390px){.cp-root .cp-identity-row:has(.pr-rating){gap:6px}.cp-root .cp-identity-row:has(.pr-rating)>.cp-person h2{font-size:16px}.cp-root .cp-identity-row:has(.pr-rating)>.cp-person>span,.cp-root .cp-identity-row:has(.pr-rating)>.cp-person>small{font-size:11px}.cp-root .cp-identity-row:has(.pr-rating) .cp-avatar-wrap{width:60px;height:60px;flex-basis:60px}.cp-root .pr-rating{gap:5px}.cp-root .pr-score{font-size:17px;padding:8px 5px}.cp-root .pr-stars{width:75px}.cp-root .pr-count{font-size:8px}}
+@container(max-width:270px){.cp-root .cp-identity-row:has(.pr-rating){flex-wrap:wrap}.cp-root .cp-identity-row:has(.pr-rating)>.cp-person{flex:1 1 100px}.cp-root .pr-rating{margin-left:auto}}
