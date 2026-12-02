@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {RefreshCw,Inbox,EyeOff,SlidersHorizontal,Undo2} from 'lucide-react'
+import {RefreshCw,Inbox,EyeOff,SlidersHorizontal,Undo2,Bell} from 'lucide-react'
 import {displayRole} from '../../profileRoles.js'
 import {ARAUCANIA_CITIES} from './araucaniaCities.js'
 import {swipeRequest} from './swipeApi.js'
@@ -10,7 +10,9 @@ import {detailsRequest} from './profileDetailsApi.js'
 import {referenceLocality,localityDistance,distanceLabel,withinRadius} from './localityDistance.js'
 import {RequestForm} from '../../components/RequestForm.jsx'
 import {createPortal} from 'react-dom'
-import {MatchScreen} from '../../approved/visual.js'
+import {MatchScreen,Overlay} from '../../approved/visual.js'
+import {CaseNotices} from './CaseCompletionPanels.jsx'
+import {messagesRequest} from './messagesApi.js'
 import {SwipeWelcome,ProjectContext,PublicProjectsPanel,projectCard,PROJECT_CATEGORIES} from './PublicSwipeProjects.jsx'
 const modes=['Maestro o contratista','Profesional','Empresa']
 const money=n=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n)
@@ -22,6 +24,9 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  useEffect(()=>{let alive=true;setReferenceCity(null);setRadius(null);setAppliedRadius(null);const getPrivate=()=>detailsRequest(client,role).then(d=>referenceLocality(d.city));const lookup=customer?getPrivate():swipeRequest(client,'own',role).then(d=>referenceLocality(d.card?.city)||getPrivate()).catch(getPrivate);lookup.then(city=>{if(alive)setReferenceCity(city)}).catch(()=>{});return()=>{alive=false}},[client,role,customer])
  const [tab,setTab]=useState(favoritesOnly?'favorites':requestsOnly?'inbox':publishOnly?'publish':'discover')
  const [cards,setCards]=useState([]),[passed,setPassed]=useState([]),[filters,setFilters]=useState({search:'',city:'',kind:'',availability:''}),[applied,setApplied]=useState({search:'',city:'',kind:'',availability:''}),[requests,setRequests]=useState([]),[card,setCard]=useState(emptyCard),[published,setPublished]=useState(false),[consent,setConsent]=useState(false),[invite,setInvite]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ready,setReady]=useState(false),[version,setVersion]=useState(0)
+ const [noticesOpen,setNoticesOpen]=useState(false),[noticesEnabled,setNoticesEnabled]=useState(false),[noticeCount,setNoticeCount]=useState(0)
+ useEffect(()=>{if(!headerRight)return;let alive=true;fetch('/api/auth-preview/config').then(r=>r.ok?r.json():null).then(r=>{if(alive)setNoticesEnabled(r?.caseCompletionEnabled===true)}).catch(()=>{});return()=>{alive=false}},[headerRight])
+ useEffect(()=>{if(!noticesEnabled)return;let alive=true;setNoticeCount(0);async function load(){try{const r=await messagesRequest(client,'case-notices',role);if(alive)setNoticeCount(r.notices.filter(n=>!n.read).length)}catch{}}load();const timer=setInterval(load,15000);return()=>{alive=false;clearInterval(timer)}},[noticesEnabled,client,role])
  const [favoriteNotice,setFavoriteNotice]=useState('')
  useEffect(()=>{if(!favoriteNotice)return;const timer=setTimeout(()=>setFavoriteNotice(''),2000);return()=>clearTimeout(timer)},[favoriteNotice])
  const [publicProjects,setPublicProjects]=useState([]),[projectsReady,setProjectsReady]=useState(!customer),[selectedProjectId,setSelectedProjectId]=useState(null),[projectLoadError,setProjectLoadError]=useState(''),[welcomeSeen,setWelcomeSeen]=useState(false),[projectMode,setProjectMode]=useState('create')
@@ -92,6 +97,8 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  const detailCard=details?cards.find(c=>c.id===details.id):null
  useEffect(()=>{if(details&&!detailCard)setDetails(null)},[details,detailCard])
  return <section className="sw-real" aria-label="SWIPE real">
+ {headerRight&&createPortal(<button type="button" className="sw-header-control mt-notifications-bell" aria-label="Notificaciones" title="Notificaciones" onClick={()=>setNoticesOpen(true)}><Bell size={22} strokeWidth={1.8}/>{noticesEnabled&&noticeCount>0&&<span className="mt-notifications-count" aria-label={noticeCount+' sin leer'}>{noticeCount>99?'99+':noticeCount}</span>}</button>,headerRight)}
+ {noticesOpen&&createPortal(<div className="sw-live-overlay"><Overlay title="Notificaciones" onBack={()=>setNoticesOpen(false)}>{noticesEnabled?<CaseNotices client={client} role={role} onCount={setNoticeCount} onBack={()=>setNoticesOpen(false)}/>:<section className="mt-notifications-empty"><Bell size={32} strokeWidth={1.5}/><h2>Notificaciones</h2><p>El centro de notificaciones aún está en integración.</p><p className="mut">No hay notificaciones disponibles para mostrar.</p></section>}</Overlay></div>,document.getElementById('root')||document.body)}
  {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Volver al perfil anterior" title="Volver al perfil anterior" disabled={busy||tab!=='discover'||!passHistory.length} onClick={undoPass}><Undo2 size={25}/></button>,headerLeft)}
  {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Filtros de búsqueda" title="Filtros" aria-expanded={filterOpen} disabled={busy} onClick={()=>{if(tab!=='discover'){navigate('discover');setFilterOpen(true)}else setFilterOpen(v=>!v)}}><SlidersHorizontal size={22}/></button>,headerLeft)}
  {!showWelcome&&tab!=='projects'&&!favoritesOnly&&!requestsOnly&&!publishOnly&&<div className="mp-filter sw-real-tabs sw-section-tabs" role="group" aria-label="Secciones SWIPE">{([['discover','Explorar'],['favorites','Favoritos'],['inbox','Solicitudes'],...(!customer?[['publish','Mi tarjeta']]:[])]).map(([k,l])=><button ref={k==='favorites'?favoriteTab:null} type="button" key={k} disabled={busy} aria-pressed={tab===k} className={'sw-section-tab'+(tab===k?' active':'')} data-swipe-section={k} onClick={()=>navigate(k)}>{l}</button>)}</div>}
