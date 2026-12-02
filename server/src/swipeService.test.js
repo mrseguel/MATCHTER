@@ -70,3 +70,27 @@ test('provider availability persists by verified active role, never implicitly m
  assert.equal((await s.browse('client',{role:'Cliente',availability:'available_limited'})).cards.length,1)
  await assert.rejects(s.browse('client',{role:'Cliente',availability:'fake'}),e=>e.status===400)
 })
+
+test('work coverage is explicit, saved per active provider and never exposes private coordinates',async()=>{
+ const actors={client:{id:a,accountId:'A',role:'Cliente'},provider:{id:b,accountId:'B',role:'Profesional'},other:{id:c,accountId:'B',role:'Maestro o contratista'}}
+ const rows=new Map()
+ const db={query:async(sql,p)=>{
+  if(sql.startsWith('SELECT p.id,p.account_id'))return {rows:[actors[p[1]]].filter(Boolean)}
+  if(sql.startsWith('SELECT COALESCE(NULLIF'))return {rows:[{city:'Temuco',radius:rows.get(p[0])??null}]}
+  if(sql.startsWith('INSERT INTO matchter.provider_coverage')){rows.set(p[0],p[1]);return {rows:[{radius:p[1]}]}}
+  if(sql.includes('COALESCE(f.saved,false)')||sql.includes('true AS saved')){assert.match(sql,/LEFT JOIN matchter.provider_coverage/);return {rows:[{id:b,coverageRadius:rows.get(b)==='national'?'national':Number(rows.get(b))}]}}
+  throw Error('Unexpected query '+sql)
+ }}
+ const s=createSwipeService({db,verifyIdentity:async h=>({issuer:'test',subject:h})})
+ assert.deepEqual(await s.coverage('provider','Profesional'),{role:'Profesional',city:'Temuco',radius:null})
+ await assert.rejects(s.setCoverage('client',{role:'Cliente',radius:50}),e=>e.status===403)
+ await assert.rejects(s.setCoverage('provider',{role:'Profesional',radius:51}),e=>e.status===400)
+ await assert.rejects(s.setCoverage('provider',{role:'Profesional',radius:50,profileId:c}),e=>e.status===400)
+ assert.deepEqual(await s.setCoverage('provider',{role:'Profesional',radius:50}),{role:'Profesional',city:'Temuco',radius:50})
+ assert.equal((await s.coverage('other','Maestro o contratista')).radius,null)
+ await s.setCoverage('other',{role:'Maestro o contratista',radius:'national'})
+ assert.equal((await s.coverage('provider','Profesional')).radius,50)
+ assert.equal((await s.coverage('other','Maestro o contratista')).radius,'national')
+ assert.equal((await s.browse('client',{role:'Cliente'})).cards[0].coverageRadius,50)
+ assert.equal((await s.favorites('client','Cliente')).cards[0].coverageRadius,50)
+})
