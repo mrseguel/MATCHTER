@@ -93,3 +93,9 @@
 .sw-real .sw-real-filters input[type=range]{width:100%;accent-color:var(--o);padding:0;min-height:24px;cursor:pointer}
 .sw-real .sw-distance-credits{font-size:10px;line-height:1.5}
 .sw-distance-credits a{color:var(--tx);text-decoration:underline}
+
+/* Keep the three approved customer sections visible in all themes and viewport sizes. */
+.mt-functional-shell .sw-real .sw-section-tabs{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:relative;inset:auto;overflow:visible;flex:0 0 auto;width:100%;min-width:0;box-sizing:border-box}
+.mt-functional-shell .sw-real .sw-section-tabs>.sw-section-tab{display:flex!important;visibility:visible!important;opacity:1!important;position:relative;inset:auto;min-width:0;width:100%;justify-content:center;align-items:center;white-space:nowrap;min-height:38px;transform:none;clip-path:none;text-indent:0;overflow:visible;font-size:12px;font-weight:600;color:var(--mut,#536273)}
+.mt-functional-shell .sw-real .sw-section-tabs>.sw-section-tab.active{background:var(--card,#fff);color:var(--tx,#13202d);box-shadow:0 1px 4px #00000016}
+[data-matchter-theme=dark] .mt-functional-shell .sw-real .sw-section-tabs>.sw-section-tab.active{background:#34495c;color:var(--tx,#fff)}
