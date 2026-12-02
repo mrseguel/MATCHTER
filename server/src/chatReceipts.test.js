@@ -63,14 +63,18 @@ test('chat reports require an accepted Match, valid reason and a message belongi
  const db={query:async(sql,p)=>{
   if(sql.startsWith('SELECT p.id,p.role'))return {rows:[{id:p[1],role:'Cliente'}]}
   if(sql.startsWith('SELECT id FROM matchter.swipe_requests'))return {rows:p[0]===rid&&[a,b].includes(p[1])?[{id:rid}]:[]}
-  if(sql.startsWith('INSERT INTO matchter.swipe_chat_reports')){assert.match(sql,/m.request_id=r.id/);return {rows:p[2]===null||p[2]===mid?[{id:mid,createdAt:'2026-12-02T10:00:00Z'}]:[]}}
+  if(sql.startsWith('INSERT INTO matchter.swipe_chat_reports')){assert.match(sql,/m.request_id=r.id/);assert.ok(sql.includes('m.sender_profile_id<>$2'));assert.ok(sql.includes('requested_action'));assert.equal(p[5],'warning');return {rows:p[2]===null||(p[2]===mid&&p[1]===b)?[{id:mid,createdAt:'2026-12-02T10:00:00Z'}]:[]}}
   throw Error('Unexpected SQL '+sql)
  }}
  const s=createMessagesService({db,verifyIdentity:async h=>({issuer:'test',subject:h})})
- const q={role:'Cliente',requestId:rid,reason:'harassment',details:'Conducta reiterada'}
+ const q={role:'Cliente',requestId:rid,reason:'harassment',details:'Conducta reiterada',requestedAction:'warning'}
  assert.ok((await s.reportChat(a,q)).report.id)
  assert.ok((await s.reportChat(b,{...q,messageId:mid})).report.id)
  await assert.rejects(()=>s.reportChat(c,q),e=>e.status===404)
  await assert.rejects(()=>s.reportChat(a,{...q,reason:'invalid'}),e=>e.status===400)
  await assert.rejects(()=>s.reportChat(a,{...q,messageId:c}),e=>e.status===404)
+ await assert.rejects(()=>s.reportChat(a,{...q,messageId:mid}),e=>e.status===404)
+ await assert.rejects(()=>s.reportChat(a,{...q,requestedAction:'invalid'}),e=>e.status===400)
+ await assert.rejects(()=>s.reportChat(a,{...q,requestedAction:undefined}),e=>e.status===400)
+ await assert.rejects(()=>s.reportChat(a,{...q,requestedAction:'other',details:''}),e=>e.status===400)
 })
