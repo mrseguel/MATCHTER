@@ -1,7 +1,7 @@
 import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
 import React,{useEffect,useRef,useState} from 'react'
-import {Play,BriefcaseBusiness} from 'lucide-react'
-import {Messages,Chat,Overlay} from '../../approved/visual.js'
+import {Play,BriefcaseBusiness,MessagesSquare,UserRound,ChevronRight} from 'lucide-react'
+import {Chat,Overlay} from '../../approved/visual.js'
 import {messagesRequest} from './messagesApi.js'
 import '../projects/myProjects.css'
 import './messageSources.css'
@@ -67,17 +67,20 @@ export function Thread({client,role,thread,onBack}){
 }
 export function RealMessages({client,role,initialRequestId,onBack,embedded=false,onThreadChange}){
  const [threads,setThreads]=useState([]),[active,setActive]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState('')
- const [source,setSource]=useState('matches')
+ const [source,setSource]=useState('all')
  const first=useRef(initialRequestId),alive=useRef(true)
  async function load(){setBusy(true);setError('');try{const data=await messagesRequest(client,'',role);if(!Array.isArray(data.threads))throw Error('Conversaciones no válidas');if(!alive.current)return;setThreads(data.threads);if(first.current){const t=data.threads.find(x=>x.id===first.current);first.current=null;if(t)setActive(t);else setError('Conversación no disponible')}}catch(e){if(alive.current)setError(e.message)}finally{if(alive.current)setBusy(false)}}
  useEffect(()=>{alive.current=true;load();return()=>{alive.current=false}},[client,role])
  useEffect(()=>{onThreadChange?.(!!active);return()=>onThreadChange?.(false)},[active,onThreadChange])
  if(active)return <Thread key={active.id} client={client} role={role} thread={active} onBack={()=>{if(!embedded&&initialRequestId){onBack();return}setActive(null);load()}}/>
- const jobs=threads.map(t=>({id:t.id,pid:t.id})),pros=threads.map(t=>({id:t.id,name:t.peerName,e:'👤',c:'#e6e9ef'})),chats=Object.fromEntries(threads.map(t=>[t.id,t.lastMessage?[{t:t.lastMessage}]:[]]))
+ // The existing authenticated endpoint reads only accepted swipe_requests.
+ // Never attribute a thread to Play or Works until their own authenticated services are integrated.
  const sources=[['matches','Matches'],['play','Play'],['works','Works']]
+ const visible=source==='all'||source==='matches'?threads:[]
  const list=<div className="mt-message-list">
   <div className="mp-filter mt-message-sources" role="group" aria-label="Origen de los mensajes">{sources.map(([id,label])=><button key={id} type="button" className={source===id?'active':''} aria-pressed={source===id} onClick={()=>setSource(id)}>{label}</button>)}</div>
-  {source==='matches'?<><div className="row sp mt-message-refresh"><span className="mut">Conversaciones</span><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>{error&&<p role="alert" style={{color:'#a02222'}}>{error}</p>}{busy?<p className="mut" role="status">Cargando conversaciones…</p>:<Messages jobs={jobs} pros={pros} chats={chats} real={true} setView={v=>setActive(threads.find(t=>t.id===v.id)||null)}/>}</>:<div className="mt-message-source-empty"><span className="mt-source-icon" aria-hidden="true">{source==='play'?<Play size={26}/>:<BriefcaseBusiness size={26}/>}</span><b>{source==='play'?'Mensajes de Play':'Mensajes de Works'}</b><p>Las conversaciones de {source==='play'?'Play':'Works'} estarán disponibles cuando se complete la integración de este módulo.</p></div>}
+  <button type="button" className={'mt-all-messages'+(source==='all'?' active':'')} aria-pressed={source==='all'} onClick={()=>setSource('all')}><MessagesSquare size={20}/><span>Todos los mensajes</span><ChevronRight size={16}/></button>
+  {source==='all'||source==='matches'?<><div className="row sp mt-message-refresh"><span className="mut">Conversaciones</span><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>{error&&<p role="alert" style={{color:'#a02222'}}>{error}</p>}{busy?<p className="mut" role="status">Cargando conversaciones…</p>:visible.length?<div className="mt-inbox-rows">{visible.map(t=><button type="button" className="card row mt-inbox-thread" key={t.id} onClick={()=>setActive(t)}><span className="mt-inbox-avatar" aria-hidden="true"><UserRound size={23}/></span><span className="mt-inbox-copy"><span className="mt-inbox-name"><b>{t.peerName}</b>{source==='all'&&<span className="mt-inbox-origin">Matches</span>}</span><span className="mut mt-inbox-preview">{t.lastMessage||'Inicia la conversación'}</span></span><ChevronRight size={17} className="mt-inbox-arrow"/></button>)}</div>:!error&&<div className="mt-message-source-empty"><span className="mt-source-icon"><MessagesSquare size={26}/></span><b>No tienes conversaciones</b><p>Cuando se acepte una solicitud, tu conversación aparecerá aquí.</p></div>}</>:<div className="mt-message-source-empty"><span className="mt-source-icon" aria-hidden="true">{source==='play'?<Play size={26}/>:<BriefcaseBusiness size={26}/>}</span><b>{source==='play'?'Mensajes de Play':'Mensajes de Works'}</b><p>Las conversaciones de {source==='play'?'Play':'Works'} estarán disponibles cuando se complete la integración de este módulo.</p></div>}
  </div>
  return embedded?list:<Overlay title="Mensajes" onBack={onBack}>{list}</Overlay>
 }
