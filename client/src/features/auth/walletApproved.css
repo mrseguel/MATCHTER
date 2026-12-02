@@ -60,3 +60,19 @@
 .mt-functional-shell .mai-card .mw-approved .mw-approved-card{background:#13202d;color:white}
 .mt-functional-shell .mai-card .mw-approved .mw-protected-open{background:white;color:#13202d}
 .mt-functional-shell .mai-card .mw-approved .mw-primary{background:#ff5a00;color:white}
+
+/* Refined introductory header, using the same approved Wallet palette. */
+.mw-approved .mw-approved-intro{position:relative;isolation:isolate;overflow:hidden;align-items:center;gap:12px;padding:19px 15px 21px;background:linear-gradient(125deg,#f5f7fa 0%,#eef2f6 100%);border:1px solid var(--mw-line);border-radius:17px}
+.mw-approved .mw-approved-intro:before{content:"";position:absolute;z-index:-1;width:140px;height:140px;right:-45px;top:-48px;border-radius:50%;border:22px solid #13202d08}
+.mw-approved .mw-approved-intro:after{content:"";position:absolute;bottom:0;left:15px;right:15px;height:2px;background:linear-gradient(90deg,#ff5a00 0%,#ff5a00 17%,#ff5a0033 55%,transparent 100%);border-radius:2px}
+.mw-approved .mw-intro-copy{flex:1;min-width:0;display:grid;gap:7px}
+.mw-approved .mw-intro-eyebrow{display:flex;align-items:center;gap:6px;color:var(--mw-ink);font-size:9px;font-weight:750;letter-spacing:1.15px;line-height:1.4}
+.mw-approved .mw-intro-eyebrow span{width:6px;height:6px;border-radius:50%;background:#ff5a00;flex-shrink:0}
+.mw-approved .mw-approved-intro h2{font-size:clamp(20px,5.7vw,24px);line-height:1.18;letter-spacing:-.65px;margin:0;color:var(--mw-ink)}
+.mw-approved .mw-intro-copy p{font-size:12px;line-height:1.55;color:var(--mut);margin:0}
+.mw-approved .mw-approved-intro-icon{width:57px;height:57px;flex:0 0 57px;background:linear-gradient(145deg,#293f55,#13202d);color:#fff;border:1px solid #ffffff1a;border-radius:16px;box-shadow:0 5px 12px #13202d20;position:relative}
+.mw-approved .mw-approved-intro-icon:after{content:"";position:absolute;width:9px;height:9px;right:6px;top:6px;border-radius:50%;background:#ff5a00;box-shadow:0 0 0 3px #ff5a0020}
+[data-matchter-theme=dark] .mw-approved .mw-approved-intro{background:linear-gradient(125deg,#202d3a,#293f55);border-color:#36495c}
+[data-matchter-theme=dark] .mw-approved .mw-approved-intro:before{border-color:#ffffff08}
+[data-matchter-theme=dark] .mw-approved .mw-approved-intro-icon{box-shadow:none;border-color:#ffffff22}
+@media(max-width:350px){.mw-approved .mw-approved-intro{padding:15px 12px 18px;gap:8px}.mw-approved .mw-approved-intro-icon{width:46px;height:46px;flex-basis:46px}.mw-approved .mw-approved-intro-icon svg{width:24px}}
