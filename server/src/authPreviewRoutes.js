@@ -92,6 +92,8 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.post('/profiles/details',handle((svc,req)=>svc.details.save(req.get('authorization'),req.body)))
   router.get('/swipe/public-projects',handle((s,r)=>s.swipe.publicProjects(r.get('authorization'),r.query.role)))
   router.post('/swipe/public-projects',handle((s,r)=>s.swipe.publishProject(r.get('authorization'),r.body)))
+  router.post('/swipe/select-project',handle((s,r)=>s.swipe.selectProject(r.get('authorization'),r.body)))
+  router.post('/swipe/edit-project',handle((s,r)=>s.swipe.editProject(r.get('authorization'),r.body)))
   router.post('/swipe/close-project',handle((s,r)=>s.swipe.closeProject(r.get('authorization'),r.body)))
   router.get('/swipe/project-cards',handle((s,r)=>s.swipe.projectCards(r.get('authorization'),r.query)))
   router.get('/swipe/project-favorites',handle((s,r)=>s.swipe.projectCards(r.get('authorization'),r.query,true)))
