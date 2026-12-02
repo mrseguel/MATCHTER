@@ -137,15 +137,16 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async changeChatPrivacy(header,body){const a=await actor(header,body?.role);if(Object.keys(body).some(k=>!['role','enabled'].includes(k))||typeof body.enabled!=='boolean')throw new AuthError(400,'Configuración no válida');await db.query('INSERT INTO matchter.swipe_chat_privacy(profile_id,read_enabled) VALUES($1,$2) ON CONFLICT(profile_id) DO UPDATE SET read_enabled=EXCLUDED.read_enabled',[a.id,body.enabled]);return {enabled:body.enabled}},
   async reportChat(header,body){
    const a=await actor(header,body?.role)
-   if(Object.keys(body).some(k=>!['role','requestId','messageId','reason','details'].includes(k)))throw new AuthError(400,'Denuncia no válida')
+   if(Object.keys(body).some(k=>!['role','requestId','messageId','reason','details','requestedAction'].includes(k)))throw new AuthError(400,'Denuncia no válida')
    const rid=await match(a,body.requestId),mid=body.messageId==null?null:id(body.messageId)
    const reasons=['harassment','threats','verbal_abuse','discrimination','sexual_harassment','fraud','privacy','spam','inappropriate_content','other']
+   const actions=['warning','block','formal_channel','account_review','record_only','review','other']
    const details=typeof body.details==='string'?body.details.trim():''
-   if(!reasons.includes(body.reason)||details.length>2000||(body.reason==='other'&&!details))throw new AuthError(400,'Selecciona un motivo y agrega detalles si corresponde')
-   const row=(await db.query(`INSERT INTO matchter.swipe_chat_reports(request_id,reporter_profile_id,message_id,reason,details)
-    SELECT r.id,$2,$3::uuid,$4,$5 FROM matchter.swipe_requests r WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
-     AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM matchter.swipe_messages m WHERE m.id=$3 AND m.request_id=r.id))
-    RETURNING id,created_at AS "createdAt"`,[rid,a.id,mid,body.reason,details])).rows[0]
+   if(!reasons.includes(body.reason)||!actions.includes(body.requestedAction)||details.length>2000||((body.reason==='other'||body.requestedAction==='other')&&!details))throw new AuthError(400,'Selecciona el motivo, la medida solicitada y agrega detalles si corresponde')
+   const row=(await db.query(`INSERT INTO matchter.swipe_chat_reports(request_id,reporter_profile_id,message_id,reason,details,requested_action)
+    SELECT r.id,$2,$3::uuid,$4,$5,$6 FROM matchter.swipe_requests r WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
+     AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM matchter.swipe_messages m WHERE m.id=$3 AND m.request_id=r.id AND m.sender_profile_id<>$2))
+    RETURNING id,created_at AS "createdAt"`,[rid,a.id,mid,body.reason,details,body.requestedAction])).rows[0]
    if(!row)throw new AuthError(404,'Mensaje o conversación no disponible')
    return {report:row}
   },
