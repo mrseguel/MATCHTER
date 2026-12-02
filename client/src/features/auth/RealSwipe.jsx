@@ -13,9 +13,9 @@ const modes=['Maestro o contratista','Profesional','Empresa']
 const money=n=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n)
 const statusLabel={pending:'Pendiente',accepted:'Match',rejected:'Rechazada'}
 const emptyCard=()=>({displayName:'',city:'',specialty:'',bio:'',workMode:''})
-export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,favoritesOnly=false}){
+export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,favoritesOnly=false,requestsOnly=false}){
  const customer=role==='Cliente'
- const [tab,setTab]=useState(favoritesOnly?'favorites':customer?'discover':'inbox')
+ const [tab,setTab]=useState(favoritesOnly?'favorites':requestsOnly?'inbox':customer?'discover':'inbox')
  const [cards,setCards]=useState([]),[passed,setPassed]=useState([]),[filters,setFilters]=useState({search:'',city:'',kind:''}),[applied,setApplied]=useState({search:'',city:'',kind:''}),[requests,setRequests]=useState([]),[card,setCard]=useState(emptyCard),[published,setPublished]=useState(false),[consent,setConsent]=useState(false),[invite,setInvite]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ready,setReady]=useState(false),[version,setVersion]=useState(0)
  const lock=useRef(false),favoriteTab=useRef(null),mounted=useRef(true),animation=useRef(null)
  const [passHistory,setPassHistory]=useState([]),[requestFilter,setRequestFilter]=useState('pending')
@@ -72,9 +72,9 @@ export function RealSwipe({client,role,onOpenMessages,headerLeft,headerRight,fav
  const detailCard=details?cards.find(c=>c.id===details.id):null
  useEffect(()=>{if(details&&!detailCard)setDetails(null)},[details,detailCard])
  return <section className="sw-real" aria-label="SWIPE real">
- {customer&&!favoritesOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Volver al perfil anterior" title="Volver al perfil anterior" disabled={busy||tab!=='discover'||!passHistory.length} onClick={undoPass}><Undo2 size={25}/></button>,headerLeft)}
- {customer&&!favoritesOnly&&headerRight&&createPortal(<button type="button" className="sw-header-control" aria-label="Filtros de búsqueda" title="Filtros" aria-expanded={filterOpen} disabled={busy} onClick={()=>{if(tab!=='discover'){navigate('discover');setFilterOpen(true)}else setFilterOpen(v=>!v)}}><SlidersHorizontal size={22}/></button>,headerRight)}
- {!favoritesOnly&&<nav className="mp-filter sw-real-tabs" aria-label="Secciones SWIPE">{(customer?[['discover','Explorar'],['favorites','Favoritos'],['inbox','Solicitudes']]:[['inbox','Solicitudes'],['publish','Mi tarjeta']]).map(([k,l])=><button ref={k==='favorites'?favoriteTab:null} type="button" key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?'active':''} onClick={()=>navigate(k)}>{l}</button>)}</nav>}
+ {customer&&!favoritesOnly&&!requestsOnly&&headerLeft&&createPortal(<button type="button" className="sw-header-control" aria-label="Volver al perfil anterior" title="Volver al perfil anterior" disabled={busy||tab!=='discover'||!passHistory.length} onClick={undoPass}><Undo2 size={25}/></button>,headerLeft)}
+ {customer&&!favoritesOnly&&!requestsOnly&&headerRight&&createPortal(<button type="button" className="sw-header-control" aria-label="Filtros de búsqueda" title="Filtros" aria-expanded={filterOpen} disabled={busy} onClick={()=>{if(tab!=='discover'){navigate('discover');setFilterOpen(true)}else setFilterOpen(v=>!v)}}><SlidersHorizontal size={22}/></button>,headerRight)}
+ {!favoritesOnly&&!requestsOnly&&<nav className="mp-filter sw-real-tabs" aria-label="Secciones SWIPE">{(customer?[['discover','Explorar'],['favorites','Favoritos'],['inbox','Solicitudes']]:[['inbox','Solicitudes'],['publish','Mi tarjeta']]).map(([k,l])=><button ref={k==='favorites'?favoriteTab:null} type="button" key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?'active':''} onClick={()=>navigate(k)}>{l}</button>)}</nav>}
  {favoritesOnly&&<div className="row sp"><b>Perfiles guardados</b><button type="button" className="chip" disabled={busy} onClick={refresh}><RefreshCw size={16}/></button></div>}
  {error&&<p className="mai-error" role="alert">{error}</p>}{notice&&<p className="mai-notice" role="status">{notice}</p>}
  {tab==='discover'?<>
