@@ -62,12 +62,13 @@ export function Thread({client,role,thread,onBack}){
  const combined=merge(items,workflow?.events||[]).map(display)
  return <>{error&&<p className="mt-real-chat-error" role="alert">{error}</p>}{coordinationError&&<p className="mt-real-chat-error" role="alert">{coordinationError} <button className="chip" onClick={refreshCoordination}>Reintentar</button></p>}<Chat p={p} job={job} actor={actor} msgs={combined} send={send} onBack={onBack} real={true} onRefresh={()=>{load(false);refreshWorkflow();refreshCoordination()}} onOlder={()=>load(true)} hasMore={hasMore} loading={busy}/></>
 }
-export function RealMessages({client,role,initialRequestId,onBack}){
+export function RealMessages({client,role,initialRequestId,onBack,embedded=false}){
  const [threads,setThreads]=useState([]),[active,setActive]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState('')
  const first=useRef(initialRequestId),alive=useRef(true)
  async function load(){setBusy(true);setError('');try{const data=await messagesRequest(client,'',role);if(!Array.isArray(data.threads))throw Error('Conversaciones no válidas');if(!alive.current)return;setThreads(data.threads);if(first.current){const t=data.threads.find(x=>x.id===first.current);first.current=null;if(t)setActive(t);else setError('Conversación no disponible')}}catch(e){if(alive.current)setError(e.message)}finally{if(alive.current)setBusy(false)}}
  useEffect(()=>{alive.current=true;load();return()=>{alive.current=false}},[client,role])
- if(active)return <Thread key={active.id} client={client} role={role} thread={active} onBack={()=>{setActive(null);load()}}/>
+ if(active)return <Thread key={active.id} client={client} role={role} thread={active} onBack={()=>{if(!embedded&&initialRequestId){onBack();return}setActive(null);load()}}/>
  const jobs=threads.map(t=>({id:t.id,pid:t.id})),pros=threads.map(t=>({id:t.id,name:t.peerName,e:'👤',c:'#e6e9ef'})),chats=Object.fromEntries(threads.map(t=>[t.id,t.lastMessage?[{t:t.lastMessage}]:[]]))
- return <Overlay title="Mensajes" onBack={onBack}><div className="row sp"><span className="mut">Conversaciones reales</span><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>{error&&<p role="alert" style={{color:'#a02222'}}>{error}</p>}{busy?<p className="mut" role="status">Cargando conversaciones…</p>:<Messages jobs={jobs} pros={pros} chats={chats} real={true} setView={v=>setActive(threads.find(t=>t.id===v.id)||null)}/>}</Overlay>
+ const list=<div className="mt-message-list"><div className="row sp"><span className="mut">Conversaciones reales</span><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>{error&&<p role="alert" style={{color:'#a02222'}}>{error}</p>}{busy?<p className="mut" role="status">Cargando conversaciones…</p>:<Messages jobs={jobs} pros={pros} chats={chats} real={true} setView={v=>setActive(threads.find(t=>t.id===v.id)||null)}/>}</div>
+ return embedded?list:<Overlay title="Mensajes" onBack={onBack}>{list}</Overlay>
 }
