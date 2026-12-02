@@ -6,8 +6,8 @@
 .mt-functional-shell .sw-live-tools .chip,.mt-functional-shell .sw-live-more{width:auto;margin:0;background:var(--card);color:var(--tx);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 10px}
 .mt-functional-shell .sw-real-tabs button{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:20px;min-width:0}
 .mt-functional-shell .sw-real-tabs button.on{background:var(--o);color:#fff;border-color:var(--o)}
-.sw-real .sw-live-deck{height:clamp(400px,calc(100dvh - 245px),620px);min-height:400px;margin:8px 0;position:relative;isolation:isolate}
-.sw-real .sw-live-favorite{position:relative;height:430px;margin-bottom:14px;isolation:isolate}
+.sw-real .sw-live-deck{display:flex;flex-direction:column;flex:1 0 auto;min-height:0;height:auto;margin:0;position:relative;isolation:isolate}
+.sw-real .sw-live-favorite{position:relative;height:auto;margin-bottom:14px;isolation:isolate}
 .sw-real .sw-live-card{border:1px solid var(--line);background:var(--card)}
 .sw-live-card .sw-live-hero{background:linear-gradient(150deg,#dbe4ed,#7e91a6);min-height:124px;color:#31465e}
 .sw-live-placeholder{display:grid;justify-items:center;gap:5px;margin-bottom:35px}
@@ -41,3 +41,21 @@
 .sw-real .sw-real-request,.sw-real .sw-real-form{background:var(--card);color:var(--tx);border-color:var(--line)}
 .sw-real .sw-real-empty{color:var(--mut);border-color:var(--line)}
 @media(max-height:700px){.sw-live-actions .act>button,.mt-functional-shell .sw-live-actions .act>button{width:54px;height:54px}.sw-live-actions .act.big>button,.mt-functional-shell .sw-live-actions .act.big>button{width:66px;height:66px}}
+
+/* Fill the real space between the approved header and bottom navigation.
+   Do not rely on the device viewport: the auth shell may be inside a desktop frame. */
+.mt-functional-shell>.mt-functional-scroll:has(.sw-live-deck){padding-bottom:6px}
+.mt-functional-scroll>.mt-profile-card:has(.sw-live-deck){min-height:100%;display:flex;flex-direction:column}
+.sw-real:has(.sw-live-deck){display:flex;flex-direction:column;flex:1 0 auto;gap:0;min-height:0}
+.sw-real:has(.sw-live-deck) .sw-real-hint{margin:0 0 8px;line-height:1.4}
+.sw-real .sw-live-deck>.sw-live-card,.sw-real .sw-live-favorite>.sw-live-card{position:relative;inset:auto;display:flex;flex-direction:column;flex:1 0 auto;min-width:0;min-height:0;height:auto}
+.sw-real .sw-live-card>.sw-live-hero{flex:1 0 190px;height:auto;min-height:190px}
+.sw-real .sw-live-favorite>.sw-live-card>.sw-live-hero{flex:0 0 190px}
+.sw-real .sw-live-card>.inf{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:7px;padding:12px 14px 10px}
+.sw-live-about{display:grid;gap:5px;padding:11px 0 8px;border-top:1px solid var(--line)}
+.sw-live-about strong{font-size:13px;color:var(--tx)}
+.sw-live-card .sw-live-about .sw-live-bio{display:block;overflow:visible;white-space:pre-wrap;font-size:13px;line-height:1.48;overflow-wrap:anywhere;margin:0;color:var(--tx)}
+.sw-live-mode{font-size:11px;color:var(--mut)}
+.sw-real .sw-live-card .sw-live-actions{margin:3px 0 5px}
+.sw-real .sw-live-card .sw-live-portfolio{margin:0;min-height:44px}
+@media(max-height:700px){.sw-real .sw-live-card>.sw-live-hero{flex-basis:155px;min-height:155px}.sw-real .sw-live-card>.inf{padding:9px 12px;gap:5px}.sw-live-about{padding:7px 0 4px}}
