@@ -185,3 +185,12 @@
 .sw-real .sw-live-card .sw-live-actions:not(:has(.sw-pass)){grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-height:700px){.sw-real .sw-live-card>.sw-live-hero{flex-basis:183px;min-height:183px}.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:197px;min-height:197px}.sw-real .sw-live-card>.inf{padding:7px 12px 8px}}
 @media(max-width:350px){.sw-live-identity>.sw-live-modality-row{gap:4px}.sw-live-modality-row>.sw-live-modality{font-size:11px}.sw-live-modality-row .sw-live-reputation-empty{max-width:68px}.sw-real .sw-live-card .sw-live-actions{gap:7px}.sw-real .sw-live-card .sw-live-actions .sw-pass>button,.sw-real .sw-live-card .sw-live-actions .sw-interest>button{width:min(84px,100%)}}
+
+/* A brief floating favorite confirmation never changes the deck's geometry. */
+.mt-functional-shell .sw-real .sw-favorite-toast{position:absolute;top:42px;left:50%;transform:translateX(-50%);z-index:30;max-width:calc(100% - 16px);width:max-content;box-sizing:border-box;padding:6px 11px;border-radius:9px;background:#193650;color:#fff;font-size:11px;font-weight:600;line-height:1.25;box-shadow:0 3px 12px #13202d33;pointer-events:none;text-align:center}
+.mt-functional-shell .sw-real:has(.sw-live-deck) .sw-real-hint{font-size:10px!important;line-height:1.25;margin:0 0 3px;white-space:nowrap;letter-spacing:-.1px;text-align:center;min-width:0}
+.mt-functional-shell .sw-real:has(.sw-live-deck) .sw-project-selector,.mt-functional-shell .sw-real:has(.sw-live-deck)>button.sw-compact-project{margin-bottom:3px}
+.sw-real .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:234px;min-height:234px}
+.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:248px;min-height:248px}
+@media(max-height:700px){.sw-real .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:199px;min-height:199px}.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:213px;min-height:213px}}
+@media(max-width:350px){.mt-functional-shell .sw-real:has(.sw-live-deck) .sw-real-hint{font-size:9px!important;letter-spacing:-.15px}}
