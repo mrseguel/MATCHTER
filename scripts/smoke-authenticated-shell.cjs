@@ -2,11 +2,11 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom'),{buildSync}=require('esbuild');
 (async()=>{
  const output=path.resolve('scripts/.shell-smoke-bundle.cjs');
- buildSync({stdin:{contents:"export {ProfileSwitchPanel} from './client/src/features/auth/ProfileSwitch.jsx'",resolveDir:process.cwd(),loader:'jsx'},bundle:true,platform:'node',format:'cjs',loader:{'.css':'empty','.js':'jsx','.webp':'dataurl','.png':'dataurl','.svg':'dataurl'},external:['react','react-dom','react-dom/client','react/jsx-runtime'],outfile:output,logLevel:'silent'});
+ buildSync({stdin:{contents:"export {ProfileSwitchPanel} from './client/src/features/auth/ProfileSwitch.jsx'; export {ProfileRating,ReputationPage,summarizeReviews} from './client/src/features/auth/ProfileReputation.jsx'",resolveDir:process.cwd(),loader:'jsx'},bundle:true,platform:'node',format:'cjs',loader:{'.css':'empty','.js':'jsx','.webp':'dataurl','.png':'dataurl','.svg':'dataurl'},external:['react','react-dom','react-dom/client','react/jsx-runtime'],outfile:output,logLevel:'silent'});
  const dom=new JSDOM('<div id="root"></div>',{url:'https://matchter.example.invalid/',pretendToBeVisual:true});
  global.window=dom.window;global.document=dom.window.document;global.FormData=dom.window.FormData;global.sessionStorage=dom.window.sessionStorage;global.localStorage=dom.window.localStorage;global.IS_REACT_ACT_ENVIRONMENT=true;
  window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});window.HTMLElement.prototype.scrollIntoView=()=>{};
- const React=require('react'),{createRoot}=require('react-dom/client'),{ProfileSwitchPanel}=require(output),{act}=React;
+ const React=require('react'),{createRoot}=require('react-dom/client'),{ProfileSwitchPanel,ProfileRating,ReputationPage,summarizeReviews}=require(output),{act}=React;
  global.fetch=async(url)=>{
   const p=new URL(url,'https://matchter.example.invalid').pathname;let data={},ok=true;
   if(p.endsWith('/config'))data={walletHistoryEnabled:true,myProjectsEnabled:true}
@@ -37,6 +37,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await click(profileAction('Mi perfil público'));assert.match(document.querySelector('.cp-root').textContent,/no publicado/);assert.doesNotMatch(document.querySelector('.cp-root').textContent,/qa@example.invalid/);await click(back());
  await click(profileAction('Mis solicitudes'));assert.equal(header().querySelector('.logo small').textContent,'Mis solicitudes');assert.ok(document.querySelector('.sw-request-filters'));assert.equal(document.querySelector('.sw-real-tabs'),null);await click(back());
  await click(document.querySelector('.cp-switch'));assert.ok(document.querySelector('.mt-profile-menu'));assert.equal(document.querySelectorAll('.mt-profile-menu button').length,4);await click(document.querySelector('.cp-switch'));
+ const rating=document.querySelector('.cp-identity-row .pr-rating');assert.ok(rating);assert.equal(rating.querySelector('.pr-score').textContent,'—/5');assert.equal(rating.querySelectorAll('.pr-stars g').length,5);assert.match(rating.textContent,/Sin datos aún/);
+ await click(rating);assert.equal(header().querySelector('.logo small').textContent,'Calificaciones');assert.ok(document.querySelector('.pr-summary'));assert.match(document.querySelector('.pr-role').textContent,/Cliente/);assert.match(document.querySelector('.pr-review').textContent,/Reputación en integración/);assert.equal(document.querySelectorAll('.pr-bar-row').length,5);assert.ok(back());await click(back());primary('Mi perfil');
  console.log('MATCHTER_CLIENT_PROFILE_CAMERA_PRIVACY_FIXTURE_OK');
  await click(tab('Mensajes'));primary('Mensajes');assert.ok(document.querySelector('.mt-message-list'));assert.equal(document.querySelector('.ov'),null);
  const sources=()=>Array.from(document.querySelectorAll('.mt-message-sources button'));
@@ -58,5 +60,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await click(Array.from(document.querySelectorAll('.mt-functional-shortcuts button')).find(b=>b.textContent.includes('Wallet')));assert.ok(back());assert.equal(nav(),null);assert.equal(header().querySelector('.logo small').textContent,'Wallet');
  await click(back());primary('Mi perfil');
  console.log('MATCHTER_PRIMARY_NAV_HEADER_THEME_FIXTURE_OK');
+ const fixture=Array.from({length:25},(_,i)=>({id:'fixture-'+i,score:i<20?5:4,comment:'Comentario de prueba '+i,createdAt:'2026-01-'+String(i+1).padStart(2,'0')}));
+ assert.equal(summarizeReviews(fixture).average,4.8);assert.equal(summarizeReviews([]).count,0);assert.equal(summarizeReviews(null).count,null);
+ await act(async()=>{root.render(React.createElement(ProfileRating,{reviews:fixture}));await wait()});assert.equal(document.querySelector('.pr-score').textContent,'4,8/5');assert.match(document.querySelector('.pr-count').textContent,/25 calificaciones/);const rects=[...document.querySelectorAll('.pr-stars clipPath rect')];assert.equal(rects.length,5);assert.equal(Number(rects[0].getAttribute('width')),19.2);assert.ok(Math.abs(Number(rects[4].getAttribute('width'))-15.36)<0.0001);
+ await act(async()=>{root.render(React.createElement(ReputationPage,{role:'Profesional',reviews:fixture}));await wait()});assert.equal(document.querySelectorAll('.pr-review').length,25);assert.match(document.querySelector('.pr-role').textContent,/Profesional/);await click(Array.from(document.querySelectorAll('.pr-filters button')).find(b=>b.textContent==='Menores'));assert.match(document.querySelector('.pr-review p').textContent,/Comentario de prueba 24/);
+ console.log('MATCHTER_PROFILE_RATING_HORIZONTAL_FIXTURE_OK');
  }finally{await act(async()=>root.unmount());dom.window.close();fs.rmSync(output,{force:true})}
 })().catch(e=>{console.error(e.stack);process.exit(1)});
