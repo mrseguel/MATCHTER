@@ -47,8 +47,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
   }
  }
  return <section className="mp-root">
- {!p?<><header className="mp-header"><div><h2>Mis proyectos</h2><p>Gestiona tus obras y su documentación.</p></div><FolderOpen size={28} color="var(--mp-navy-ink)"/></header>
- {renderPublicHeader?.()}
+ {!p?<>{renderPublicHeader?renderPublicHeader():<header className="mp-header"><div><h2>Mis proyectos</h2><p>Gestiona tus obras y su documentación.</p></div><FolderOpen size={28} color="var(--mp-navy-ink)"/></header>}
  <div className="mp-stats">{[[projects.length,'Proyectos'],[projects.filter(x=>x.state==='En ejecución').length,'En ejecución'],[projects.filter(x=>x.final).length,'Finalizados']].map(([n,label])=><div key={label}><b>{n}</b><small>{label}</small></div>)}</div>
  {real&&hasMore&&<small>Contadores de proyectos cargados. Carga más para consultar el historial completo.</small>}
  <div className="mp-filter" role="group" aria-label="Filtrar proyectos">{['Todos','En ejecución','Finalizado'].map(v=><button key={v} type="button" aria-pressed={filter===v} className={filter===v?'active':''} onClick={()=>setFilter(v)}>{v==='Finalizado'?'Finalizados':v}</button>)}</div>
