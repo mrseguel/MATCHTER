@@ -1,5 +1,5 @@
 /* Approved MATCHTER Wallet — isolated from checkout and other screens. */
-.mw-approved{--mw-ink:var(--tx,#13202d);--mw-surface:#f5f7fa;--mw-line:var(--line,#e3e8ef);--mw-orange:#ff5a00;max-width:390px;padding:4px 4px 18px;gap:16px;color:var(--mw-ink)}
+.mw-approved{--mw-ink:var(--tx,#13202d);--mw-surface:#f5f7fa;--mw-line:var(--line,#e3e8ef);--mw-orange:#ff5a00;width:100%;max-width:none;min-width:0;box-sizing:border-box;grid-template-columns:minmax(0,1fr);justify-items:stretch;margin:0;padding:2px 0 16px;gap:16px;color:var(--mw-ink)}
 [data-matchter-theme=dark] .mw-approved{--mw-surface:#202d3a;--mw-line:#36495c}
 .mw-approved .mw-approved-intro{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .mw-approved .mw-approved-intro h2{font-size:23px;margin:0 0 5px;color:var(--mw-ink)}
