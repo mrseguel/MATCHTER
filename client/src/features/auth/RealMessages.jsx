@@ -23,13 +23,13 @@ export function Thread({client,role,thread,onBack}){
  async function changeCoordination(payload){if(coordinationBusy.current)throw Error('Espera a que se complete la acción anterior');coordinationBusy.current=true;++coordinationSeq.current;try{const data=await messagesRequest(client,'coordination',role,{requestId:thread.id,...payload});if(alive.current){setCoordination(data);setCoordinationError('')}}catch(e){throw e}finally{coordinationBusy.current=false;refreshCoordination()}}
  const workflowSeq=useRef(0)
  async function refreshWorkflow(){const seq=++workflowSeq.current;try{const data=await messagesRequest(client,'workflow',role,undefined,{requestId:thread.id});if(alive.current&&seq===workflowSeq.current){setWorkflow(data);setWorkflowError('')}}catch(e){if(alive.current&&seq===workflowSeq.current)setWorkflowError(e.message)}}
- const receiptQueue=useRef({delivered:new Set(),read:new Set(),seen:new Set()}),receiptBusy=useRef(false)
+ const receiptQueue=useRef({delivered:new Set(),read:new Set(),seen:new Set(),deliveredSeen:new Set()}),receiptBusy=useRef(false)
  const loaded=useRef(false),inFlight=useRef(false),alive=useRef(true),retry=useRef(null),oldest=useRef(null),sending=useRef(false)
  async function flushReceipts(){
   const q=receiptQueue.current;if(receiptBusy.current||!alive.current||(!q.delivered.size&&!q.read.size))return
   const ids=[...new Set([...q.read,...q.delivered])].slice(0,100),read=ids.filter(id=>q.read.has(id)),delivered=ids.filter(id=>q.delivered.has(id))
   receiptBusy.current=true
-  try{await messagesRequest(client,'receipts',role,{requestId:thread.id,delivered,read});for(const id of delivered)q.delivered.delete(id);for(const id of read){q.read.delete(id);q.seen.add(id)}}catch{}finally{receiptBusy.current=false}
+  try{await messagesRequest(client,'receipts',role,{requestId:thread.id,delivered,read});for(const id of ids){q.delivered.delete(id);q.deliveredSeen.add(id)}for(const id of read){q.read.delete(id);q.seen.add(id)}}catch{}finally{receiptBusy.current=false}
  }
  function markRead(id){const q=receiptQueue.current;if(!q.seen.has(id)){q.read.add(id);flushReceipts()}}
  useEffect(()=>{alive.current=true;load(false);refreshWorkflow();refreshCoordination();const refresh=()=>{if(document.visibilityState!=='hidden'){load(false,true);refreshWorkflow();refreshCoordination()}};const timer=setInterval(refresh,8000),receiptTimer=setInterval(flushReceipts,2000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{alive.current=false;clearInterval(timer);clearInterval(receiptTimer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}},[thread.id,role,client])
@@ -42,7 +42,7 @@ export function Thread({client,role,thread,onBack}){
    if(!alive.current)return
    const first=data.messages[0]
    if(!loaded.current||older){setHasMore(data.hasMore===true);if(first)oldest.current=first.id}
-   setItems(prev=>merge(prev,data.messages));loaded.current=true;setError('');for(const m of data.messages)if(!m.me&&!receiptQueue.current.seen.has(m.id))receiptQueue.current.delivered.add(m.id);flushReceipts()
+   setItems(prev=>merge(prev,data.messages));loaded.current=true;setError('');for(const m of data.messages)if(!m.me&&!receiptQueue.current.deliveredSeen.has(m.id))receiptQueue.current.delivered.add(m.id);flushReceipts()
   }catch(e){if(alive.current)setError(e.message)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
  }
