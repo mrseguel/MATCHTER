@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Bookmark,Check,Heart,RefreshCw,Send,UserRound,X,MapPin,Hammer,Inbox,Eye,EyeOff,Filter} from 'lucide-react'
+import {RefreshCw,Inbox,EyeOff,Filter} from 'lucide-react'
 import {displayRole} from '../../profileRoles.js'
 import {ARAUCANIA_CITIES} from './araucaniaCities.js'
 import {swipeRequest} from './swipeApi.js'
@@ -13,14 +13,13 @@ const modes=['Maestro o contratista','Profesional','Empresa']
 const money=n=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n)
 const statusLabel={pending:'Pendiente',accepted:'Match',rejected:'Rechazada'}
 const emptyCard=()=>({displayName:'',city:'',specialty:'',bio:'',workMode:''})
-const modeLabel=v=>({Independiente:'Maestro independiente','Con equipo':'Maestro con equipo',Contratista:'Contratista'})[v]||v
 export function RealSwipe({client,role,onOpenMessages}){
  const customer=role==='Cliente'
  const [tab,setTab]=useState(customer?'discover':'inbox')
  const [cards,setCards]=useState([]),[passed,setPassed]=useState([]),[filters,setFilters]=useState({search:'',city:'',kind:''}),[applied,setApplied]=useState({search:'',city:'',kind:''}),[requests,setRequests]=useState([]),[card,setCard]=useState(emptyCard),[published,setPublished]=useState(false),[consent,setConsent]=useState(false),[invite,setInvite]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ready,setReady]=useState(false),[version,setVersion]=useState(0)
  const lock=useRef(false)
  const [details,setDetails]=useState(null),[filterOpen,setFilterOpen]=useState(false),[match,setMatch]=useState(null)
- const refresh=()=>setVersion(v=>v+1)
+ const refresh=()=>{if(!busy&&!lock.current){setDetails(null);setVersion(v=>v+1)}}
  const active=cards.find(c=>!passed.includes(c.id))
  useEffect(()=>{
   let alive=true
@@ -34,7 +33,7 @@ export function RealSwipe({client,role,onOpenMessages}){
   }).catch(e=>{if(alive)setError(e.message)}).finally(()=>{if(alive)setBusy(false)})
   return()=>{alive=false}
  },[client,role,tab,applied,version])
- function navigate(next){if(busy||lock.current)return;setDetails(null);setFilterOpen(false);setTab(next);setPassed([]);setInvite(null);setNotice('');setError('');setReady(false)}
+ function navigate(next){if(busy||lock.current||next===tab)return;setDetails(null);setFilterOpen(false);setTab(next);setPassed([]);setInvite(null);setNotice('');setError('');setReady(false)}
  async function run(fn){if(lock.current||busy)return false;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();return true}catch(e){setError(e.message);return false}finally{lock.current=false;setBusy(false)}}
  function pass(c){if(c&&!busy)setPassed(p=>p.includes(c.id)?p:[...p,c.id])}
  function startInvite(c){if(!c||busy||lock.current)return;setDetails(null);setInvite(c);setError('');setNotice('')}
