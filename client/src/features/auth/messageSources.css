@@ -1,0 +1,12 @@
+/* Share Mis proyectos' segmented selector; override only the authenticated form shell. */
+.mt-message-list{display:grid;gap:12px}
+.mt-message-list .mp-filter.mt-message-sources{width:100%;box-sizing:border-box;background:#f0f2f5}
+.mt-message-list .mp-filter.mt-message-sources>button{width:auto;flex:1;min-width:0;margin:0;border:0;border-radius:9px;background:transparent;color:var(--mut);font:inherit;font-size:13px;font-weight:600;padding:10px 3px;box-shadow:none}
+.mt-message-list .mp-filter.mt-message-sources>button.active{background:#fff;color:var(--tx,#13202d);box-shadow:0 1px 4px #00000016}
+.mt-message-list .mp-filter.mt-message-sources>button:focus-visible{outline:2px solid var(--o);outline-offset:-2px}
+[data-matchter-theme=dark] .mt-message-list .mp-filter.mt-message-sources{background:var(--card,#202d3a)}
+[data-matchter-theme=dark] .mt-message-list .mp-filter.mt-message-sources>button.active{background:#34495c;color:var(--tx);box-shadow:none}
+.mt-message-refresh{padding:0 2px}
+.mt-message-source-empty{display:grid;justify-items:center;text-align:center;gap:9px;padding:30px 16px;color:var(--tx)}
+.mt-message-source-empty .mt-source-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:14px;background:var(--card);color:var(--o);border:1px solid var(--line)}
+.mt-message-source-empty p{font-size:13px;line-height:1.5;color:var(--mut);max-width:300px;margin:0}
