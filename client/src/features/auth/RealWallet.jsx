@@ -17,7 +17,7 @@ const steps=['Acuerdas las etapas y condiciones de tu proyecto.','Depositas los 
 const futureNotice='Servicio en desarrollo, sujeto a la integración con un proveedor habilitado y a la definición de sus condiciones. Todavía no está disponible para contratar.'
 function ProtectedCard({expanded=false,onOpen,interested,onInterest}){
  return <article className={'mw-approved-protected'+(expanded?' expanded':'')}>
-  <div className="mw-protected-head"><span className="mw-protected-icon"><ShieldCheck size={expanded?34:28}/></span><div><strong>MATCHTER Pago Protegido</strong><small>Próximamente</small></div></div>
+  <div className="mw-protected-head"><span className="mw-protected-icon"><ShieldCheck size={expanded?34:28}/></span><div><strong>Matchter Pago Protegido</strong><small>Próximamente</small></div></div>
   {expanded?<><h2>Construye con mayor tranquilidad.</h2><p>Imagina comenzar tu proyecto sabiendo que los fondos destinados a tu obra cuentan con un mecanismo de resguardo y que cada pago está vinculado a lo que acordaste.</p><hr/>
   {benefits.map(([Icon,title,desc])=><div className="mw-protected-benefit" key={title}><span className="mw-protected-icon"><Icon size={22}/></span><div><strong>{title}</strong><p>{desc}</p></div></div>)}
   <hr/><h3>¿Cómo funcionaría?</h3><ol>{steps.map((step,i)=><li key={step}><span>{i+1}</span><p>{step}</p></li>)}</ol>
@@ -25,7 +25,7 @@ function ProtectedCard({expanded=false,onOpen,interested,onInterest}){
  </article>
 }
 function CardPlaceholder({onOpen}){
- return <button type="button" className="mw-approved-card" onClick={onOpen} aria-label="Administrar tarjetas de pago"><span className="mw-card-top"><strong>MATCHTER <em>WALLET</em></strong><CreditCard size={25}/></span><span className="mw-card-number">••••　••••　••••　••••</span><span className="mw-card-bottom"><span><small>MEDIOS DE PAGO</small><b>Sin tarjetas vinculadas</b></span><CreditCard size={23}/></span></button>
+ return <button type="button" className="mw-approved-card" onClick={onOpen} aria-label="Administrar tarjetas de pago"><span className="mw-card-top"><strong>Matchter <em>WALLET</em></strong><CreditCard size={25}/></span><span className="mw-card-number">••••　••••　••••　••••</span><span className="mw-card-bottom"><span><small>MEDIOS DE PAGO</small><b>Sin tarjetas vinculadas</b></span><CreditCard size={23}/></span></button>
 }
 function Providers(){return <div className="mw-panel mw-approved-providers"><div className="mw-provider-info"><CreditCard size={24}/><span><strong>Mercado Pago</strong><small>Tarjetas de crédito y débito · en integración</small></span></div><div className="mw-provider-info"><Landmark size={24}/><span><strong>Khipu</strong><small>Transferencia bancaria · en integración</small></span></div></div>}
 export function RealWallet({client,role,onBack,onOpenContract,onHeaderChange}){
