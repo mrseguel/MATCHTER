@@ -298,3 +298,22 @@
 /* Match the approved slightly smaller helper despite previous deck-specific rules. */
 .mt-functional-shell .sw-real:has(.sw-live-deck) .sw-real-hint.sw-v5-hint{font-size:9px!important;line-height:1.2;margin:0 0 4px}
 @media(max-width:355px){.mt-functional-shell .sw-real:has(.sw-live-deck) .sw-real-hint.sw-v5-hint{font-size:8.5px!important}}
+
+
+/* Swipe 6.2: client project shortcut, same icon baseline and anchored guidance. */
+.mt-functional-shell .mt-swipe-header:has(.sw-add-project-anchor){grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.mt-functional-shell .mt-swipe-header .sw-header-slot:has(.sw-add-project-anchor){align-items:center;gap:1px;overflow:visible}
+.mt-functional-shell .mt-swipe-header .sw-add-project-anchor{position:relative;display:flex;align-items:center;justify-content:center;flex:none;align-self:center;overflow:visible}
+.mt-functional-shell .mt-swipe-header .sw-add-project-anchor>button.sw-header-control{color:#ff790c;background:transparent;border:0;box-shadow:none;border-radius:0;display:grid;place-items:center;align-self:center;margin:0;padding:0;transform:none}
+.mt-functional-shell .mt-swipe-header .sw-add-project-anchor>button>svg{display:block;width:22px;height:22px;flex:none}
+.sw-add-project-tip{position:absolute;z-index:50;top:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#193650;color:white;border-radius:8px;padding:7px 10px;white-space:nowrap;font-size:11px;line-height:1.25;font-weight:600;pointer-events:none;box-shadow:0 3px 10px #0002}
+.sw-add-project-tip:before{content:"";position:absolute;left:50%;top:-5px;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:5px solid #193650}
+.sw-welcome-header-preview{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;min-height:58px;background:#fff;color:#193650;border-radius:10px;overflow:hidden;padding:0 6px}
+.sw-welcome-header-preview .sw-preview-left,.sw-welcome-header-preview .sw-preview-right,.sw-welcome-header-preview .sw-preview-logo{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.sw-welcome-header-preview .sw-preview-right{justify-content:flex-end}
+.sw-welcome-header-preview .sw-preview-logo{font-size:19px;font-weight:850;gap:4px}
+.sw-welcome-header-preview svg{flex:none;display:block}
+.sw-welcome-header-preview .sw-preview-add{position:relative;display:grid;place-items:center;width:24px;height:34px;flex:none;color:#ff790c}
+.sw-welcome-header-preview .sw-preview-add:before{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 500px rgba(9,22,34,.77);pointer-events:none}
+.sw-welcome-header-preview .sw-preview-add svg{position:relative;z-index:1}
+@media(max-width:380px){.mt-functional-shell .mt-swipe-header:has(.sw-add-project-anchor) .sw-header-control{width:29px}.mt-functional-shell .mt-swipe-header:has(.sw-add-project-anchor)>.logo{font-size:21px;gap:4px}.mt-functional-shell .mt-swipe-header:has(.sw-add-project-anchor)>.logo>.sw-v3-logo{width:24px;height:24px;flex-basis:24px}.sw-welcome-header-preview .sw-preview-left,.sw-welcome-header-preview .sw-preview-right{gap:4px}.sw-welcome-header-preview .sw-preview-logo{font-size:16px}}
