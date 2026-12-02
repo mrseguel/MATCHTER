@@ -60,7 +60,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await click(Array.from(document.querySelectorAll('.mt-functional-shortcuts button')).find(b=>b.textContent.includes('Wallet')));assert.ok(back());assert.equal(nav(),null);assert.equal(header().querySelector('.logo small').textContent,'Wallet');
  await click(back());primary('Mi perfil');
  console.log('MATCHTER_PRIMARY_NAV_HEADER_THEME_FIXTURE_OK');
- await click(document.querySelector('.cp-switch'));await click([...document.querySelectorAll('.mt-profile-menu button')].find(b=>b.textContent.includes('Maestro o contratista')));primary('Mi perfil');assert.ok(document.querySelector('[aria-label="Mi perfil profesional"]'));
+ await click(document.querySelector('.cp-switch'));await click([...document.querySelectorAll('.mt-profile-menu button')].find(b=>b.textContent.includes('Maestros y contratistas')));primary('Mi perfil');assert.ok(document.querySelector('[aria-label="Mi perfil profesional"]'));
  assert.match(profileAction('Mi disponibilidad').textContent,/Disponibilidad sin indicar/);
  await click(profileAction('Mi disponibilidad'));assert.equal(header().querySelector('.logo small').textContent,'Mi disponibilidad');assert.equal(document.querySelectorAll('.pa-option').length,3);assert.equal(document.querySelectorAll('.pa-option[aria-pressed=true]').length,0);
  await click(document.querySelector('.pa-option[data-status=limited]'));assert.equal(availability,'limited');assert.equal(document.querySelector('.pa-option[data-status=limited]').getAttribute('aria-pressed'),'true');await click(back());primary('Mi perfil');assert.match(profileAction('Mi disponibilidad').textContent,/Disponibilidad limitada/);
