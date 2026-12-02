@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react'
-import {UserRound,MapPin,Info,ImageOff,X,Heart,ThumbsUp,ChevronRight} from 'lucide-react'
+import {UserRound,MapPin,Info,ImageOff,X,Star,ThumbsUp,ChevronRight} from 'lucide-react'
 import {Overlay} from '../../approved/visual.js'
 import {displayRole} from '../../profileRoles.js'
 import {swipeDirection,publicSwipeCard} from './swipeVisualModel.js'
@@ -9,9 +9,9 @@ const initials=name=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].to
 const modeLabel=v=>({Independiente:'Maestro independiente','Con equipo':'Maestro con equipo',Contratista:'Contratista'})[v]||v
 export function SwipeRealActions({card,onAct,busy=false,allowPass=true}){
  return <div className="acts sw-live-actions" role="group" aria-label="Acciones del perfil">
- {allowPass&&<div className="act"><button type="button" disabled={busy} aria-label="Pasar" onClick={()=>onAct('pass')}><X size={27}/></button>Pasar</div>}
- <div className="act"><button type="button" disabled={busy} aria-label={card.saved?'Quitar de favoritos':'Guardar perfil'} aria-pressed={!!card.saved} onClick={()=>onAct('save')}><Heart size={27} fill={card.saved?'currentColor':'none'}/></button>{card.saved?'Guardado':'Guardar perfil'}</div>
- <div className="act big"><button type="button" disabled={busy} aria-label="Me interesa" onClick={()=>onAct('like')}><ThumbsUp size={30}/></button>Me interesa</div>
+ {allowPass&&<div className="act sw-pass"><button type="button" disabled={busy} aria-label="Pasar" onClick={()=>onAct('pass')}><X size={39} strokeWidth={2.7}/></button>Pasar</div>}
+ <div className="act sw-save"><button type="button" disabled={busy} aria-label={card.saved?'Quitar de favoritos':'Guardar perfil'} aria-pressed={!!card.saved} onClick={e=>onAct('save',e.currentTarget)}><Star size={29} strokeWidth={1.8} fill={card.saved?'#ffd447':'none'}/></button>{card.saved?'Guardado':'Guardar'}</div>
+ <div className="act big sw-interest"><button type="button" disabled={busy} aria-label="Me interesa" onClick={()=>onAct('like')}><ThumbsUp size={36} strokeWidth={1.8}/></button>Me interesa</div>
  </div>
 }
 export function SwipeRealCard({card:source,onAct,onOpen,onPortfolio,busy=false,swipe=true}){
