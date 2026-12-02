@@ -6,6 +6,7 @@ import {createInspectionService} from './inspectionService.js'
 import {createMediationService} from './mediationService.js'
 import {createPaymentAvailabilityService} from './paymentAvailabilityService.js'
 import {createMessagesService} from './messagesService.js'
+import {createSwipeMediaService} from './swipeMediaService.js'
 import {createSwipeService} from './swipeService.js'
 import {createProfileDetailsService} from './profileDetails.js'
 import {createProfilesService} from './accountProfiles.js'
@@ -30,7 +31,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
     const mediation=env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'?createMediationService({db:pool,verifyIdentity,inspectionsEnabled:env.MATCHTER_INSPECTIONS_ENABLED==='true',evidenceEnabled:env.MATCHTER_CASE_COMPLETION_ENABLED==='true'}):null
     const inspections=mediation&&env.MATCHTER_INSPECTIONS_ENABLED==='true'?createInspectionService({db:pool,verifyIdentity,attachmentsEnabled:env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true'}):null
     const caseCompletion=!!mediation&&!!inspections&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true'
-    service={caseNotices:caseCompletion?createCaseNotices({db:pool,verifyIdentity}):null,inspectorAdmin:caseCompletion?createInspectorAdministration({db:pool,verifyIdentity}):null,mediation,inspections,...createAccountService({db:pool,verifyIdentity}),profiles:createProfilesService({db:pool,verifyIdentity}),details:createProfileDetailsService({db:pool,verifyIdentity}),swipe:createSwipeService({db:pool,verifyIdentity}),paymentAvailability,messages:createMessagesService({db:pool,verifyIdentity,paymentModeForNewContract:paymentAvailability?.modeForNewContract,claimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',walletEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true',dossierEnabled:env.MATCHTER_PROJECT_DOSSIER_ENABLED==='true',mediationEnabled:!!mediation,inspectionsEnabled:!!inspections,zipEnabled:env.MATCHTER_PROJECT_DOSSIER_ZIP_ENABLED==='true',claimEvidenceEnabled:!!mediation&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true',inspectionFilesEnabled:!!inspections&&env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true',myProjectsEnabled:env.MATCHTER_MY_PROJECTS_ENABLED==='true',directStagePaymentsEnabled:env.MATCHTER_DIRECT_STAGE_PAYMENTS_QA_ENABLED==='true',stageMessagesEnabled:env.MATCHTER_STAGE_MESSAGES_QA_ENABLED==='true',stageEvidenceEnabled:env.MATCHTER_STAGE_EVIDENCE_QA_ENABLED==='true',dossierTestOrdersEnabled:env.MATCHTER_DOSSIER_TEST_ORDERS_ENABLED==='true'})}
+    service={caseNotices:caseCompletion?createCaseNotices({db:pool,verifyIdentity}):null,inspectorAdmin:caseCompletion?createInspectorAdministration({db:pool,verifyIdentity}):null,mediation,inspections,...createAccountService({db:pool,verifyIdentity}),profiles:createProfilesService({db:pool,verifyIdentity}),details:createProfileDetailsService({db:pool,verifyIdentity}),swipe:createSwipeService({db:pool,verifyIdentity}),swipeMedia:createSwipeMediaService({db:pool,verifyIdentity}),paymentAvailability,messages:createMessagesService({db:pool,verifyIdentity,paymentModeForNewContract:paymentAvailability?.modeForNewContract,claimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',walletEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true',dossierEnabled:env.MATCHTER_PROJECT_DOSSIER_ENABLED==='true',mediationEnabled:!!mediation,inspectionsEnabled:!!inspections,zipEnabled:env.MATCHTER_PROJECT_DOSSIER_ZIP_ENABLED==='true',claimEvidenceEnabled:!!mediation&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true',inspectionFilesEnabled:!!inspections&&env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true',myProjectsEnabled:env.MATCHTER_MY_PROJECTS_ENABLED==='true',directStagePaymentsEnabled:env.MATCHTER_DIRECT_STAGE_PAYMENTS_QA_ENABLED==='true',stageMessagesEnabled:env.MATCHTER_STAGE_MESSAGES_QA_ENABLED==='true',stageEvidenceEnabled:env.MATCHTER_STAGE_EVIDENCE_QA_ENABLED==='true',dossierTestOrdersEnabled:env.MATCHTER_DOSSIER_TEST_ORDERS_ENABLED==='true'})}
     return service
   }
   router.use((req,res,next)=>{
@@ -105,6 +106,8 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.post('/swipe/availability',handle((s,r)=>s.swipe.setAvailability(r.get('authorization'),r.body)))
   router.get('/swipe/coverage',handle((s,r)=>s.swipe.coverage(r.get('authorization'),r.query.role)))
   router.post('/swipe/coverage',handle((s,r)=>s.swipe.setCoverage(r.get('authorization'),r.body)))
+  router.get('/swipe/main-photo',handle((s,r)=>s.swipeMedia.photo(r.get('authorization'),r.query)))
+  router.post('/swipe/main-photo',handle((s,r)=>s.swipeMedia.savePhoto(r.get('authorization'),r.body)))
   router.get('/swipe/own',handle((s,r)=>s.swipe.own(r.get('authorization'),r.query.role)))
   router.post('/swipe/publish',handle((s,r)=>s.swipe.publish(r.get('authorization'),r.body)))
   router.post('/swipe/hide',handle((s,r)=>s.swipe.hide(r.get('authorization'),r.body)))
@@ -116,6 +119,8 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.get('/messages',handle((s,r)=>s.messages.list(r.get('authorization'),r.query.role)))
   router.get('/messages/wallet/receipt',handle((s,r)=>s.messages.walletReceipt(r.get('authorization'),r.query)))
   router.get('/messages/wallet',handle((s,r)=>s.messages.wallet(r.get('authorization'),r.query)))
+  router.get('/messages/media',handle((s,r)=>s.swipeMedia.file(r.get('authorization'),r.query)))
+  router.post('/messages/media',handle((s,r)=>s.swipeMedia.send(r.get('authorization'),r.body)))
   router.get('/messages/history',handle((s,r)=>s.messages.history(r.get('authorization'),r.query)))
   router.post('/messages/send',handle((s,r)=>s.messages.send(r.get('authorization'),r.body)))
   router.get('/messages/agreement',handle((s,r)=>s.messages.agreement(r.get('authorization'),r.query)))

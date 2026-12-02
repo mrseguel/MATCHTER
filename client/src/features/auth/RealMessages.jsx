@@ -52,10 +52,16 @@ export function Thread({client,role,thread,onBack}){
    if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('');if(payload.request)refreshCoordination()}
   }finally{sending.current=false}
  }
+ async function sendMedia(file){
+  if(sending.current||!loaded.current)throw Error('La conversación aún no está disponible o hay un envío en curso')
+  const fingerprint=JSON.stringify(file),key=retry.current?.fingerprint===fingerprint?retry.current.key:crypto.randomUUID()
+  retry.current={fingerprint,key};sending.current=true
+  try{const data=await messagesRequest(client,'media',role,{requestId:thread.id,clientMessageId:key,file});if(!data.message?.id||data.message.kind!=='media')throw Error('El servidor no confirmó el adjunto');retry.current=null;if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('')}}finally{sending.current=false}
+ }
  const p={id:thread.id,name:thread.peerName,e:'👤',c:'#e6e9ef'}
  const context={client,role,requestId:thread.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined,providerLabel:workflow?.providerLabel||({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role==='Cliente'?thread.peerRole:role]||'Contraparte')}
  const openWorkflow=target=>{setScreen(target);refreshWorkflow()}
- const job={id:thread.id,project:thread.project,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
+ const job={id:thread.id,project:thread.project,sendMedia,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
  const actor={id:role==='Cliente'?'client':'provider'}
  const documents=[['agreement','Acuerdo previo',true],['contract','Contrato escrito',!!workflow?.contract||!!(workflow?.agreement?.confirmed?.client&&workflow?.agreement?.confirmed?.provider)],['notary','Trámite notarial',workflow?.notaryAvailable],['stages',workflow?.complete?'Proyecto recibido conforme':'Etapas y pagos',workflow?.stagesAvailable],['claims','Reclamos y mediación',workflow?.claimsAvailable&&workflow?.stagesAvailable],['review','Calificación',workflow?.complete&&(role==='Cliente'||!!workflow?.review)],['dossier','Expediente integral de respaldo',workflow?.dossierAccess!==undefined]]
  if(screen)return <Overlay title={documents.find(d=>d[0]===screen)?.[1]||'Proyecto'} onBack={()=>{setScreen(null);refreshWorkflow();load(false,true)}}>

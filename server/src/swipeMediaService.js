@@ -1,0 +1,96 @@
+import {createHash} from 'node:crypto'
+import {AuthError,PROFILE_ROLES} from './identityAccounts.js'
+export const MEDIA_PREFIX='MATCHTER_MEDIA_V1:'
+export const PHOTO_MAX=512000,VIDEO_MAX=2000000
+const TOTAL_MAX=50000000,PROFILE_MAX=10000000
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const fail=(status,message)=>{throw new AuthError(status,message)}
+const id=v=>{if(typeof v!=='string'||!uuid.test(v))fail(400,'Identificador no válido');return v}
+const shape=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)))fail(400,'Solicitud no válida')}
+const hash=b=>createHash('sha256').update(b).digest('hex')
+export function validateSwipeMedia(file,photoOnly=false){
+ shape(file,['filename','mediaType','base64'])
+ const {filename,mediaType,base64}=file
+ if(typeof filename!=='string'||!filename.trim()||filename.length>180||/[\\/\x00-\x1f\x7f]/.test(filename))fail(400,'Nombre de archivo no válido')
+ const limit=mediaType==='video/mp4'||mediaType==='video/webm'?VIDEO_MAX:PHOTO_MAX
+ if(typeof base64!=='string'||!base64.length||base64.length>Math.ceil(limit/3)*4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))fail(400,'Archivo no válido o demasiado grande')
+ const bytes=Buffer.from(base64,'base64'),ext=filename.toLowerCase().split('.').at(-1)
+ if(!bytes.length||bytes.length>limit||bytes.toString('base64')!==base64)fail(400,'Archivo no válido o demasiado grande')
+ const jpeg=mediaType==='image/jpeg'&&['jpg','jpeg'].includes(ext)&&bytes.subarray(0,3).equals(Buffer.from([255,216,255]))&&bytes.subarray(-2).equals(Buffer.from([255,217]))
+ const png=mediaType==='image/png'&&ext==='png'&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+ const webp=mediaType==='image/webp'&&ext==='webp'&&bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP'
+ const mp4=mediaType==='video/mp4'&&ext==='mp4'&&bytes.length>=16&&bytes.subarray(4,8).toString()==='ftyp'
+ const webm=mediaType==='video/webm'&&ext==='webm'&&bytes.subarray(0,4).equals(Buffer.from([26,69,223,163]))
+ if(photoOnly?!jpeg:!(jpeg||png||webp||mp4||webm))fail(400,'Formato de archivo no admitido')
+ return {filename:filename.trim(),mediaType,bytes,sha256:hash(bytes)}
+}
+export function mediaMessage(row){
+ if(typeof row?.body!=='string'||!row.body.startsWith(MEDIA_PREFIX))return null
+ try{const m=JSON.parse(row.body.slice(MEDIA_PREFIX.length));if(typeof m.filename!=='string'||m.filename.length>180||!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(m.mediaType)||!Number.isSafeInteger(m.size)||m.size<1||m.size>VIDEO_MAX)return null;return {...row,body:m.mediaType.startsWith('image/')?'Fotografía adjunta':'Video adjunto',kind:'media',attachment:{filename:m.filename,mediaType:m.mediaType,size:m.size}}}catch{return null}
+}
+export function createSwipeMediaService({db,verifyIdentity}){
+ async function actor(header,role){
+  const identity=await verifyIdentity(header)
+  if(!PROFILE_ROLES.includes(role))fail(400,'Perfil no válido')
+  const a=(await db.query('SELECT p.id,p.role FROM matchter.accounts a JOIN matchter.account_active_profiles s ON s.account_id=a.id JOIN matchter.account_profiles p ON p.account_id=a.id AND p.role=s.role WHERE a.auth_issuer=$1 AND a.auth_subject=$2',[identity.issuer,identity.subject])).rows[0]
+  if(!a)fail(404,'Completa tu perfil')
+  if(a.role!==role)fail(409,'El perfil activo cambió. Actualiza la página.')
+  return a
+ }
+ async function match(q,a,rid){
+  const row=(await q.query("SELECT id FROM matchter.swipe_requests WHERE id=$1 AND status='accepted' AND (sender_profile_id=$2 OR recipient_profile_id=$2)",[id(rid),a.id])).rows[0]
+  if(!row)fail(404,'Conversación no disponible')
+ }
+ async function transaction(fn){
+  const q=await db.connect()
+  try{await q.query('BEGIN');await q.query('SELECT pg_advisory_xact_lock(109721311,117007)');const result=await fn(q);await q.query('COMMIT');return result}
+  catch(e){try{await q.query('ROLLBACK')}catch{}throw e}finally{q.release()}
+ }
+ async function quota(q,a,bytes,replacing=0){
+  const row=(await q.query("SELECT COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_main_photos),0)+COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_chat_media),0) AS total,COALESCE((SELECT sum(octet_length(bytes)) FROM matchter.swipe_main_photos WHERE profile_id=$1),0)+COALESCE((SELECT sum(octet_length(f.bytes)) FROM matchter.swipe_chat_media f JOIN matchter.swipe_messages m ON m.id=f.message_id WHERE m.sender_profile_id=$1),0) AS owned",[a.id])).rows[0]
+  if(Number(row.total)+bytes-replacing>TOTAL_MAX||Number(row.owned)+bytes-replacing>PROFILE_MAX)fail(409,'Límite de almacenamiento de la beta alcanzado')
+ }
+ const fileResult=(row,mediaType)=>{if(!Buffer.isBuffer(row.bytes)||!row.bytes.length||row.sha256!==hash(row.bytes))fail(409,'No se pudo comprobar la integridad del archivo');return {filename:row.filename||'foto-principal.jpg',mediaType:row.mediaType||mediaType,size:row.bytes.length,base64:row.bytes.toString('base64')}}
+ return Object.freeze({
+  async photo(header,query){
+   const a=await actor(header,query.role),target=query.profileId?id(query.profileId):a.id
+   if(target!==a.id){
+    if(a.role!=='Cliente')fail(404,'Fotografía no disponible')
+    const row=(await db.query('SELECT f.bytes,f.sha256 FROM matchter.swipe_main_photos f JOIN matchter.swipe_cards c ON c.profile_id=f.profile_id AND c.published=true WHERE f.profile_id=$1 AND f.bytes IS NOT NULL',[target])).rows[0]
+    return {photo:row?fileResult(row,'image/jpeg'):null}
+   }
+   if(a.role==='Cliente')fail(403,'Solo los prestadores pueden editar su tarjeta')
+   const row=(await db.query('SELECT bytes,sha256 FROM matchter.swipe_main_photos WHERE profile_id=$1 AND bytes IS NOT NULL',[a.id])).rows[0]
+   return {photo:row?fileResult(row,'image/jpeg'):null}
+  },
+  async savePhoto(header,body){
+   shape(body,['role','file','consent','remove']);const a=await actor(header,body.role)
+   if(a.role==='Cliente')fail(403,'Solo los prestadores pueden editar su tarjeta')
+   if(body.remove===true){if(body.file!==undefined)fail(400,'Solicitud no válida');return transaction(async q=>{await q.query('UPDATE matchter.swipe_main_photos SET bytes=NULL,sha256=NULL,updated_at=now() WHERE profile_id=$1',[a.id]);return {photo:null}})}
+   if(body.consent!==true)fail(400,'Confirma la publicación de la fotografía en Swipe')
+   const file=validateSwipeMedia(body.file,true)
+   return transaction(async q=>{const old=(await q.query('SELECT COALESCE(octet_length(bytes),0) AS size FROM matchter.swipe_main_photos WHERE profile_id=$1',[a.id])).rows[0];await quota(q,a,file.bytes.length,Number(old?.size||0));await q.query('INSERT INTO matchter.swipe_main_photos(profile_id,bytes,sha256) VALUES($1,$2,$3) ON CONFLICT(profile_id) DO UPDATE SET bytes=EXCLUDED.bytes,sha256=EXCLUDED.sha256,updated_at=now()',[a.id,file.bytes,file.sha256]);return {photo:fileResult(file,'image/jpeg')}})
+  },
+  async send(header,body){
+   shape(body,['role','requestId','clientMessageId','file']);const a=await actor(header,body.role),rid=id(body.requestId),key=id(body.clientMessageId),file=validateSwipeMedia(body.file)
+   const encoded=MEDIA_PREFIX+JSON.stringify({filename:file.filename,mediaType:file.mediaType,size:file.bytes.length})
+   return transaction(async q=>{
+    await match(q,a,rid)
+    const saved=(await q.query('SELECT m.id,m.body,m.created_at AS "createdAt",true AS me,f.sha256 FROM matchter.swipe_messages m LEFT JOIN matchter.swipe_chat_media f ON f.message_id=m.id WHERE m.request_id=$1 AND m.sender_profile_id=$2 AND m.client_message_id=$3',[rid,a.id,key])).rows[0]
+    if(saved){if(saved.body!==encoded||saved.sha256!==file.sha256)fail(409,'El identificador corresponde a otro mensaje');const {sha256,...row}=saved;return {message:mediaMessage(row)}}
+    await quota(q,a,file.bytes.length)
+    const row=(await q.query("INSERT INTO matchter.swipe_messages(request_id,sender_profile_id,client_message_id,body) SELECT r.id,$2,$3,$4 FROM matchter.swipe_requests r WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2) ON CONFLICT(request_id,sender_profile_id,client_message_id) DO NOTHING RETURNING id,body,created_at AS \"createdAt\",true AS me",[rid,a.id,key,encoded])).rows[0]
+    if(!row)fail(409,'No se pudo confirmar el mensaje')
+    await q.query('INSERT INTO matchter.swipe_chat_media(message_id,filename,media_type,bytes,sha256) VALUES($1,$2,$3,$4,$5)',[row.id,file.filename,file.mediaType,file.bytes,file.sha256])
+    return {message:mediaMessage(row)}
+   })
+  },
+  async file(header,query){
+   const a=await actor(header,query.role),rid=id(query.requestId),mid=id(query.messageId)
+   await match(db,a,rid)
+   const row=(await db.query('SELECT f.filename,f.media_type AS "mediaType",f.bytes,f.sha256 FROM matchter.swipe_chat_media f JOIN matchter.swipe_messages m ON m.id=f.message_id JOIN matchter.swipe_requests r ON r.id=m.request_id WHERE m.id=$1 AND m.request_id=$2 AND r.status=\'accepted\' AND (r.sender_profile_id=$3 OR r.recipient_profile_id=$3)',[mid,rid,a.id])).rows[0]
+   if(!row)fail(404,'Archivo no disponible')
+   return {file:fileResult(row)}
+  }
+ })
+}

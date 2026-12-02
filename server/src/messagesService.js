@@ -17,6 +17,7 @@ import {readStageDemo,changeStageDemo} from './projectStageDemo.js'
 import {readContractDemo,changeContractDemo} from './projectContractDemo.js'
 import {readProjectAgreement,changeProjectAgreement} from './projectAgreement.js'
 import {AuthError,PROFILE_ROLES} from './identityAccounts.js'
+import {MEDIA_PREFIX,mediaMessage} from './swipeMediaService.js'
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function id(v){if(typeof v!=='string'||!uuid.test(v))throw new AuthError(400,'Identificador no válido');return v}
 const requestPrefix='MATCHTER_REQUEST_V1:'
@@ -31,6 +32,7 @@ function structuredRequest(value){
  return {kind:value.kind,note:note.trim(),date,time}
 }
 function readMessage(row){
+ const media=mediaMessage(row);if(media)return media
  if(typeof row.body==='string'&&row.body.startsWith(requestPrefix)){
   try{const request=structuredRequest(JSON.parse(row.body.slice(requestPrefix.length)));return {...row,body:requestTitles[request.kind],kind:request.kind,request}}catch{}
  }
@@ -48,7 +50,7 @@ export function validateMessage(body){
   return {...ids,body:encoded,request}
  }
  const message=typeof body.body==='string'?body.body.trim():''
- if(!message||message.length>3000||message.startsWith(requestPrefix))throw new AuthError(400,'Escribe un mensaje válido de 1 a 3000 caracteres')
+ if(!message||message.length>3000||(message.startsWith(requestPrefix)||message.startsWith(MEDIA_PREFIX)))throw new AuthError(400,'Escribe un mensaje válido de 1 a 3000 caracteres')
  return {...ids,body:message,...(stage?{stage}:{})}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
