@@ -16,7 +16,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   else if(p.endsWith('/messages'))data={threads:[{id:'fixture-match',peerName:'Proveedor QA',project:'Proyecto QA',peerRole:'Profesional',lastMessage:'Mensaje QA'}]}
   else if(p.endsWith('/my-projects'))data={projects:[],hasMore:false}
   else if(p.endsWith('/wallet'))data={demo:true,realPaymentsEnabled:false,movements:[]}
-  else if(p.endsWith('/swipe/cards'))data={cards:[]}
+  else if(p.endsWith('/swipe/public-projects'))data={projects:[]};else if(p.endsWith('/swipe/project-cards')||p.endsWith('/swipe/project-favorites'))data={projects:[]};else if(p.endsWith('/swipe/cards'))data={cards:[]}
   else if(p.endsWith('/swipe/favorites'))data={cards:[]}
   else{ok=false;data={message:'Fixture: no disponible'}}
   return {ok,status:ok?200:403,json:async()=>data};

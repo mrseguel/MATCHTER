@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createSwipeService,validateInvitation,validateCard} from './swipeService.js'
+import {createSwipeService,validateInvitation,validateCard,validatePublicProject} from './swipeService.js'
 import {AuthError} from './identityAccounts.js'
 const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',c='33333333-3333-4333-8333-333333333333',r='44444444-4444-4444-8444-444444444444'
 const details={projectTitle:'Radier',description:'Construir radier de 20 m²',location:'Temuco',budget:100000}
@@ -93,4 +93,35 @@ test('work coverage is explicit, saved per active provider and never exposes pri
  assert.equal((await s.coverage('other','Maestro o contratista')).radius,'national')
  assert.equal((await s.browse('client',{role:'Cliente'})).cards[0].coverageRadius,50)
  assert.equal((await s.favorites('client','Cliente')).cards[0].coverageRadius,50)
+})
+
+test('public project validates category, target role, locality and budget',()=>{
+ const p={title:'Obra',description:'Reparación',category:'Electricidad',city:'Temuco',targetRole:'Profesional',budget:50000}
+ assert.equal(validatePublicProject(p).details.location,'Temuco')
+ assert.throws(()=>validatePublicProject({...p,targetRole:'Cliente'}),e=>e.status===400)
+ assert.throws(()=>validatePublicProject({...p,budget:0}),e=>e.status===400)
+ assert.throws(()=>validatePublicProject({...p,ownerId:a}),e=>e.status===400)
+})
+test('public project interest uses canonical client/provider ownership and permits only the receiving party to accept',async()=>{
+ const actors={client:{id:a,accountId:'A',role:'Cliente'},provider:{id:b,accountId:'B',role:'Profesional'},other:{id:c,accountId:'C',role:'Empresa'}}
+ const project={id:r,ownerId:a,ownerAccount:'A',targetRole:'Profesional',category:'Electricidad',details:{projectTitle:'Obra',location:'Temuco',budget:50000}}
+ let saved=null
+ const db={query:async(sql,p)=>{
+  if(sql.startsWith('SELECT p.id,p.account_id'))return {rows:[actors[p[1]]]}
+  if(sql.includes('ownerAccount'))return {rows:[project]}
+  if(sql.startsWith('SELECT p.id FROM matchter.swipe_cards'))return {rows:[{id:b}]}
+  if(sql.startsWith('INSERT INTO matchter.swipe_requests')){assert.equal(p[0],r);assert.equal(p[1],b);if(saved)return {rows:[]};saved={initiator:p[4],status:'pending',id:r};return {rows:[{id:r,status:'pending'}]}}
+  if(sql.startsWith('SELECT id,status FROM matchter.swipe_requests'))return {rows:[{id:r,status:saved.status}]}
+  if(sql.startsWith('UPDATE matchter.swipe_requests')){assert.match(sql,/initiated_by_profile_id/);if(saved.status==='pending'&&p[1]===a){saved.status=p[2];return {rows:[{id:r,status:p[2]}]}}return {rows:[]}}
+  if(sql.includes('swipe_project_favorites')){assert.match(sql,/p.target_role/);assert.equal(p[2],'Profesional');return {rows:[project]}}
+  throw Error('Unexpected query '+sql)
+ }}
+ const s=createSwipeService({db,verifyIdentity:async h=>({issuer:'test',subject:h})})
+ assert.equal((await s.projectCards('provider',{role:'Profesional'})).projects.length,1)
+ await assert.rejects(s.projectInterest('other',{role:'Empresa',projectId:r,message:'QA'}),e=>e.status===404)
+ const interest=await s.projectInterest('provider',{role:'Profesional',projectId:r,message:'QA'})
+ assert.equal(interest.request.status,'pending');assert.equal(saved.initiator,b)
+ assert.equal((await s.projectInvite('client',{role:'Cliente',projectId:r,targetId:b})).duplicate,true)
+ await assert.rejects(s.respond('provider',{role:'Profesional',requestId:r,decision:'accepted'}),e=>e.status===409)
+ assert.equal((await s.respond('client',{role:'Cliente',requestId:r,decision:'accepted'})).match.requestId,r)
 })
