@@ -114,11 +114,12 @@
 /* Published project selector: one compact bar above the deck; expandable list only on demand. */
 .mt-functional-shell .mp-root .mp-project-intro .mp-intro-explanation{font-size:11px;line-height:1.55;color:var(--mut);margin:0;white-space:normal;overflow-wrap:anywhere}
 .sw-project-selector{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;gap:7px;margin-bottom:9px;flex:none}
-.mt-functional-shell .sw-project-selector .sw-selector-trigger{display:flex;justify-content:flex-start;text-align:left;gap:10px;min-height:48px;padding:8px 12px;margin:0;border-radius:11px;background:#193650;color:#fff;min-width:0}
+.mt-functional-shell .sw-project-selector .sw-selector-trigger{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:7px;min-height:34px;padding:7px 10px;margin:0;border-radius:11px;background:#193650;color:#fff;min-width:0}
 .sw-selector-trigger>svg{flex:none;color:#fff}
-.sw-selector-copy{display:grid;flex:1;min-width:0;gap:2px}
-.sw-selector-copy small{font-size:10px;line-height:1.2;color:#c5d4e4;font-weight:500}
-.sw-selector-copy strong{font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:white}
+.sw-selector-copy{display:flex;align-items:center;flex:1;min-width:0;gap:5px;white-space:nowrap;overflow:hidden}
+.sw-selector-copy small{font-size:12px;line-height:1.3;color:rgba(255,255,255,.78);font-weight:400;flex:none;white-space:nowrap}
+.sw-selector-copy strong{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;font-weight:750;min-width:0;flex:1}
+@media(max-width:350px){.mt-functional-shell .sw-project-selector .sw-selector-trigger{gap:5px;padding:7px 8px}.sw-selector-copy{gap:4px}.sw-selector-copy small,.sw-selector-copy strong{font-size:11px}}
 .sw-selector-options{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--tx)}
 .sw-selector-options h3{font-size:15px;margin:0}
 .sw-selector-list{display:grid;gap:6px;max-height:270px;overflow-y:auto;overscroll-behavior:contain}
