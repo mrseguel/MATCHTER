@@ -41,3 +41,32 @@ test('signed active identity scopes discovery, favorites and response; match onl
  await assert.rejects(s.respond('provider',{role:'Profesional',requestId:r,decision:'rejected'}),e=>e.status===409)
  await assert.rejects(s.requests('forged','Cliente'),e=>e.status===401)
 })
+
+test('provider availability persists by verified active role, never implicitly marks available, and filters before limit',async()=>{
+ const actors={client:{id:a,accountId:'A',role:'Cliente'},provider:{id:b,accountId:'B',role:'Profesional'},other:{id:c,accountId:'B',role:'Maestro o contratista'}}
+ const states=new Map(),calls=[]
+ const db={query:async(sql,p)=>{calls.push({sql,p})
+  if(sql.startsWith('SELECT p.id,p.account_id'))return {rows:[actors[p[1]]].filter(Boolean)}
+  if(sql.startsWith('SELECT status FROM matchter.provider_availability'))return {rows:states.has(p[0])?[{status:states.get(p[0])}]:[]}
+  if(sql.startsWith('INSERT INTO matchter.provider_availability')){states.set(p[0],p[1]);return {rows:[{status:p[1]}]}}
+  if(sql.includes('COALESCE(f.saved,false)')){assert.ok(sql.includes('av.status AS availability'));assert.ok(sql.indexOf('AND ($6=')<sql.indexOf('LIMIT 100'));return {rows:[b,c].filter(id=>!p[5]||states.get(id)==='available'||p[5]==='available_limited'&&states.get(id)==='limited').map(id=>({id,availability:states.get(id)||null}))}}
+  if(sql.includes('true AS saved')){assert.ok(sql.includes('LEFT JOIN matchter.provider_availability'));return {rows:[{id:b,availability:states.get(b)}]}}
+  throw Error('Unexpected query '+sql)
+ }}
+ const s=createSwipeService({db,verifyIdentity:async h=>{if(!actors[h])throw new AuthError(401,'No autenticado');return {issuer:'test',subject:h}}})
+ assert.deepEqual(await s.availability('provider','Profesional'),{role:'Profesional',status:null})
+ await assert.rejects(s.availability('client','Cliente'),e=>e.status===403)
+ await assert.rejects(s.setAvailability('provider',{role:'Maestro o contratista',status:'available'}),e=>e.status===409)
+ await assert.rejects(s.setAvailability('provider',{role:'Profesional',status:'fake'}),e=>e.status===400)
+ await assert.rejects(s.setAvailability('provider',{role:'Profesional',status:'available',profileId:c}),e=>e.status===400)
+ assert.deepEqual(await s.setAvailability('provider',{role:'Profesional',status:'limited'}),{role:'Profesional',status:'limited'})
+ assert.equal((await s.availability('other','Maestro o contratista')).status,null)
+ await s.setAvailability('other',{role:'Maestro o contratista',status:'available'})
+ assert.deepEqual((await s.browse('client',{role:'Cliente',availability:'available'})).cards.map(x=>x.id),[c])
+ assert.equal((await s.browse('client',{role:'Cliente',availability:'available_limited'})).cards.length,2)
+ await s.setAvailability('provider',{role:'Profesional',status:'unavailable'})
+ assert.equal((await s.browse('client',{role:'Cliente'})).cards.find(x=>x.id===b).availability,'unavailable')
+ assert.equal((await s.favorites('client','Cliente')).cards[0].availability,'unavailable')
+ assert.equal((await s.browse('client',{role:'Cliente',availability:'available_limited'})).cards.length,1)
+ await assert.rejects(s.browse('client',{role:'Cliente',availability:'fake'}),e=>e.status===400)
+})
