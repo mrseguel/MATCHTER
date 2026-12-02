@@ -14,7 +14,9 @@
 .mt-chat-compose-wrap .mt-chat-send{width:36px!important;max-width:36px!important;height:36px!important;background:#ff5900!important;color:white!important}
 .mt-chat-compose-wrap .mt-chat-send svg{width:20px;height:20px;stroke-width:1.9}
 .mt-chat-compose-wrap .mt-chat-icon:disabled{opacity:.5;cursor:default}
-.mt-chat-compose-wrap .mt-chat-icon:focus-visible,.mt-chat-compose-wrap textarea:focus-visible{outline:2px solid #ff5900!important;outline-offset:2px}
+.mt-chat-compose-wrap .mt-chat-icon:focus-visible{outline:2px solid #ff5900!important;outline-offset:2px}
+/* Keep typing area visually uninterrupted; preserve caret and icon keyboard focus. */
+.mt-chat-compose-wrap .mt-chat-composer textarea:focus,.mt-chat-compose-wrap .mt-chat-composer textarea:focus-visible{outline:none!important;outline-offset:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
 .mt-chat-menu{position:relative;background:var(--card,#fff);border:1px solid #dce4ee;border-radius:15px;padding:6px;margin:0 0 8px;width:min(280px,100%);box-shadow:0 7px 26px #19365018;z-index:3;box-sizing:border-box}
 .mt-chat-compose-wrap .mt-chat-menu>button{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;color:var(--tx,#193650);width:100%;padding:9px;border-radius:9px;font:650 13px/1.35 system-ui;margin:0;box-shadow:none}
 .mt-chat-menu>button>svg{flex:none}.mt-chat-menu small{display:block;font-size:10px;line-height:1.4;font-weight:400;color:var(--mut,#75859a)}
