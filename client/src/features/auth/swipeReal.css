@@ -137,3 +137,8 @@
 /* Reinvest the compact selector's 14px vertical saving into the main portrait, not the card details. */
 .sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:204px;min-height:204px}
 @media(max-height:700px){.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:169px;min-height:169px}}
+
+/* Keep the full-profile access next to the bio, without a full-width information row. */
+.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link{display:inline-flex;align-items:center;justify-content:flex-end;justify-self:end;width:auto;max-width:100%;min-height:24px;margin:0;padding:3px 0 2px 7px;border:0;background:transparent;color:var(--tx);font:inherit;font-size:11px;font-weight:650;line-height:1.25;gap:3px;box-shadow:none}
+.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link:hover,.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link:focus-visible{color:var(--o)}
+.sw-live-profile-link>svg{flex:none}
