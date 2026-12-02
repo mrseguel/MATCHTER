@@ -51,3 +51,17 @@
 [data-matchter-theme=dark] .mt-functional-shell .mp-root .mp-filter button.active{background:var(--soft);color:var(--tx)}
 [data-matchter-theme=dark] .mt-functional-shell .mt-details,[data-matchter-theme=dark] .mt-functional-shell .mt-person,[data-matchter-theme=dark] .mt-functional-shell .mt-profile-menu,[data-matchter-theme=dark] .mt-functional-shell .card{background:var(--card);color:var(--tx);border-color:var(--line)}
 [data-matchter-theme=dark] .mt-functional-shell .mn-nav:not(.mn-video){background:var(--brand-navy)}
+
+/* Direct thread overlays and full-screen forms can be siblings of the authenticated shell. */
+#root:has(.mt-functional-shell) .ov>.hd{display:grid!important;grid-template-columns:minmax(32px,1fr) auto minmax(32px,1fr);align-items:center;gap:5px;min-height:54px;padding:8px 12px;background:var(--card)}
+#root:has(.mt-functional-shell) .ov>.hd>.logo{display:flex;align-items:center;justify-self:center;flex-direction:row;white-space:nowrap;font-size:clamp(15px,4.6vw,21px)}
+#root:has(.mt-functional-shell) .ov>.hd>.logo small{color:var(--tx);font-size:clamp(10px,2.8vw,13px);margin:0 0 0 7px;padding-left:7px;border-left:1px solid var(--line);max-width:min(35vw,160px);white-space:normal;overflow-wrap:anywhere}
+#root:has(.mt-functional-shell) .ov>.hd>button{justify-self:start;background:transparent;color:var(--tx)}
+#root:has(.mt-functional-shell) .ov{background:var(--bg);color:var(--tx)}
+#root:has(.mt-functional-shell) .ov .main{background:var(--bg);color:var(--tx)}
+#root:has(.mt-functional-shell) .mp-root{color:var(--tx)}
+.mt-functional-shell .mp-filter button.active{color:var(--tx)}
+.mt-functional-shell .mt-profile-menu>strong,.mt-functional-shell .mt-person-name strong{color:var(--tx)}
+.mt-functional-shell .mai-card .sw-real-hint{color:var(--mut)}
+[data-matchter-theme=dark] #root:has(.mt-functional-shell) .ov,[data-matchter-theme=dark] #root:has(.mt-functional-shell) .ov .main{background:var(--brand-navy)}
+[data-matchter-theme=dark] #root:has(.mt-functional-shell) .ov .card{background:var(--card);color:var(--tx);border-color:var(--line)}
