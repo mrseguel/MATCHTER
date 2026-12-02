@@ -125,3 +125,32 @@ test('public project interest uses canonical client/provider ownership and permi
  await assert.rejects(s.respond('provider',{role:'Profesional',requestId:r,decision:'accepted'}),e=>e.status===409)
  assert.equal((await s.respond('client',{role:'Cliente',requestId:r,decision:'accepted'})).match.requestId,r)
 })
+
+test('client welcome and project edits remain scoped to the authenticated owner and preserve existing requests',async()=>{
+ const actors={client:{id:a,accountId:'A',role:'Cliente'},other:{id:c,accountId:'C',role:'Cliente'},provider:{id:b,accountId:'B',role:'Profesional'}}
+ const prefs=new Map(),projects=new Map(),calls=[]
+ const db={query:async(sql,p)=>{calls.push(sql)
+  if(sql.startsWith('SELECT p.id,p.account_id'))return {rows:[actors[p[1]]]}
+  if(sql.startsWith('SELECT p.id,p.category'))return {rows:[...projects.values()].filter(v=>v.owner===p[0])}
+  if(sql.startsWith('SELECT selected_project_id'))return {rows:prefs.has(p[0])?[{selectedProjectId:prefs.get(p[0])}]:[]}
+  if(sql.startsWith('INSERT INTO matchter.swipe_customer_preferences')){assert.match(sql,/p.owner_profile_id=\$1/);if(p[1]!==null&&projects.get(p[1])?.owner!==p[0])return {rows:[]};prefs.set(p[0],p[1]);return {rows:[{selectedProjectId:p[1]}]}}
+  if(sql.startsWith('WITH created AS')){assert.match(sql,/INSERT INTO matchter.swipe_customer_preferences/);const v={id:r,owner:p[0],category:p[1],targetRole:p[2],details:JSON.parse(p[3]),published:true};projects.set(r,v);prefs.set(p[0],r);return {rows:[v]}}
+  if(sql.startsWith('UPDATE matchter.swipe_public_projects SET category')){assert.match(sql,/owner_profile_id=\$2 AND published=true/);const v=projects.get(p[0]);if(!v||v.owner!==p[1]||!v.published)return {rows:[]};Object.assign(v,{category:p[2],targetRole:p[3],details:JSON.parse(p[4])});return {rows:[v]}}
+  throw Error('Unexpected query '+sql)
+ }}
+ const s=createSwipeService({db,verifyIdentity:async h=>({issuer:'test',subject:h})})
+ assert.deepEqual(await s.publicProjects('client','Cliente'),{projects:[],welcomeSeen:false,selectedProjectId:null})
+ await s.selectProject('client',{role:'Cliente',projectId:null})
+ assert.equal((await s.publicProjects('client','Cliente')).welcomeSeen,true)
+ assert.equal((await s.publicProjects('other','Cliente')).welcomeSeen,false)
+ const p={title:'Vivienda',description:'Construcción',category:'Obra gruesa',city:'Temuco',targetRole:'Todos',budget:50000}
+ assert.equal((await s.publishProject('client',{role:'Cliente',project:p})).selectedProjectId,r)
+ await assert.rejects(s.selectProject('other',{role:'Cliente',projectId:r}),e=>e.status===404)
+ await assert.rejects(s.editProject('other',{role:'Cliente',projectId:r,project:p}),e=>e.status===404)
+ await assert.rejects(s.editProject('provider',{role:'Profesional',projectId:r,project:p}),e=>e.status===403)
+ assert.equal((await s.editProject('client',{role:'Cliente',projectId:r,project:{...p,title:'Vivienda editada'}})).project.details.projectTitle,'Vivienda editada')
+ assert.equal((await s.publicProjects('client','Cliente')).selectedProjectId,r)
+ await s.selectProject('client',{role:'Cliente',projectId:null})
+ assert.equal((await s.publicProjects('client','Cliente')).selectedProjectId,null)
+ assert.ok(calls.every(sql=>!sql.includes('matchter.swipe_requests')))
+})

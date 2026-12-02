@@ -7,7 +7,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  global.window=dom.window;global.document=dom.window.document;global.FormData=dom.window.FormData;global.sessionStorage=dom.window.sessionStorage;global.localStorage=dom.window.localStorage;global.IS_REACT_ACT_ENVIRONMENT=true;
  window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});window.HTMLElement.prototype.scrollIntoView=()=>{};
  const React=require('react'),{createRoot}=require('react-dom/client'),{ProfileSwitchPanel,ProfileRating,ReputationPage,summarizeReviews}=require(output),{act}=React;
- let activeRole='Cliente',availability=null,coverage=null;global.fetch=async(url,opts)=>{
+ let activeRole='Cliente',availability=null,coverage=null;const published={id:'published-qa',category:'Electricidad',targetRole:'Todos',published:true,details:{projectTitle:'Vivienda QA',description:'Construcción',location:'Temuco',area:'140 m²',budget:45000000}};global.fetch=async(url,opts)=>{
   const p=new URL(url,'https://matchter.example.invalid').pathname;let data={},ok=true;
   if(p.endsWith('/profiles/switch')){activeRole=JSON.parse(opts.body).role;data={activeRole,profiles:[{role:activeRole,id:'fixture-provider'}]}}else if(p.endsWith('/config'))data={walletHistoryEnabled:true,myProjectsEnabled:true}
   else if(p.endsWith('/profiles'))data={activeRole,profiles:[{role:activeRole,id:'fixture-client'}]}
@@ -16,7 +16,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   else if(p.endsWith('/messages'))data={threads:[{id:'fixture-match',peerName:'Proveedor QA',project:'Proyecto QA',peerRole:'Profesional',lastMessage:'Mensaje QA'}]}
   else if(p.endsWith('/my-projects'))data={projects:[],hasMore:false}
   else if(p.endsWith('/wallet'))data={demo:true,realPaymentsEnabled:false,movements:[]}
-  else if(p.endsWith('/swipe/public-projects'))data={projects:[]};else if(p.endsWith('/swipe/project-cards')||p.endsWith('/swipe/project-favorites'))data={projects:[]};else if(p.endsWith('/swipe/cards'))data={cards:[]}
+  else if(p.endsWith('/swipe/public-projects'))data={projects:[published],welcomeSeen:true,selectedProjectId:published.id};else if(p.endsWith('/swipe/edit-project')){const b=JSON.parse(opts.body);assert.equal(b.projectId,published.id);published.details.projectTitle=b.project.title;data={project:published}};else if(p.endsWith('/swipe/project-cards')||p.endsWith('/swipe/project-favorites'))data={projects:[]};else if(p.endsWith('/swipe/cards'))data={cards:[]}
   else if(p.endsWith('/swipe/favorites'))data={cards:[]}
   else{ok=false;data={message:'Fixture: no disponible'}}
   return {ok,status:ok?200:403,json:async()=>data};
@@ -50,7 +50,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await click(sources()[2]);primary('Mensajes');assert.match(document.querySelector('.mt-message-list').textContent,/Mensajes de Works/);assert.doesNotMatch(document.querySelector('.mt-message-list').textContent,/Proveedor QA/);
  await click(all());primary('Mensajes');assert.equal(document.querySelector('.mt-inbox-origin').textContent,'Matches');assert.equal(document.querySelectorAll('.mt-inbox-thread').length,1);
  console.log('MATCHTER_INBOX_SOURCE_SELECTOR_FIXTURE_OK');
- await click(tab('Mis proyectos'));primary('Mis proyectos');assert.ok(document.querySelector('.mp-root'));
+ await click(tab('Mis proyectos'));primary('Mis proyectos');assert.ok(document.querySelector('.mp-root'));const publications=document.querySelector('.mp-public-header');assert.ok(publications);assert.equal(document.querySelector('.mp-header').nextElementSibling,publications);assert.match(publications.textContent,/Proyecto activo en Swipe/);assert.match(publications.textContent,/Vivienda QA/);const publicButton=t=>[...publications.querySelectorAll('button')].find(b=>b.textContent.trim()===t);await click(publicButton('Ver mi proyecto'));assert.match(publications.querySelector('.sw-project-summary').textContent,/140 m²/);await click(publicButton('Modificar mi proyecto'));assert.equal(publications.querySelector('[name="title"]').value,'Vivienda QA');await click(publicButton('Volver'));assert.ok(publications.querySelector('.sw-published-card'));console.log('MATCHTER_MY_PROJECTS_PUBLIC_HEADER_FIXTURE_OK');
  await click(tab('Explorar'));primary('Explorar');assert.ok(document.querySelector('.sw-real'));
  await click(header().querySelector('[aria-label="Ajustes"]'));assert.equal(header().querySelector('.logo small').textContent,'Ajustes');assert.equal(nav(),null);assert.ok(back());
  await click(Array.from(document.querySelectorAll('.ms-modes button')).find(b=>b.textContent.includes('Oscuro')));assert.equal(document.documentElement.dataset.matchterTheme,'dark');
