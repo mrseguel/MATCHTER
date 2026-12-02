@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react'
-import {UserRound,MapPin,Info,ImageOff,X,Star,ThumbsUp,ChevronRight} from 'lucide-react'
+import {UserRound,MapPin,BadgeCheck,ImageOff,X,Star,ThumbsUp,ChevronRight} from 'lucide-react'
 import {Overlay} from '../../approved/visual.js'
 import {displayRole} from '../../profileRoles.js'
 import {swipeDirection,publicSwipeCard} from './swipeVisualModel.js'
@@ -10,7 +10,11 @@ import {ProjectSummary} from './PublicSwipeProjects.jsx'
 import {FolderKanban} from 'lucide-react'
 
 const initials=name=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')
-const modeLabel=v=>({Independiente:'Maestro independiente','Con equipo':'Maestro con equipo',Contratista:'Contratista'})[v]||v
+const modeLabel=v=>({Independiente:'Maestro independiente','Con equipo':'Maestro con cuadrilla',Contratista:'Contratista'})[v]||v
+function ProfilePortrait({card}){
+ const [failed,setFailed]=useState(false)
+ return <div className="av sw-live-avatar">{card.publicProfilePhotoUrl&&!failed?<img src={card.publicProfilePhotoUrl} alt="" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:initials(card.name)}</div>
+}
 export function SwipeRealActions({card,onAct,busy=false,allowPass=true}){
  return <div className="acts sw-live-actions" role="group" aria-label="Acciones del perfil">
  {allowPass&&<div className="act sw-pass"><button type="button" disabled={busy} aria-label="Pasar" onClick={()=>onAct('pass')}><X size={39} strokeWidth={2.7}/></button>Pasar</div>}
@@ -26,9 +30,9 @@ export function SwipeRealCard({card:source,onAct,onOpen,onPortfolio,busy=false,s
  return <article className="sw sw-live-card" aria-label={(project?'Proyecto ':'Perfil de ')+card.name} style={{transform:'translateX('+dx+'px) rotate('+dx/18+'deg)',transition:drag.current?'none':'transform .25s'}} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={()=>{drag.current=null;setDx(0)}}>
   <div className="hero sw-live-hero">{!project&&<AvailabilityBadge status={card.availability} overlay/>}<div className="sw-live-placeholder">{project?<FolderKanban size={64} strokeWidth={1.2}/>:<UserRound size={64} strokeWidth={1.2}/>}<small>{project?'Proyecto público':'Sin fotografía publicada'}</small></div>
    {dx>40&&<span className="stamp sw-live-like">ME INTERESA</span>}{dx< -40&&<span className="stamp sw-live-pass">PASAR</span>}
-   <div className="cap"><div className="row"><div className="av">{initials(card.name)}</div><div className="sw-live-identity"><b>{card.name}</b><div>{project?'Proyecto de construcción':displayRole(card.role)}{card.workMode?' · '+modeLabel(card.workMode):''}</div></div></div></div>
+   <div className="cap"><div className="row"><ProfilePortrait key={card.id+':'+(card.publicProfilePhotoUrl||'')} card={card}/><div className="sw-live-identity"><div className="sw-live-name"><b>{card.name}</b>{!project&&card.identityVerified&&<BadgeCheck className="sw-live-verified" size={18} aria-label="Identidad verificada"><title>Identidad verificada</title></BadgeCheck>}</div><div className="sw-live-modality">{project?'Proyecto de construcción':card.role==='Maestro o contratista'?(card.workMode?modeLabel(card.workMode):'Maestro'):displayRole(card.role)}</div></div></div></div>
   </div>
-  <div className="inf"><div className="row sw-live-meta"><b>{card.specialty}</b><span className="mut sw-location-meta"><MapPin size={14}/><span>{card.city}{distance&&<><span aria-hidden="true"> · </span><strong className="sw-distance-label" title="Distancia aproximada en línea recta entre localidades de referencia">{distance}</strong></>}</span></span></div><div className="sw-live-about"><strong>{project?'Sobre el proyecto':card.role==='Empresa'?'Sobre la empresa':'Sobre mí'}</strong><p className="sw-live-bio">{card.bio||'Sin descripción publicada.'}</p>{project&&<strong>Presupuesto: {'$'+Number(project.budget).toLocaleString('es-CL')}</strong>}<button type="button" className="chip sw-live-profile-link" onClick={onOpen}><span>{project?'Abrir proyecto completo':'Abrir perfil completo'}</span><ChevronRight size={13}/></button></div>
+  <div className="inf"><div className="row sw-live-meta"><b><span className="sw-live-specialty-label">{project?'Categoría:':'Especialidad:'}</span> {card.specialty||'Sin indicar'}</b><span className="mut sw-location-meta"><MapPin size={14}/><span>{card.city}{distance&&<><span aria-hidden="true"> · </span><strong className="sw-distance-label" title="Distancia aproximada en línea recta entre localidades de referencia">{distance}</strong></>}</span></span></div><div className="sw-live-about"><strong>{project?'Sobre el proyecto':card.role==='Empresa'?'Sobre la empresa':'Sobre mí'}</strong><p className="sw-live-bio">{card.bio||'Sin descripción publicada.'}</p>{project&&<strong>Presupuesto: {'$'+Number(project.budget).toLocaleString('es-CL')}</strong>}<button type="button" className="chip sw-live-profile-link" onClick={onOpen}>{project?<FolderKanban size={14}/>:<UserRound size={14}/>}<span>{project?'Abrir proyecto completo':'Abrir perfil completo'}</span><ChevronRight size={13}/></button></div>
    <SwipeRealActions card={card} onAct={onAct} busy={busy} allowPass={swipe}/>
    {!project&&<button type="button" className="btn sw-live-portfolio" onClick={onPortfolio}>Ver portafolio <ChevronRight size={16}/></button>}
   </div>

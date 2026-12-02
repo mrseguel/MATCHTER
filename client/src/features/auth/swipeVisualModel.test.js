@@ -15,3 +15,11 @@ test('request fields map to the existing server contract, without client-supplie
  assert.deepEqual(d,{projectTitle:'Obra',description:'Descripción',specifications:'',location:'Temuco',budget:4990,antecedents:''})
  assert.equal(invitationDetails({budget:''}).budget,null)
 })
+
+test('only explicitly public portrait and completed verification fields are projected',()=>{
+ const c={id:'qa',displayName:'QA',role:'Maestro o contratista'};
+ assert.equal(publicSwipeCard({...c,publicProfilePhotoUrl:'https://example.invalid/avatar.png',identityVerificationStatus:'verified'}).publicProfilePhotoUrl,'https://example.invalid/avatar.png');
+ assert.equal(publicSwipeCard({...c,identityVerificationStatus:'verified'}).identityVerified,true);
+ for(const url of ['javascript:alert(1)','data:image/png;base64,AA','http://example.invalid/avatar','https://user:pass@example.invalid/avatar'])assert.equal(publicSwipeCard({...c,publicProfilePhotoUrl:url}).publicProfilePhotoUrl,undefined);
+ assert.equal(publicSwipeCard({...c,identityVerificationStatus:'pending',verified:true}).identityVerified,undefined);
+})

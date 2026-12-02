@@ -139,6 +139,20 @@
 @media(max-height:700px){.sw-real:has(.sw-project-selector) .sw-live-deck>.sw-live-card>.sw-live-hero{flex-basis:169px;min-height:169px}}
 
 /* Keep the full-profile access next to the bio, without a full-width information row. */
-.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link{display:inline-flex;align-items:center;justify-content:flex-end;justify-self:end;width:auto;max-width:100%;min-height:24px;margin:0;padding:3px 0 2px 7px;border:0;background:transparent;color:var(--tx);font:inherit;font-size:11px;font-weight:650;line-height:1.25;gap:3px;box-shadow:none}
-.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link:hover,.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link:focus-visible{color:var(--o)}
+.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link{display:inline-flex;align-items:center;justify-content:center;justify-self:center;width:auto;max-width:100%;min-height:34px;margin:6px 0 3px;padding:7px 15px;border:0;border-radius:8px;background:#193650;color:#fff;font:inherit;font-size:12px;font-weight:650;line-height:1.3;gap:6px;box-shadow:none}
+.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link:hover,.mt-functional-shell .sw-live-card .sw-live-about .sw-live-profile-link:focus-visible{background:#274965;color:#fff}
 .sw-live-profile-link>svg{flex:none}
+
+/* Approved identity: one circular portrait, name and verification on the same line, then modality. */
+.sw-live-card .cap .row{align-items:center;gap:11px}
+.sw-live-card .cap .sw-live-avatar{width:46px;height:46px;flex:0 0 46px;border-radius:50%;border:2px solid #ffffffc9;overflow:hidden;box-sizing:border-box;display:grid;place-items:center;background:#49627b;color:#fff}
+.sw-live-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.sw-live-identity>.sw-live-name{display:flex;align-items:center;gap:5px;min-width:0;line-height:1.2}
+.sw-live-name>b{font-size:19px;overflow-wrap:anywhere;min-width:0}
+.sw-live-name>.sw-live-verified{flex:none;color:#60b5ff}
+.sw-live-identity>.sw-live-modality{font-size:13px;margin-top:3px;color:#e2e8f0;line-height:1.25}
+.sw-live-meta>b{font-size:13px;text-transform:none;min-width:0}
+.sw-live-specialty-label{color:var(--tx);font-weight:600}
+.sw-real .sw-live-card .sw-live-actions{margin:7px 0 9px;gap:10px}
+.sw-real .sw-live-card .sw-live-portfolio{margin-top:3px}
+@media(max-width:350px){.sw-live-name>b{font-size:17px}.sw-real .sw-live-card .sw-live-actions{gap:7px}}
