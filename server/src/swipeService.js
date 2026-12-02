@@ -24,6 +24,15 @@ export function validateCard(role,body){
 }
 const coverageOptions=[10,25,50,100,200,'national']
 const parseCoverage=v=>v==='national'?v:coverageOptions.includes(Number(v))?Number(v):null
+export const PROJECT_CATEGORIES=['Obra gruesa','Electricidad','Gasfitería','Pintura','Carpintería','Techumbres','Remodelación','Arquitectura','Ingeniería','Otros']
+export function validatePublicProject(body){
+ shape(body,['title','description','specifications','city','budget','category','targetRole','area','timeline'])
+ const city=validateDetails('Cliente',{city:str(body.city,100,true)}).city
+ if(!PROJECT_CATEGORIES.includes(body.category)||!['Todos',...PROFILE_ROLES.filter(isProvider)].includes(body.targetRole))throw new AuthError(400,'Selecciona una categoría y tipo de perfil válidos')
+ if(!Number.isSafeInteger(body.budget)||body.budget<1||body.budget>100000000000)throw new AuthError(400,'Presupuesto no válido')
+ return {category:body.category,targetRole:body.targetRole,details:{projectTitle:str(body.title,150,true),description:str(body.description,2000,true),specifications:str(body.specifications??'',1500),location:city,budget:body.budget,area:str(body.area??'',100),timeline:str(body.timeline??'',150),antecedents:''}}
+}
+const projectColumns='p.id,p.category,p.target_role AS "targetRole",p.details,p.published,p.created_at AS "createdAt"'
 const availabilityStates=['available','limited','unavailable']
 const validAvailability=v=>availabilityStates.includes(v)
 const cardColumns='c.profile_id AS id,p.role,c.display_name AS "displayName",c.city,c.specialty,c.bio,c.work_mode AS "workMode",av.status AS availability,CASE WHEN cv.radius=\'national\' THEN to_jsonb(cv.radius) ELSE to_jsonb(cv.radius::integer) END AS "coverageRadius"'
@@ -43,7 +52,28 @@ export function createSwipeService({db,verifyIdentity}){
   if(!row)throw new AuthError(404,'Tarjeta no disponible')
   return targetId
  }
+ async function openProject(projectId){const p=(await db.query('SELECT '+projectColumns+',p.owner_profile_id AS "ownerId",ap.account_id AS "ownerAccount" FROM matchter.swipe_public_projects p JOIN matchter.account_profiles ap ON ap.id=p.owner_profile_id WHERE p.id=$1 AND p.published=true AND ap.role=\'Cliente\'',[id(projectId)])).rows[0];if(!p)throw new AuthError(404,'Proyecto público no disponible');return p}
+ async function projectRequest(a,p,providerId,initiator,extra={}){
+  const dedupe=createHash('sha256').update('public-project:'+p.id).digest('hex')
+  const details={...p.details,category:p.category,publicProjectId:p.id,...extra}
+  const row=(await db.query('INSERT INTO matchter.swipe_requests(sender_profile_id,recipient_profile_id,dedupe_key,details,initiated_by_profile_id) SELECT p.owner_profile_id,$2,$3,$4::jsonb,$5 FROM matchter.swipe_public_projects p JOIN matchter.account_profiles pp ON pp.id=$2 JOIN matchter.account_profiles cp ON cp.id=p.owner_profile_id WHERE p.id=$1 AND p.published=true AND cp.account_id<>pp.account_id AND pp.role<>\'Cliente\' AND (p.target_role=\'Todos\' OR p.target_role=pp.role) ON CONFLICT(sender_profile_id,recipient_profile_id,dedupe_key) DO NOTHING RETURNING id,status',[p.id,providerId,dedupe,JSON.stringify(details),initiator])).rows[0]
+  if(row)return {request:row,duplicate:false}
+  const existing=(await db.query('SELECT id,status FROM matchter.swipe_requests WHERE sender_profile_id=$1 AND recipient_profile_id=$2 AND dedupe_key=$3',[p.ownerId,providerId,dedupe])).rows[0]
+  if(!existing)throw new AuthError(404,'Proyecto o perfil no disponible')
+  return {request:existing,duplicate:true}
+ }
  return Object.freeze({
+  async publicProjects(header,role){const a=await actor(header,role);customer(a);return {projects:(await db.query('SELECT '+projectColumns+' FROM matchter.swipe_public_projects p WHERE p.owner_profile_id=$1 ORDER BY p.created_at DESC LIMIT 100',[a.id])).rows}},
+  async publishProject(header,body){shape(body,['role','project']);const a=await actor(header,body.role);customer(a);const p=validatePublicProject(body.project);const row=(await db.query('INSERT INTO matchter.swipe_public_projects(owner_profile_id,category,target_role,details) VALUES ($1,$2,$3,$4::jsonb) RETURNING id,category,target_role AS "targetRole",details,published,created_at AS "createdAt"',[a.id,p.category,p.targetRole,JSON.stringify(p.details)])).rows[0];return {project:row}},
+  async closeProject(header,body){shape(body,['role','projectId']);const a=await actor(header,body.role);customer(a);const row=(await db.query('UPDATE matchter.swipe_public_projects SET published=false,updated_at=now() WHERE id=$1 AND owner_profile_id=$2 RETURNING id,published',[id(body.projectId),a.id])).rows[0];if(!row)throw new AuthError(404,'Proyecto no disponible');return {project:row}},
+  async projectCards(header,query,savedOnly=false){const a=await actor(header,query.role);if(!isProvider(a.role))throw new AuthError(403,'Solo perfiles profesionales');const search=str(query.search??'',120),city=str(query.city??'',100),category=str(query.category??'',120);if(category&&!PROJECT_CATEGORIES.includes(category))throw new AuthError(400,'Categoría no válida');
+   const rows=(await db.query('SELECT '+projectColumns+',COALESCE(f.saved,false) AS saved FROM matchter.swipe_public_projects p JOIN matchter.account_profiles ap ON ap.id=p.owner_profile_id LEFT JOIN matchter.swipe_project_favorites f ON f.project_id=p.id AND f.owner_profile_id=$1 WHERE p.published=true AND ap.role=\'Cliente\' AND ap.account_id<>$2 AND (p.target_role=\'Todos\' OR p.target_role=$3) AND ($4=\'\' OR strpos(lower(p.details->>\'projectTitle\'||\' \'||p.category),lower($4))>0) AND ($5=\'\' OR p.details->>\'location\'=$5) AND ($6=\'\' OR p.category=$6) AND (NOT $7::boolean OR f.saved=true) ORDER BY p.created_at DESC LIMIT 100',[a.id,a.accountId,a.role,search,city,category,savedOnly])).rows
+   return {projects:rows}
+  },
+  async projectFavorite(header,body){shape(body,['role','projectId','saved']);const a=await actor(header,body.role);if(!isProvider(a.role))throw new AuthError(403,'Solo perfiles profesionales');if(typeof body.saved!=='boolean')throw new AuthError(400,'Selección no válida');const pid=id(body.projectId);if(body.saved){const p=await openProject(pid);if(p.ownerAccount===a.accountId||p.targetRole!=='Todos'&&p.targetRole!==a.role)throw new AuthError(404,'Proyecto no disponible');await db.query('INSERT INTO matchter.swipe_project_favorites(owner_profile_id,project_id,saved) VALUES ($1,$2,true) ON CONFLICT(owner_profile_id,project_id) DO UPDATE SET saved=true',[a.id,pid])}else await db.query('UPDATE matchter.swipe_project_favorites SET saved=false WHERE owner_profile_id=$1 AND project_id=$2',[a.id,pid]);return {projectId:pid,saved:body.saved}},
+  async projectInterest(header,body){shape(body,['role','projectId','message','budget','antecedents']);const a=await actor(header,body.role);if(!isProvider(a.role))throw new AuthError(403,'Solo perfiles profesionales');const p=await openProject(body.projectId);if(p.ownerAccount===a.accountId||p.targetRole!=='Todos'&&p.targetRole!==a.role)throw new AuthError(404,'Proyecto no disponible');const message=str(body.message,1000,true),antecedents=str(body.antecedents??'',1000),budget=body.budget??null;if(budget!==null&&(!Number.isSafeInteger(budget)||budget<0||budget>100000000000))throw new AuthError(400,'Presupuesto propuesto no válido');return projectRequest(a,p,a.id,a.id,{interestMessage:message,proposedBudget:budget,interestAntecedents:antecedents})},
+  async projectInvite(header,body){shape(body,['role','projectId','targetId']);const a=await actor(header,body.role);customer(a);const p=await openProject(body.projectId);if(p.ownerId!==a.id)throw new AuthError(404,'Proyecto no disponible');const t=await target(a,body.targetId);return projectRequest(a,p,t,a.id)},
+
   async browse(header,query){const a=await actor(header,query.role);customer(a)
    const search=str(query.search??'',120),city=str(query.city??'',100),kind=query.kind??'',availability=query.availability??''
    if(!['','available','available_limited'].includes(availability))throw new AuthError(400,'Filtro de disponibilidad no válido')
@@ -101,12 +131,12 @@ export function createSwipeService({db,verifyIdentity}){
    return {request:existing,duplicate:true}
   },
   async requests(header,role){const a=await actor(header,role)
-   const rows=(await db.query('SELECT '+requestColumns+',CASE WHEN r.sender_profile_id=$1 THEN \'outgoing\' ELSE \'incoming\' END AS direction,COALESCE(c.display_name,\'Cliente\') AS "providerName" FROM matchter.swipe_requests r LEFT JOIN matchter.swipe_cards c ON c.profile_id=r.recipient_profile_id WHERE r.sender_profile_id=$1 OR r.recipient_profile_id=$1 ORDER BY r.created_at DESC LIMIT 100',[a.id])).rows
+   const rows=(await db.query('SELECT '+requestColumns+',CASE WHEN COALESCE(r.initiated_by_profile_id,r.sender_profile_id)=$1 THEN \'outgoing\' ELSE \'incoming\' END AS direction,COALESCE(c.display_name,\'Cliente\') AS "providerName" FROM matchter.swipe_requests r LEFT JOIN matchter.swipe_cards c ON c.profile_id=r.recipient_profile_id WHERE r.sender_profile_id=$1 OR r.recipient_profile_id=$1 ORDER BY r.created_at DESC LIMIT 100',[a.id])).rows
    return {requests:rows}
   },
   async respond(header,body){shape(body,['role','requestId','decision']);const a=await actor(header,body.role),rid=id(body.requestId)
    if(!['accepted','rejected'].includes(body.decision))throw new AuthError(400,'Decisión no válida')
-   const row=(await db.query('UPDATE matchter.swipe_requests SET status=$3,responded_at=now() WHERE id=$1 AND recipient_profile_id=$2 AND status=\'pending\' RETURNING id,status,responded_at AS "respondedAt"',[rid,a.id,body.decision])).rows[0]
+   const row=(await db.query('UPDATE matchter.swipe_requests SET status=$3,responded_at=now() WHERE id=$1 AND (CASE WHEN COALESCE(initiated_by_profile_id,sender_profile_id)=sender_profile_id THEN recipient_profile_id ELSE sender_profile_id END)=$2 AND status=\'pending\' RETURNING id,status,responded_at AS "respondedAt"',[rid,a.id,body.decision])).rows[0]
    if(!row)throw new AuthError(409,'Solicitud no disponible o ya respondida')
    return {request:row,match:row.status==='accepted'?{id:row.id,requestId:row.id}:null}
   }
