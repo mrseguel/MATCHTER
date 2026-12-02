@@ -24,7 +24,7 @@ export function SwipeRealCard({card:source,onAct,onOpen,onPortfolio,busy=false,s
    {dx>40&&<span className="stamp sw-live-like">ME INTERESA</span>}{dx< -40&&<span className="stamp sw-live-pass">PASAR</span>}
    <div className="cap"><div className="row"><div className="av">{initials(card.name)}</div><div className="sw-live-identity"><b>{card.name}</b><div>{displayRole(card.role)}{card.workMode?' · '+modeLabel(card.workMode):''}</div></div></div></div>
   </div>
-  <div className="inf"><div className="row sw-live-meta"><b>{card.specialty}</b><span className="mut"><MapPin size={14}/>{card.city}</span></div><div className="clamp sw-live-bio">{card.bio||'Sin descripción publicada.'}</div>
+  <div className="inf"><div className="row sw-live-meta"><b>{card.specialty}</b><span className="mut"><MapPin size={14}/>{card.city}</span></div><div className="sw-live-about"><strong>{card.role==='Empresa'?'Sobre la empresa':'Sobre mí'}</strong><p className="sw-live-bio">{card.bio||'Sin descripción publicada.'}</p>{card.workMode&&<small className="sw-live-mode">{modeLabel(card.workMode)}</small>}</div>
    <button type="button" className="chip sw-live-more" onClick={onOpen}><Info size={16}/> Más información <ChevronRight size={16}/></button>
    <SwipeRealActions card={card} onAct={onAct} busy={busy} allowPass={swipe}/>
    <button type="button" className="btn sw-live-portfolio" onClick={onPortfolio}>Ver portafolio completo <ChevronRight size={16}/></button>
