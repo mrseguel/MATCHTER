@@ -1,0 +1,44 @@
+/* Client profile only: preserve the approved shell and other modules. */
+.cp-root{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;min-width:0;color:var(--tx);padding:2px 0 16px;box-sizing:border-box}
+.cp-root .cp-identity{display:grid;gap:14px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:17px}
+:root:not([data-matchter-theme=dark]) .cp-root .cp-identity{background:#f5f7fa}
+.cp-identity-row{display:flex;align-items:center;gap:14px;min-width:0}
+.cp-avatar-wrap{position:relative;display:block;width:70px;height:70px;flex:0 0 70px;isolation:isolate}
+.cp-avatar{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;color:#63738a;background:#dfe6ef}
+.cp-root .cp-avatar-wrap>.cp-camera{position:absolute;right:0;bottom:0;display:grid;place-items:center;box-sizing:border-box;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;margin:0;border:2px solid #fff;border-radius:50%;background:#ff5a00;color:#fff;box-shadow:0 2px 5px #13202d22;z-index:1}
+.cp-person{display:grid;gap:4px;min-width:0;flex:1}
+.cp-root .cp-person h2{font-size:20px;color:var(--tx);line-height:1.2;margin:0;overflow-wrap:anywhere}
+.cp-person>span{font-size:13px;color:var(--mut)}
+.cp-person>small{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut)}
+.cp-person>small svg{flex-shrink:0;color:var(--o)}
+.cp-root .cp-switch{display:flex;align-items:center;gap:10px;padding:12px;margin:0;background:#13202d;color:#fff;border:1px solid #36495c;border-radius:11px;width:100%;font-size:13px}
+.cp-switch>span{flex:1;text-align:left}
+.cp-verification,.cp-panel{display:grid;gap:11px;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:13px;min-width:0}
+.cp-verification-row{display:flex;align-items:center;gap:10px}
+.cp-verification-row>div{flex:1;min-width:0}
+.cp-verification-row strong{font-size:14px;color:var(--tx)}
+.cp-root .cp-verification-row p{font-size:12px;line-height:1.45;color:var(--mut);margin:3px 0 0}
+.cp-root .cp-icon{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:11px;background:#f1f4f8;color:#ff5a00}
+.cp-root .cp-verify{width:100%;padding:11px;margin:0;border:0;border-radius:10px;background:#ff5a00;color:#fff;font-size:13px}
+.cp-group{display:grid;gap:7px;min-width:0}
+.cp-root .cp-group h3{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.025em;color:var(--mut);margin:0 0 0 2px}
+.cp-root .cp-menu{display:grid;gap:0;border:1px solid var(--line);border-radius:15px;padding:3px 11px;margin:0;min-width:0;background:var(--card)}
+.cp-root .cp-menu-row{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;width:100%;margin:0;padding:11px 0;background:transparent;border:0;border-radius:0;color:var(--tx);font-size:13px}
+.cp-root .cp-menu-row+.cp-menu-row{border-top:1px solid var(--line)}
+.cp-menu-copy{display:grid;gap:3px;flex:1;min-width:0}
+.cp-menu-copy b{font-size:13px;line-height:1.3;font-weight:650}
+.cp-menu-copy small{font-size:11px;line-height:1.4;font-weight:400;color:var(--mut)}
+.cp-menu-row>svg:last-child{flex-shrink:0;color:var(--mut)}
+.cp-root .cp-logout{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;padding:12px;margin:0;background:transparent;color:#d94a4a;font-size:13px}
+.cp-root .cp-panel h3{margin:0;font-size:15px;color:var(--tx)}
+.cp-root .cp-panel p{margin:0;font-size:13px;line-height:1.55;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere}
+.cp-panel dl{display:grid;gap:5px;margin:0;font-size:13px}
+.cp-panel dt{color:var(--mut);font-size:11px}
+.cp-panel dd{margin:0 0 8px;color:var(--tx);overflow-wrap:anywhere}
+.cp-preview{color:var(--mut);font-size:11px}
+.cp-root .mt-details{margin-top:0;border:1px solid var(--line);border-radius:16px;padding:14px}
+.cp-root .mt-details-title h3{color:var(--tx)}
+.cp-root button:focus-visible{outline:2px solid var(--o);outline-offset:2px}
+[data-matchter-theme=dark] .cp-root .cp-avatar,[data-matchter-theme=dark] .cp-root .cp-icon{background:#34495c}
+[data-matchter-theme=dark] .cp-root .cp-avatar{color:#b5bbc5}
+[data-matchter-theme=dark] .cp-root .cp-avatar-wrap>.cp-camera{border-color:#202d3a}
