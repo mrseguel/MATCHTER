@@ -80,7 +80,11 @@ export function chatMessageTime(value,now=new Date()){
  const time=localHour.format(d),date=localDate.format(d)
  return date===localDate.format(now)?time:date+' · '+time
 }
-export function ChatMessageFrame({m,onRead,children}){
+export function ChatMessageFrame({m,onRead,onEdit,children}){
+ const [editing,setEditing]=useState(false),[draft,setDraft]=useState(''),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[now,setNow]=useState(Date.now())
+ const deadline=Date.parse(m.createdAt)+120000,canEdit=!!onEdit&&m.me&&m.kind==='text'&&!m.editedAt&&Number.isFinite(deadline)&&now<deadline
+ useEffect(()=>{if(!canEdit)return;const timer=setTimeout(()=>setNow(Date.now()),Math.max(0,deadline-Date.now()+10));return()=>clearTimeout(timer)},[canEdit,deadline])
+ async function submitEdit(e){e.preventDefault();if(saving)return;setSaving(true);setEditError('');try{await onEdit(m.id,draft);setEditing(false)}catch(e){setEditError(e.message||'No se pudo editar');setNow(Date.now())}finally{setSaving(false)}}
  const ref=useRef(null),notify=useRef(onRead);notify.current=onRead
  const actual=m.kind!=='workflow'&&typeof m.id==='string'&&uuid.test(m.id)
  useEffect(()=>{
@@ -94,5 +98,13 @@ export function ChatMessageFrame({m,onRead,children}){
  const time=chatMessageTime(m.createdAt)
  if(!actual)return children
  const status=m.receipt==='read'?'Leído':m.receipt==='delivered'?'Recibido':'Enviado'
- return <div ref={ref} className={'mt-message-frame'+(m.me?' mt-message-own':'')}>{children}{time&&<div className="mt-message-meta"><time dateTime={new Date(m.createdAt).toISOString()}>{time}</time>{m.me&&<span className={'mt-message-receipt'+(status==='Leído'?' mt-receipt-read':'')} role="img" aria-label={status} title={status}><svg width="17" height="13" viewBox="0 0 20 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 8 4 4 8-9"/>{status!=='Enviado'&&<path d="m9 11 2 1 8-9"/>}</svg></span>}</div>}</div>
+ return <div ref={ref} className={'mt-message-frame'+(m.me?' mt-message-own':'')}>{children}{editing&&<form className="mt-chat-edit" onSubmit={submitEdit}><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={3000} required aria-label="Editar mensaje"/><small>Una edición. El original permanece en el expediente.</small>{editError&&<small role="alert">{editError}</small>}<div className="row"><button type="button" className="chip" disabled={saving} onClick={()=>setEditing(false)}>Cancelar</button><button type="submit" className="btn sm" disabled={saving||!canEdit||!draft.trim()||draft.trim()===m.body}>Guardar edición</button></div></form>}{time&&<div className="mt-message-meta">{canEdit&&!editing&&<button type="button" className="mt-message-edit" onClick={()=>{setDraft(m.body);setEditing(true);setEditError('')}}>Editar</button>}{m.editedAt&&<span title={m.originalBody?'Original: '+m.originalBody:undefined}>Editado</span>}<time dateTime={new Date(m.createdAt).toISOString()}>{time}</time>{m.me&&<span className={'mt-message-receipt'+(status==='Leído'?' mt-receipt-read':'')} role="img" aria-label={status} title={status}><svg width="17" height="13" viewBox="0 0 20 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 8 4 4 8-9"/>{status!=='Enviado'&&<path d="m9 11 2 1 8-9"/>}</svg></span>}</div>}</div>
+}
+
+export function ChatOptions({job}){
+ const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('')
+ const root=useRef(null)
+ useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false)};const key=e=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}},[open])
+ async function toggle(){if(busy||job.privacy===null)return;setBusy(true);setNotice('');try{await job.changePrivacy(!job.privacy)}catch(e){setNotice(e.message||'No se pudo guardar')}finally{setBusy(false)}}
+ return <div className="mt-chat-options" ref={root}><button type="button" aria-label="Opciones de chat" aria-expanded={open} className="mt-chat-options-trigger" onClick={()=>{setOpen(v=>!v);setNotice('')}}><svg width="20" height="22" viewBox="0 0 20 22" fill="currentColor" aria-hidden="true"><circle cx="10" cy="5" r="1.8"/><circle cx="10" cy="11" r="1.8"/><circle cx="10" cy="17" r="1.8"/></svg></button>{open&&<div className="mt-chat-options-menu"><b>Opciones de chat</b><button type="button" role="switch" aria-checked={job.privacy===true} disabled={busy||job.privacy===null} onClick={toggle}><span>Confirmaciones de lectura<small>Si las desactivas, no se muestran los ticks azules en ninguno de los dos sentidos.</small></span><span className={'mt-chat-toggle'+(job.privacy?' on':'')} aria-hidden="true"/></button><button type="button" onClick={()=>{setOpen(false);job.openWorkflow('agreement')}}>Ver proyecto asociado</button><button type="button" onClick={()=>setNotice('El bloqueo de contactos solo podrá habilitarse tras el cierre conforme de todos los proyectos compartidos y sus reclamos. El historial se conserva.')}>Bloquear contacto</button><small>No se pueden eliminar mensajes ni conversaciones vinculadas al proyecto.</small>{notice&&<p role="status">{notice}</p>}</div>}</div>
 }

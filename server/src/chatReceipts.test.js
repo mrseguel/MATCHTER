@@ -8,6 +8,7 @@ test('receipt acknowledgments are restricted to accepted Match and incoming mess
   if(sql.startsWith('SELECT p.id,p.role'))return {rows:[{id:p[1],role:'Cliente'}]}
   if(sql.startsWith('SELECT id FROM matchter.swipe_requests'))return {rows:p[0]===rid&&[a,b].includes(p[1])?[{id:rid}]:[]}
   if(sql.startsWith('INSERT INTO matchter.swipe_message_receipts')){writes.push({sql,p});assert.match(sql,/m.sender_profile_id<>\$2/);assert.match(sql,/r.status='accepted'/);if(p[1]===b&&p[2].includes(mid)){deliveredAt||='2026-12-02T10:00:00Z';if(p[3].includes(mid))readAt||='2026-12-02T10:00:01Z'}return {rows:[]}}
+  if(sql.startsWith('SELECT e.message_id'))return {rows:[]}
   if(sql.startsWith('SELECT f.message_id'))return {rows:deliveredAt?[{id:mid,deliveredAt,readAt}]:[]}
   if(sql.startsWith('SELECT m.id'))return {rows:[{id:mid,body:'Hola',me:p[1]===a,createdAt:'2026-12-02T10:00:00Z'}]}
   throw Error('Unexpected SQL '+sql)

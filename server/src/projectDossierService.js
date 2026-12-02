@@ -85,7 +85,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
  // Shared messages in this exact match only. Structured requests are represented by a
  // readable label, not by internal JSON. Limit is explicit in coverage.
  const stageMessagesEnabled=options.stageMessagesEnabled===true;
- const communications=scope&&!stageMessagesEnabled?[]:(await q.query('SELECT body,created_at AS "at",sender_profile_id AS "senderId"'+(stageMessagesEnabled?',stage_no AS "stageNo",agreement_version AS "agreementVersion",contract_revision AS "contractRevision"':'')+' FROM matchter.swipe_messages WHERE request_id=$1'+(scope?' AND agreement_version=$3 AND contract_revision=$4 AND stage_no=$5':'')+' ORDER BY created_at,id LIMIT $2',scope?[id,MAX_ROWS+1,scope.agreementVersion,scope.contractRevision,scope.stageNo]:[id,MAX_ROWS+1])).rows
+ const communications=scope&&!stageMessagesEnabled?[]:(await q.query('SELECT body,created_at AS "at",sender_profile_id AS "senderId",(SELECT e.body FROM matchter.swipe_message_edits e WHERE e.message_id=swipe_messages.id) AS "editedBody",(SELECT e.edited_at FROM matchter.swipe_message_edits e WHERE e.message_id=swipe_messages.id) AS "editedAt"'+(stageMessagesEnabled?',stage_no AS "stageNo",agreement_version AS "agreementVersion",contract_revision AS "contractRevision"':'')+' FROM matchter.swipe_messages WHERE request_id=$1'+(scope?' AND agreement_version=$3 AND contract_revision=$4 AND stage_no=$5':'')+' ORDER BY created_at,id LIMIT $2',scope?[id,MAX_ROWS+1,scope.agreementVersion,scope.contractRevision,scope.stageNo]:[id,MAX_ROWS+1])).rows
  for(const m of communications.slice(0,MAX_ROWS)){
   let body=cleanText(m.body)
   if(body.startsWith('MATCHTER_REQUEST_V1:')){
@@ -93,6 +93,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
    catch{body='Solicitud estructurada no legible'}
   }
   events.push(withShared({kind:'communication',at:iso(m.at),title:m.senderId===project.clientProfileId?'Cliente · Mensaje':'Prestador · Mensaje',detail:body,demo:false,stageNo:m.stageNo??null,agreementVersion:m.agreementVersion??null,contractRevision:m.contractRevision??null}))
+  if(m.editedAt&&typeof m.editedBody==='string')events.push(withShared({kind:'communication',at:iso(m.editedAt),title:'Corrección de mensaje (se conserva el original)',detail:cleanText(m.editedBody),demo:false,stageNo:m.stageNo??null,agreementVersion:m.agreementVersion??null,contractRevision:m.contractRevision??null}))
  }
  const cases=[]
  let claimCount=0,caseHistoryComplete=true

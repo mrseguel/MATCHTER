@@ -121,12 +121,33 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
    if(query.receipts==='1'){
     const own=items.filter(m=>m.me).map(m=>m.id)
     if(own.length){
-     const states=(await db.query('SELECT f.message_id AS id,f.delivered_at AS "deliveredAt",f.read_at AS "readAt" FROM matchter.swipe_message_receipts f JOIN matchter.swipe_messages m ON m.id=f.message_id WHERE m.request_id=$1 AND m.sender_profile_id=$2 AND m.id=ANY($3::uuid[])',[rid,a.id,own])).rows
+     const states=(await db.query('SELECT f.message_id AS id,f.delivered_at AS "deliveredAt",CASE WHEN COALESCE(own.read_enabled,true) AND COALESCE(peer.read_enabled,true) THEN f.read_at ELSE NULL END AS "readAt" FROM matchter.swipe_message_receipts f JOIN matchter.swipe_messages m ON m.id=f.message_id JOIN matchter.swipe_requests r ON r.id=m.request_id LEFT JOIN matchter.swipe_chat_privacy own ON own.profile_id=$2 LEFT JOIN matchter.swipe_chat_privacy peer ON peer.profile_id=CASE WHEN r.sender_profile_id=$2 THEN r.recipient_profile_id ELSE r.sender_profile_id END WHERE m.request_id=$1 AND m.sender_profile_id=$2 AND m.id=ANY($3::uuid[])',[rid,a.id,own])).rows
      const byId=new Map(states.map(r=>[r.id,r]))
      for(const m of items)if(m.me){const r=byId.get(m.id);m.receipt=r?.readAt?'read':r?.deliveredAt?'delivered':'sent'}
     }
    }
+   if(query.receipts==='1'&&items.length){
+    const edits=(await db.query('SELECT e.message_id AS id,e.body,e.edited_at AS "editedAt" FROM matchter.swipe_message_edits e JOIN matchter.swipe_messages m ON m.id=e.message_id WHERE m.request_id=$1 AND m.id=ANY($2::uuid[])',[rid,items.map(m=>m.id)])).rows
+    const byId=new Map(edits.map(e=>[e.id,e]))
+    for(const m of items){const e=byId.get(m.id);if(e){m.originalBody=m.body;m.body=e.body;m.editedAt=e.editedAt}}
+   }
    return {messages:items.map(readMessage),hasMore:more}
+  },
+  async chatPrivacy(header,query){const a=await actor(header,query.role);const row=(await db.query('SELECT read_enabled AS enabled FROM matchter.swipe_chat_privacy WHERE profile_id=$1',[a.id])).rows[0];return {enabled:row?.enabled!==false}},
+  async changeChatPrivacy(header,body){const a=await actor(header,body?.role);if(Object.keys(body).some(k=>!['role','enabled'].includes(k))||typeof body.enabled!=='boolean')throw new AuthError(400,'Configuración no válida');await db.query('INSERT INTO matchter.swipe_chat_privacy(profile_id,read_enabled) VALUES($1,$2) ON CONFLICT(profile_id) DO UPDATE SET read_enabled=EXCLUDED.read_enabled',[a.id,body.enabled]);return {enabled:body.enabled}},
+  async editMessage(header,body){
+   const a=await actor(header,body?.role)
+   if(Object.keys(body).some(k=>!['role','requestId','messageId','body'].includes(k)))throw new AuthError(400,'Edición no válida')
+   const rid=await match(a,body.requestId),mid=id(body.messageId),value=typeof body.body==='string'?body.body.trim():''
+   if(!value||value.length>3000||value.startsWith(requestPrefix)||value.startsWith(MEDIA_PREFIX))throw new AuthError(400,'Escribe un mensaje válido')
+   const row=(await db.query(`INSERT INTO matchter.swipe_message_edits(message_id,body)
+    SELECT m.id,$4 FROM matchter.swipe_messages m JOIN matchter.swipe_requests r ON r.id=m.request_id
+    WHERE m.id=$3 AND m.request_id=$1 AND m.sender_profile_id=$2 AND r.status='accepted'
+     AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
+     AND m.created_at>=now()-interval '2 minutes' AND m.body NOT LIKE 'MATCHTER_REQUEST_V1:%' AND m.body NOT LIKE 'MATCHTER_MEDIA_V1:%' AND m.body<>$4
+    ON CONFLICT(message_id) DO NOTHING RETURNING message_id AS id,body,edited_at AS "editedAt"`,[rid,a.id,mid,value])).rows[0]
+   if(!row)throw new AuthError(409,'Solo puedes editar un mensaje de texto propio una vez, dentro de los primeros dos minutos.')
+   return {edit:row}
   },
   async receipts(header,body){
    const a=await actor(header,body?.role)
@@ -136,8 +157,9 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
    if(ids.length>100)throw new AuthError(400,'Demasiados mensajes')
    const rid=await match(a,body.requestId)
    if(ids.length)await db.query(`INSERT INTO matchter.swipe_message_receipts AS receipt(message_id,delivered_at,read_at)
-    SELECT m.id,now(),CASE WHEN m.id=ANY($4::uuid[]) THEN now() ELSE NULL END
+    SELECT m.id,now(),CASE WHEN m.id=ANY($4::uuid[]) AND COALESCE(own.read_enabled,true) AND COALESCE(peer.read_enabled,true) THEN now() ELSE NULL END
     FROM matchter.swipe_messages m JOIN matchter.swipe_requests r ON r.id=m.request_id
+    LEFT JOIN matchter.swipe_chat_privacy own ON own.profile_id=$2 LEFT JOIN matchter.swipe_chat_privacy peer ON peer.profile_id=m.sender_profile_id
     WHERE m.request_id=$1 AND m.sender_profile_id<>$2 AND m.id=ANY($3::uuid[]) AND r.status='accepted'
     AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
     ON CONFLICT(message_id) DO UPDATE SET read_at=COALESCE(receipt.read_at,EXCLUDED.read_at)

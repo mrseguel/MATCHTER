@@ -17,6 +17,11 @@ export function Thread({client,role,thread,onBack}){
  const [items,setItems]=useState([]),[hasMore,setHasMore]=useState(false),[busy,setBusy]=useState(true),[error,setError]=useState('')
  const [workflow,setWorkflow]=useState(null),[workflowError,setWorkflowError]=useState(''),[screen,setScreen]=useState(null)
  const [claimStage,setClaimStage]=useState(null)
+ const [privacy,setPrivacy]=useState(null)
+ const privacySeq=useRef(0)
+ async function loadPrivacy(){const seq=++privacySeq.current;try{const r=await messagesRequest(client,'chat-privacy',role);if(alive.current&&seq===privacySeq.current)setPrivacy(r.enabled===true)}catch{}}
+ async function changePrivacy(enabled){++privacySeq.current;const r=await messagesRequest(client,'chat-privacy',role,{enabled});if(alive.current){setPrivacy(r.enabled===true);load(false,true)}}
+ async function editMessage(id,body){const r=await messagesRequest(client,'edit',role,{requestId:thread.id,messageId:id,body});if(!r.edit?.editedAt)throw Error('No se confirmó la edición');if(alive.current)setItems(prev=>prev.map(m=>m.id===id?{...m,originalBody:m.originalBody??m.body,body:r.edit.body,editedAt:r.edit.editedAt}:m))}
  const [coordination,setCoordination]=useState(null),[coordinationError,setCoordinationError]=useState('')
  const coordinationSeq=useRef(0),coordinationBusy=useRef(false)
  async function refreshCoordination(){if(coordinationBusy.current)return;const seq=++coordinationSeq.current;try{const data=await messagesRequest(client,'coordination',role,undefined,{requestId:thread.id});if(alive.current&&seq===coordinationSeq.current){setCoordination(data);setCoordinationError('')}}catch(e){if(alive.current&&seq===coordinationSeq.current)setCoordinationError(e.message)}}
@@ -32,7 +37,7 @@ export function Thread({client,role,thread,onBack}){
   try{await messagesRequest(client,'receipts',role,{requestId:thread.id,delivered,read});for(const id of ids){q.delivered.delete(id);q.deliveredSeen.add(id)}for(const id of read){q.read.delete(id);q.seen.add(id)}}catch{}finally{receiptBusy.current=false}
  }
  function markRead(id){const q=receiptQueue.current;if(!q.seen.has(id)){q.read.add(id);flushReceipts()}}
- useEffect(()=>{alive.current=true;load(false);refreshWorkflow();refreshCoordination();const refresh=()=>{if(document.visibilityState!=='hidden'){load(false,true);refreshWorkflow();refreshCoordination()}};const timer=setInterval(refresh,8000),receiptTimer=setInterval(flushReceipts,2000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{alive.current=false;clearInterval(timer);clearInterval(receiptTimer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}},[thread.id,role,client])
+ useEffect(()=>{alive.current=true;load(false);loadPrivacy();refreshWorkflow();refreshCoordination();const refresh=()=>{if(document.visibilityState!=='hidden'){load(false,true);refreshWorkflow();refreshCoordination()}};const timer=setInterval(refresh,8000),receiptTimer=setInterval(flushReceipts,2000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{alive.current=false;clearInterval(timer);clearInterval(receiptTimer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}},[thread.id,role,client])
  async function load(older=false,quiet=false){
   if(inFlight.current||older&&!oldest.current)return
   inFlight.current=true;if(!quiet)setBusy(true)
@@ -69,7 +74,7 @@ export function Thread({client,role,thread,onBack}){
  const p={id:thread.id,name:thread.peerName,e:'👤',c:'#e6e9ef'}
  const context={client,role,requestId:thread.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined,providerLabel:workflow?.providerLabel||({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role==='Cliente'?thread.peerRole:role]||'Contraparte')}
  const openWorkflow=target=>{setScreen(target);refreshWorkflow()}
- const job={id:thread.id,project:thread.project,sendMedia,markRead,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
+ const job={id:thread.id,project:thread.project,sendMedia,markRead,privacy,changePrivacy,editMessage,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
  const actor={id:role==='Cliente'?'client':'provider'}
  const documents=[['agreement','Acuerdo previo',true],['contract','Contrato escrito',!!workflow?.contract||!!(workflow?.agreement?.confirmed?.client&&workflow?.agreement?.confirmed?.provider)],['notary','Trámite notarial',workflow?.notaryAvailable],['stages',workflow?.complete?'Proyecto recibido conforme':'Etapas y pagos',workflow?.stagesAvailable],['claims','Reclamos y mediación',workflow?.claimsAvailable&&workflow?.stagesAvailable],['review','Calificación',workflow?.complete&&(role==='Cliente'||!!workflow?.review)],['dossier','Expediente integral de respaldo',workflow?.dossierAccess!==undefined]]
  if(screen)return <Overlay title={documents.find(d=>d[0]===screen)?.[1]||'Proyecto'} onBack={()=>{setScreen(null);refreshWorkflow();load(false,true)}}>
