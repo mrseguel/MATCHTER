@@ -6,12 +6,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const dom=new JSDOM('<div id="left"></div><div id="right"></div><div id="root"></div>',{url:'https://matchter.example.invalid/',pretendToBeVisual:true});
  global.window=dom.window;global.document=dom.window.document;global.FormData=dom.window.FormData;global.sessionStorage=dom.window.sessionStorage;global.IS_REACT_ACT_ENVIRONMENT=true;
  const React=require('react'),{createRoot}=require('react-dom/client'),{RealSwipe}=require(output),{act}=React;
- const calls=[],profile={id:'provider-fixture',displayName:'Profesional QA',role:'Profesional',city:'Labranza',specialty:'Electricidad',bio:'Instalaciones eléctricas domiciliarias, mantenimiento y proyectos. Trabajamos con planificación y atención a los detalles.',saved:false};
+ const calls=[],profile={id:'provider-fixture',displayName:'Profesional QA',role:'Profesional',city:'Labranza',specialty:'Electricidad',bio:'Instalaciones eléctricas domiciliarias, mantenimiento y proyectos. Trabajamos con planificación y atención a los detalles.',saved:false,availability:'limited'};
  let saved=false,requestStatus='pending',messageOpened=null,failFavorite=true;const animations=[];
  window.matchMedia=()=>({matches:false});window.Element.prototype.animate=function(){animations.push(this.className?.baseVal||this.className);const a={cancel(){a.oncancel?.()}};setTimeout(()=>a.onfinish?.(),0);return a};
  global.fetch=async(url,opts)=>{
   const pathName=new URL(url,'https://matchter.example.invalid').pathname.split('/').pop(),body=opts.body?JSON.parse(opts.body):null;
-  calls.push({pathName,body});let response={};
+  calls.push({pathName,body,availability:new URL(url,'https://matchter.example.invalid').searchParams.get('availability')});let response={};
   if(pathName==='details')response={role:'Cliente',details:{city:'Temuco',specialty:'',bio:'',workMode:'',businessName:''}};
   else if(pathName==='own')response={card:{city:'Labranza'}};
   else if(pathName==='cards'||pathName==='favorites')response={cards:pathName==='favorites'&&!saved?[]:[{...profile,saved}]};
@@ -28,8 +28,9 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const byText=(t)=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()===t);
  try{
   await act(async()=>{root.render(React.createElement(RealSwipe,{key:'client',client,role:'Cliente',headerLeft:document.getElementById('left'),headerRight:document.getElementById('right'),onOpenMessages:id=>messageOpened=id}));await delay()});await act(delay);
-  assert.ok(document.querySelector('.sw-live-card'));assert.match(document.body.textContent,/Profesional QA/);assert.equal(document.querySelector('.sw-live-card img'),null);assert.match(document.querySelector('.sw-distance-label').textContent,/^A 14 km de ti$/);
+  assert.ok(document.querySelector('.sw-live-card'));assert.match(document.body.textContent,/Profesional QA/);assert.equal(document.querySelector('.sw-live-card img'),null);assert.equal(document.querySelector('.sw-live-hero .pa-badge').textContent,'Disponibilidad limitada');assert.match(document.querySelector('.sw-distance-label').textContent,/^A 14 km de ti$/);
   assert.equal(document.querySelector('.sw-live-about strong').textContent,'Sobre mí');assert.equal(document.querySelector('.sw-live-bio').textContent,profile.bio);assert.equal(document.querySelector('.sw-live-bio').classList.contains('clamp'),false);assert.ok(document.querySelector('.sw-live-portfolio'));
+  await click(document.querySelector('[aria-label="Filtros de búsqueda"]'));const availSelect=document.querySelector('[aria-label="Disponibilidad"]');assert.ok(availSelect);await act(async()=>{availSelect.value='available_limited';availSelect.dispatchEvent(new window.Event('change',{bubbles:true}));await delay()});await click(byText('Aplicar filtros'));assert.equal(calls.filter(x=>x.pathName==='cards').at(-1).availability,'available_limited');
   const undo=()=>document.querySelector('[aria-label="Volver al perfil anterior"]');
   assert.ok(undo().disabled);await click(document.querySelector('[aria-label="Pasar"]'));assert.equal(document.querySelector('.sw-live-card'),null);assert.equal(undo().disabled,false);await click(undo());assert.ok(document.querySelector('.sw-live-card'));assert.ok(undo().disabled);
   await click(document.querySelector('[aria-label="Guardar perfil"]'));assert.equal(saved,false);assert.equal(animations.length,0);assert.equal(document.querySelector('[aria-label="Guardar perfil"]').getAttribute('aria-pressed'),'false');
