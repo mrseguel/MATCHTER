@@ -22,7 +22,8 @@
     "jose": "^6.1.0"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "jsdom": "26.1.0"
   },
   "overrides": {
     "@neondatabase/auth": {
