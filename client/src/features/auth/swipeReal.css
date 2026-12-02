@@ -319,4 +319,26 @@
 @media(max-width:380px){.mt-functional-shell .mt-swipe-header:has(.sw-add-project-anchor) .sw-header-control{width:29px}.mt-functional-shell .mt-swipe-header:has(.sw-add-project-anchor)>.logo{font-size:21px;gap:4px}.mt-functional-shell .mt-swipe-header:has(.sw-add-project-anchor)>.logo>.sw-v3-logo{width:24px;height:24px;flex-basis:24px}.sw-welcome-header-preview .sw-preview-left,.sw-welcome-header-preview .sw-preview-right{gap:4px}.sw-welcome-header-preview .sw-preview-logo{font-size:16px}}
 
 /* Approved project form: optional fields, plain-language targeting, compact controls. */
-.sw-project-form .sw-form-example{font-size:11px;font-weight:400;color:var(--mut);line-height:1.35}.sw-project-form .sw-project-target-info{display:flex;align-items:flex-start;gap:6px;font-size:11px;line-height:1.45;color:var(--mut);margin:0 0 4px}.sw-project-target-info>svg{flex:none;color:var(--tx)}.sw-project-optional-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sw-project-optional-pair input{min-width:0;width:100%}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions{justify-content:center;gap:clamp(10px,4vw,22px)}
+.sw-project-form .sw-form-example{font-size:11px;font-weight:400;color:var(--mut);line-height:1.35}.sw-project-form .sw-project-target-info{display:flex;align-items:flex-start;gap:6px;font-size:11px;line-height:1.45;color:var(--mut);margin:0 0 4px}.sw-project-target-info>svg{flex:none;color:var(--tx)}.sw-project-optional-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sw-project-optional-pair input{min-width:0;width:100%}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions{justify-content:center;gap:clamp(16px,8cqw,32px)}
+
+/* Exact approved header and centered actions, sized to the actual card rather than desktop viewport. */
+.mt-functional-shell .sw-project-form{padding:12px;border-radius:15px;gap:13px}
+.sw-project-form-head{display:grid;gap:9px;background:#f1f5f9;border:1px solid #e4ebf3;border-radius:13px;padding:13px 12px 12px;color:#193650}
+.sw-project-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sw-project-title-lockup{display:flex;align-items:center;gap:9px;min-width:0}
+.sw-project-title-icon{width:36px;height:36px;flex:none;display:grid;place-items:center;background:#fff0e5;color:#ff5900;border-radius:10px}
+.sw-project-form .sw-project-title-lockup h3{font:800 16px/1.2 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:-.4px;margin:0;overflow-wrap:anywhere;color:inherit}
+.sw-project-form .sw-project-form-head>p{font-size:12px;line-height:1.48;color:#485e75;margin:0}
+.sw-project-privacy{display:flex;align-items:flex-start;gap:5px;border-top:1px solid #dfe6ef;padding-top:8px;font-size:10px;line-height:1.4;color:#64748b}
+.sw-project-privacy>svg{flex:none;color:#193650}
+[data-matchter-theme=dark] .sw-project-form-head{background:var(--soft);border-color:var(--line);color:var(--tx)}
+[data-matchter-theme=dark] .sw-project-form .sw-project-form-head>p,[data-matchter-theme=dark] .sw-project-privacy{color:var(--mut)}
+[data-matchter-theme=dark] .sw-project-privacy{border-color:var(--line)}
+[data-matchter-theme=dark] .sw-project-privacy>svg{color:var(--tx)}
+.mt-functional-shell .sw-real .sw-v3-card>.inf.sw-v3-info{container-type:inline-size}
+.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions{padding-inline:12px;gap:clamp(16px,8cqw,32px)}
+.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .act{flex:0 0 auto;white-space:nowrap}
+@container (max-width:340px){.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions{gap:18px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .act:not(.sw-save)>button{width:80px;height:80px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .sw-save>button{width:50px;height:50px}}
+@container (max-width:285px){.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions{gap:12px;padding-inline:8px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .act:not(.sw-save)>button{width:70px;height:70px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .sw-save>button{width:44px;height:44px}}
+@media(max-height:600px){.mt-functional-shell .sw-screen-fit .sw-v3-card .sw-live-actions .act:not(.sw-save)>button{width:64px;height:64px}.mt-functional-shell .sw-screen-fit .sw-v3-card .sw-live-actions .sw-save>button{width:44px;height:44px}}
+@media(max-width:365px){.sw-project-title-icon{width:32px;height:32px}.sw-project-form .sw-project-title-lockup h3{font-size:14px}}
