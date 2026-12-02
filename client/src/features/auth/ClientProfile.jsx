@@ -3,6 +3,7 @@ import {UserRound,Camera,MapPin,ArrowLeftRight,ChevronDown,ChevronRight,ShieldCh
 import {detailsRequest} from './profileDetailsApi.js'
 import {ProfileDetailsEditor} from './ProfileDetailsEditor.jsx'
 import './clientProfile.css'
+import {ProfileRating} from './ProfileReputation.jsx'
 
 function usePrivateDetails(client,enabled=true){
  const [details,setDetails]=useState(null)
@@ -28,7 +29,7 @@ export function ClientProfile({client,session,ready,blocked,open,onToggle,roleMe
  ['privacy','Privacidad y seguridad','Información y visibilidad de tus datos',LockKeyhole,true]]]]
  if(extraShortcuts.length)groups.push(['Otros accesos',extraShortcuts.map(([key,label,_enabled,Icon])=>[key,label,'',Icon,true])])
  return <div className="cp-root" aria-label="Mi perfil de cliente">
- <section className="cp-identity"><div className="cp-identity-row"><Avatar disabled={blocked||!ready} onPhoto={()=>onOpen('photo')}/><div className="cp-person"><h2>{session?.user?.name||'Mi cuenta'}</h2><span>Perfil de cliente</span><small><MapPin size={13}/>{details?.city||'Localidad sin indicar'}</small></div></div>
+ <section className="cp-identity"><div className="cp-identity-row"><Avatar disabled={blocked||!ready} onPhoto={()=>onOpen('photo')}/><div className="cp-person"><h2>{session?.user?.name||'Mi cuenta'}</h2><span>Perfil de cliente</span><small><MapPin size={13}/>{details?.city||'Localidad sin indicar'}</small></div><ProfileRating disabled={blocked||!ready} onOpen={()=>onOpen('ratings')}/></div>
  <button type="button" className="cp-switch" aria-expanded={open} disabled={blocked||!ready} onClick={onToggle}><ArrowLeftRight size={17}/><span>Cambiar perfil</span><ChevronDown size={17}/></button>{open&&roleMenu}</section>
  <section className="cp-verification"><div className="cp-verification-row"><span className="cp-icon"><ShieldCheck size={25}/></span><div><strong>Verificación de identidad</strong><p>Genera mayor confianza al contratar.</p></div></div><button type="button" className="cp-verify" disabled={blocked||!ready} onClick={()=>onOpen('verification')}>Verificar mi identidad</button></section>
  {groups.map(([title,items])=><section key={title} className="cp-group"><h3>{title}</h3><div className="cp-menu mt-functional-shortcuts">{items.map(([key,label,desc,Icon,enabled])=><button key={key} type="button" className="cp-menu-row" disabled={blocked||!ready||!enabled} onClick={()=>key==='projects'?onProjects():onOpen(key)}><span className="cp-icon"><Icon size={20}/></span><span className="cp-menu-copy"><b>{label}</b><small>{enabled?desc:'En integración'}</small></span><ChevronRight size={17}/></button>)}</div></section>)}
