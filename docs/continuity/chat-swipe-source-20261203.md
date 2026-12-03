@@ -1,0 +1,2 @@
+# Origen de conversaciones — 3 diciembre 2026
+Cambio visual solicitado: sustituir Matches por Swipe tanto en etiqueta azul marino de las tarjetas de Todos los mensajes como en selector superior Swipe/Play/Works. No modificar claves internas, Match confirmado, relaciones o solicitudes de contacto. No atribuir a Play/Works conversaciones de Swipe; esos orígenes siguen pendientes de sus servicios autenticados. Mantener el resto del diseño. Guardado para revisión conjunta; no publicar Vercel por este cambio.
