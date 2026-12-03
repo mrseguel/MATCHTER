@@ -3,6 +3,7 @@
   "buildCommand": "npm run test:beta",
   "git": {
     "deploymentEnabled": {
+      "integration/beta-chat-t11-20261203": false,
       "archive/reclamos-t11-20261203": false
     }
   }
