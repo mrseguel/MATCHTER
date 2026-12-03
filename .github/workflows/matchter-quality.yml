@@ -1,0 +1,33 @@
+name: MATCHTER Quality Gate
+
+on:
+  push:
+    branches:
+      - ci/quality-gate
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  beta-quality:
+    name: Beta quality checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Reproduce beta, run tests and smoke checks
+        run: node scripts/build-demo.cjs
