@@ -1,6 +1,8 @@
 import React,{useState} from 'react'
 import {FolderOpen,Folder,ShieldCheck,FileText,CalendarDays,ClipboardCheck,Wallet,Scale,HardHat,MessagesSquare,CheckCircle,Clock,ChevronRight,ChevronDown,ArrowLeft,Download,Lock,Circle,Files,MessageCircle} from 'lucide-react'
 import {demoProjectSummary} from './myProjectsModel.js'
+import {SwipeNavIcon} from '../settings/SwipeNavIcon.jsx'
+import {projectDashboard} from './projectDashboard.mjs'
 import './myProjects.css'
 const clp=n=>n==null?'Por definir':new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'}).format(n)
 const date=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleDateString('es-CL',{month:'long',year:'numeric'}):'Fecha por registrar'
@@ -10,7 +12,7 @@ function Plan({p}){return <span className={'mp-plan '+(p.plan==='Premium'?'premi
 function State({p}){return <span className={'mp-state '+(p.final?'complete':'')}>{p.final?<CheckCircle size={15}/>:<Clock size={15}/>} {p.state}</span>}
 function Progress({p}){return <div className="mp-progress"><div><span>Avance físico</span><b>{p.progress==null?'Por registrar':p.progress+'%'}</b></div><div className="mp-bar"><i style={{width:(p.progress??0)+'%',background:p.final?'#16a34a':p.plan==='Premium'?'#e88821':'var(--mp-navy-ink)'}}/></div><small>{received(p)}</small></div>}
 function DocRow({children,note}){return <div className="mp-docrow"><FileText size={15}/><div>{children}{note&&<small>{note}</small>}</div></div>}
-export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier,renderStageDownloads,onHeaderChange,renderPublicHeader}){
+export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,onClaims,realProjects=null,hasMore=false,onMore,busy=false,error='',onRetry,renderDossier,renderStageDownloads,onHeaderChange,renderPublicHeader,publicProjects=null,publicationActiveId,publicationLoading=false,publicationError='',onPublicationRetry,publicationBusy=false,onPublicationOpen,onPublicationUse,onPublicationClose}){
  const real=Array.isArray(realProjects),projects=real?realProjects:jobs.map(j=>demoProjectSummary(j,contacts.find(c=>c.id===j.id)))
  const [filter,setFilter]=useState('Todos'),[selected,setSelected]=useState(null),[expanded,setExpanded]=useState([])
  const p=projects.find(x=>x.id===selected),peer=role==='Cliente'?'Prestador':'Cliente'
@@ -18,7 +20,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  const open=(id,section)=>{setSelected(id);setExpanded(section?[section]:[]);onHeaderChange?.({title:'Detalle del proyecto',back:close})}
  const toggle=id=>setExpanded(old=>old.includes(id)?old.filter(v=>v!==id):[...old,id])
  const action=(type)=>onOpen({t:type,id:p.id,project:p})
- const list=projects.filter(x=>filter==='Todos'||x.state===filter)
+ const {list,stats,filters}=projectDashboard(projects,publicProjects,filter)
  const detail=id=>{
   if(real){
    const control=(target,label)=><button type="button" className="btn out" onClick={()=>action(target)}>{label} <ChevronRight size={16}/></button>
@@ -48,17 +50,26 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  }
  return <section className="mp-root">
  {!p?<>{renderPublicHeader?renderPublicHeader():<header className="mp-header"><div><h2>Mis proyectos</h2><p>Gestiona tus obras y su documentación.</p></div><FolderOpen size={28} color="var(--mp-navy-ink)"/></header>}
- <div className="mp-stats">{[[projects.length,'Proyectos'],[projects.filter(x=>x.state==='En ejecución').length,'En ejecución'],[projects.filter(x=>x.final).length,'Finalizados']].map(([n,label])=><div key={label}><b>{n}</b><small>{label}</small></div>)}</div>
- {real&&hasMore&&<small>Contadores de proyectos cargados. Carga más para consultar el historial completo.</small>}
- <div className="mp-filter" role="group" aria-label="Filtrar proyectos">{['Todos','En ejecución','Finalizado'].map(v=><button key={v} type="button" aria-pressed={filter===v} className={filter===v?'active':''} onClick={()=>setFilter(v)}>{v==='Finalizado'?'Finalizados':v}</button>)}</div>
- {real&&error&&<div role="alert"><p>{error}</p><button className="btn out" onClick={onRetry}>Reintentar</button></div>}{real&&busy&&<p role="status" className="mut">Cargando proyectos…</p>}{!list.length&&!busy&&!error&&<div className="card"><p className="mut">No hay proyectos cargados en esta categoría.</p></div>}
- {list.map(x=><article key={x.id} className="mp-card">
+ <div className={'mp-stats'+(publicProjects!==null?' mp-stats-four':'')}>{stats.map(({n,label,key})=><button type="button" key={key} className={key==='Todos'?'mp-stat-total':''} aria-pressed={filter===key} onClick={()=>setFilter(key)}><b>{n}</b><small>{label}</small></button>)}</div>
+ {(real&&hasMore||publicProjects?.length===100)&&<small>Contadores de proyectos cargados; pueden existir más antecedentes.</small>}
+ {publicationError&&<div role="alert"><p>{publicationError}</p><button type="button" className="btn out" disabled={publicationBusy} onClick={onPublicationRetry}>Reintentar publicaciones</button></div>}
+ {publicationLoading&&<small role="status">Consultando tus publicaciones…</small>}
+ <div className="mp-filter" role="group" aria-label="Filtrar proyectos">{filters.map(v=><button key={v} type="button" aria-pressed={filter===v} className={filter===v?'active':''} onClick={()=>setFilter(v)}>{v==='Finalizado'?'Finalizados':v}</button>)}</div>
+ {real&&error&&<div role="alert"><p>{error}</p><button className="btn out" onClick={onRetry}>Reintentar</button></div>}{real&&busy&&<p role="status" className="mut">Cargando proyectos…</p>}{!list.length&&!busy&&!error&&!publicationLoading&&!publicationError&&<div className="card"><p className="mut">No hay proyectos cargados en esta categoría.</p></div>}
+ {list.map(({kind,project:x,key})=>kind==='swipe'?<article key={key} className="mp-card mp-swipe-project">
+ <div className="mp-row"><Folder size={24} color="var(--o,#f58220)"/>{filter==='Todos'&&<span className="mp-swipe-lockup"><SwipeNavIcon size={26}/><b>Swipe</b></span>}</div>
+ <div><h3>{x.details.projectTitle}</h3><small>{x.details.location}{x.details.area?' · '+x.details.area:''}</small></div>
+ <div className="mp-row"><span className="mp-swipe-status">{x.published?(publicationActiveId===x.id?'Proyecto activo en Swipe':'Publicado en Swipe'):'Retirado de Swipe'}</span><b>{clp(x.details.budget)}</b></div>
+ <button type="button" className="mp-primary mp-primary-swipe" onClick={()=>onPublicationOpen(x.id,'view')}>Ver proyecto <ChevronRight size={17}/></button>
+ {x.published&&<><div className="mp-actions"><button type="button" disabled={publicationBusy} onClick={()=>onPublicationOpen(x.id,'edit')}>Modificar proyecto</button><button type="button" disabled={publicationBusy} onClick={()=>onPublicationUse(x.id)}>Explorar en Swipe</button></div><button type="button" className="chip" disabled={publicationBusy} onClick={()=>onPublicationClose(x.id)}>Retirar de Swipe</button></>}
+ </article>:<article key={key} className="mp-card">
  <div className="mp-row"><Folder size={24} color={x.plan==='Premium'?'#e88821':'var(--mp-navy-ink)'}/><Plan p={x}/></div>
  <div><h3>{x.title}</h3><small>{peer}: {x.person}</small><small>{date(x.date)}</small></div>
  <div className="mp-row"><State p={x}/><b>{clp(x.amount)}</b></div><Progress p={x}/>
  <button className="mp-primary" onClick={()=>open(x.id)}>Ver proyecto <ChevronRight size={17}/></button>
  <div className="mp-actions"><button onClick={()=>onOpen({t:real?'contractDocument':'contract',id:x.id,project:x})}><FileText size={16}/> Contrato</button><button onClick={()=>real?onOpen({t:'progress',id:x.id,project:x}):open(x.id,'stages')}><ClipboardCheck size={16}/> Ver avances</button></div>
  </article>)}
+ {publicationActiveId&&<button type="button" className="sw-project-navy" disabled={publicationBusy} onClick={()=>onPublicationUse(null)}>Explorar sin utilizar este proyecto</button>}
  {real&&hasMore&&<button className="btn out" disabled={busy} onClick={onMore}>Cargar más proyectos</button>}{onPublic&&<button className="btn out" onClick={onPublic}>{role==='Cliente'?'Publicar o gestionar encargos públicos':'Explorar proyectos públicos'}</button>}
  </>:<>
  {!onHeaderChange&&<div className="mp-back"><button type="button" onClick={close} aria-label="Volver a mis proyectos"><ArrowLeft size={20}/></button><b>Detalle del proyecto</b></div>}

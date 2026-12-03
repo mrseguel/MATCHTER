@@ -69,3 +69,15 @@ export function PublishedProjectsHeader({client,role,onExplore}){
  const use=projectId=>run(async()=>{await swipeRequest(client,'select-project',role,{projectId});onExplore?.()})
  return <section className="mp-public-header" aria-label="Mis publicaciones en Swipe">{error&&<div role="alert"><p>{error}</p>{!data&&<button className="chip" onClick={()=>setRevision(v=>v+1)}>Reintentar</button>}</div>}{data?<PublicProjectsPanel client={client} role={role} projectsIntro projects={data.projects} selectedId={data.selectedProjectId} busy={busy} onCreate={create} onEdit={edit} onClose={close} onUse={use}/>: <><ProjectsIntro busy/>{!error&&<small>Consultando tus publicaciones…</small>}</>}</section>
 }
+
+// Shared data for Mis proyectos; standalone Swipe manager stays intact.
+export function useMySwipePublications({client,role,onExplore}){
+ const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),lock=useRef(false),generation=useRef(0)
+ useEffect(()=>{const n=++generation.current;setData(null);setError('');if(role==='Cliente')swipeRequest(client,'public-projects',role).then(r=>{if(generation.current===n){if(!Array.isArray(r.projects))throw Error('Listado de publicaciones no válido');setData(r)}}).catch(e=>{if(generation.current===n)setError(e.message)});return()=>{++generation.current}},[client,role,revision])
+ const run=async(fn)=>{if(lock.current||!data||role!=='Cliente')return false;lock.current=true;setBusy(true);setError('');const n=generation.current;try{await fn(n);return generation.current===n}catch(e){if(generation.current===n)setError(e.message);return false}finally{lock.current=false;setBusy(false)}}
+ const create=project=>run(async n=>{const r=await swipeRequest(client,'public-projects',role,{project});if(generation.current!==n)return;setData(d=>({...d,projects:[r.project,...d.projects],selectedProjectId:r.project.id,welcomeSeen:true}));onExplore?.()})
+ const edit=(projectId,project)=>run(async n=>{const r=await swipeRequest(client,'edit-project',role,{projectId,project});if(generation.current===n)setData(d=>({...d,projects:d.projects.map(p=>p.id===projectId?r.project:p)}))})
+ const close=projectId=>run(async n=>{await swipeRequest(client,'close-project',role,{projectId});if(generation.current===n)setData(d=>({...d,projects:d.projects.map(p=>p.id===projectId?{...p,published:false}:p),selectedProjectId:d.selectedProjectId===projectId?null:d.selectedProjectId}))})
+ const use=projectId=>run(async n=>{await swipeRequest(client,'select-project',role,{projectId});if(generation.current===n){setData(d=>({...d,selectedProjectId:projectId}));onExplore?.()}})
+ return {data,error,busy,loading:role==='Cliente'&&!data&&!error,retry:()=>setRevision(v=>v+1),create,edit,close,use}
+}

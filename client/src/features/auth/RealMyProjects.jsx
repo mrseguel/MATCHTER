@@ -12,7 +12,7 @@ import {StageClaimsPanel} from './StageClaimsPanel.jsx'
 import {RealProjectReview} from './RealProjectReview.jsx'
 import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
 import './realMyProjects.css'
-import {PublishedProjectsHeader} from './PublicSwipeProjects.jsx'
+import {ProjectsIntro,PublicProjectForm,ProjectSummary,projectCard,useMySwipePublications} from './PublicSwipeProjects.jsx'
 
 const threadOf=p=>({id:p.id,project:p.title,peerName:p.person,peerRole:p.peerRole})
 const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',contractDocument:'Contrato escrito',stages:'Etapas y pagos',progress:'Avances del proyecto',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
@@ -51,6 +51,11 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
 }
 
 export function RealMyProjects({client,role,onPublic,onHeaderChange}){
+ const publications=useMySwipePublications({client,role,onExplore:onPublic})
+ const [publicationScreen,setPublicationScreen]=useState(null)
+ const publicItems=role==='Cliente'?publications.data?.projects||[]:[]
+ const currentPublication=publicItems.find(p=>p.id===publicationScreen?.id)
+ useEffect(()=>{setPublicationScreen(null)},[client,role])
  const [projects,setProjects]=useState([]),[cursor,setCursor]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[document,setDocument]=useState(null)
  const alive=useRef(true),seq=useRef(0),loading=useRef(false)
  async function load(before=null,refreshOnly=false){
@@ -68,9 +73,16 @@ export function RealMyProjects({client,role,onPublic,onHeaderChange}){
  useEffect(()=>{alive.current=true;loading.current=false;load();return()=>{alive.current=false;++seq.current;loading.current=false}},[client,role])
  const refresh=()=>load(null,true)
  return <div className="real-my-projects">
- <MyProjects onHeaderChange={onHeaderChange} realProjects={projects} role={role} busy={busy} error={error} hasMore={!!cursor} onMore={()=>load(cursor)} onRetry={()=>load()} onPublic={role==='Cliente'?undefined:onPublic} renderPublicHeader={role==='Cliente'?()=> <PublishedProjectsHeader client={client} role={role} onExplore={onPublic}/>:undefined}
+ <MyProjects onHeaderChange={onHeaderChange} realProjects={projects} role={role} busy={busy} error={error} hasMore={!!cursor} onMore={()=>load(cursor)} onRetry={()=>load()} onPublic={role==='Cliente'?undefined:onPublic} renderPublicHeader={role==='Cliente'?()=> <section className="mp-public-header"><ProjectsIntro busy={!publications.data||publications.busy} onAdd={()=>setPublicationScreen({mode:'create'})}/></section>:undefined}
+ publicProjects={role==='Cliente'?publicItems:null} publicationActiveId={publications.data?.selectedProjectId} publicationLoading={publications.loading} publicationError={role==='Cliente'?publications.error:''} onPublicationRetry={publications.retry} publicationBusy={publications.busy}
+ onPublicationOpen={(id,mode)=>setPublicationScreen({id,mode})} onPublicationUse={publications.use} onPublicationClose={publications.close}
  onOpen={v=>setDocument({project:v.project,target:v.t})}
  renderStageDownloads={p=><ProjectStageDownloads key={p.id} client={client} role={role} requestId={p.id} enabled={p.formal&&p.documentAccessAvailable}/>} renderDossier={p=><ProjectDossierPanel key={p.id} compact client={client} role={role} requestId={p.id} access={{download:p.canDossier===true,zipEnabled:p.canZip===true}}/>}/>
+ {role==='Cliente'&&publicationScreen&&<Overlay title={publicationScreen.mode==='create'?'Agregar proyecto':publicationScreen.mode==='edit'?'Modificar mi proyecto':'Detalle del proyecto'} onBack={()=>setPublicationScreen(null)}>
+ <section className="mp-public-detail">
+ {publications.error&&<p role="alert">{publications.error}</p>}
+ {publicationScreen.mode==='create'||publicationScreen.mode==='edit'&&currentPublication?<PublicProjectForm key={publicationScreen.mode+':'+(currentPublication?.id||'new')} client={client} role={role} project={publicationScreen.mode==='edit'?currentPublication:null} busy={publications.busy} onBack={()=>setPublicationScreen(null)} onSubmit={async values=>{const ok=publicationScreen.mode==='edit'?await publications.edit(currentPublication.id,values):await publications.create(values);if(ok)setPublicationScreen(null)}}/>:currentPublication?<><ProjectSummary client={client} role={role} project={projectCard(currentPublication).project}/>{currentPublication.published&&<button type="button" className="sw-project-navy" onClick={()=>setPublicationScreen({id:currentPublication.id,mode:'edit'})}>Modificar mi proyecto</button>}<button type="button" className="sw-project-navy" onClick={()=>setPublicationScreen(null)}>Volver</button></>:<p>Proyecto no disponible.</p>}
+ </section></Overlay>}
  {document&&<ProjectDocument key={document.project.id+':'+document.target} client={client} role={role} project={document.project} target={document.target} onUpdated={refresh} onBack={()=>{setDocument(null);refresh()}}/>}
  </div>
 }

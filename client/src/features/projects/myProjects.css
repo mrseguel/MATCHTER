@@ -5,3 +5,17 @@
 [data-matchter-theme=dark] .mp-root .mp-stats>div,[data-matchter-theme=dark] .mp-root .mp-summary>div,[data-matchter-theme=dark] .mp-root .mp-filter{background:var(--card)}
 [data-matchter-theme=dark] .mp-root .mp-filter button.active{background:var(--soft);color:var(--tx)}
 [data-matchter-theme=dark] .mp-root .mp-actions button{border-color:#b7c9fa66}
+
+/* Unified projects; preserve contract actions. */
+.mp-root .mp-stats-four{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mp-root .mp-stats>button{min-width:0;border:0;border-radius:12px;background:#f3f5f7;color:var(--tx,#13202d);font:inherit;padding:12px 3px;text-align:center;cursor:pointer}
+.mp-root .mp-stats>button small{font-size:11px;overflow-wrap:normal;line-height:1.3}
+.mp-root .mp-stats>button.mp-stat-total{background:var(--mp-navy,#142e50);color:#fff}
+.mp-root .mp-stats>button.mp-stat-total small{color:#fff}
+[data-matchter-theme=dark] .mp-root .mp-stats>button:not(.mp-stat-total){background:var(--card);color:var(--tx)}
+.mp-root .mp-swipe-lockup{display:inline-flex;align-items:center;gap:4px;color:var(--mp-navy-ink);font-size:15px;white-space:nowrap}
+.mp-root .mp-swipe-status{font-size:12px;font-weight:650;color:var(--o,#f58220)}
+.mp-root .mp-primary-swipe{background:var(--o,#f58220);color:#fff}
+.mp-root .mp-primary-swipe:hover{color:#fff}
+.mp-public-detail{padding:12px}
+@media(max-width:360px){.mp-root .mp-stats-four{gap:4px}.mp-root .mp-stats>button small{font-size:10px}.mp-root .mp-stats>button b{font-size:21px}}
