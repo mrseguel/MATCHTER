@@ -1,0 +1,18 @@
+/* Only the approved comparison cards. Preserve all existing benefit, price and eligibility logic. */
+.mr-plan .mr-plan-head{gap:12px;min-height:44px;width:100%;border-radius:8px}
+.mr-plan-head>div{min-width:0}
+.mr-plan-head:focus-visible{outline:2px solid var(--navy);outline-offset:5px}
+.mr-plan.premium .mr-plan-head:focus-visible{outline-color:var(--orange)}
+.mr-plan .mr-mode-selector{--selection:var(--navy,#14265c);display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;border:2px solid var(--selection);border-radius:50%;background:#fff;color:var(--selection);font-size:0}
+.mr-plan.premium .mr-mode-selector{--selection:#e85b00;color:var(--selection)}
+.mr-plan .mr-mode-selector.checked{background:var(--selection);color:#fff}
+.mr-plan.premium .mr-mode-selector.checked{color:#fff}
+.mr-mode-selector svg{display:block;flex:none}
+.mr-plan.premium .mr-price{color:var(--orange)}
+.mr-payment-feature{display:flex;align-items:flex-start;gap:12px;padding:16px 14px;border:1px solid #ffd6b9;border-radius:14px;background:#fff8f2;min-width:0;text-align:left}
+.mr-payment-shield{flex:0 0 48px;width:48px;height:48px;display:grid;place-items:center;border-radius:13px;background:#ffe7d6;color:#d65000}
+.mr-payment-copy{min-width:0;flex:1;overflow-wrap:anywhere}
+.mr-payment-copy h3{font-size:19px;line-height:1.2;color:var(--navy);font-weight:800;margin:0 0 4px}
+.mr-payment-copy b{display:block;font-size:13px;font-weight:700;line-height:1.35;color:var(--navy)}
+.mr-payment-copy p{font-size:12px;line-height:1.55;color:#475569;margin:8px 0 0}
+.mr-plan .mr-check>span{font-size:14px;line-height:1.5}
