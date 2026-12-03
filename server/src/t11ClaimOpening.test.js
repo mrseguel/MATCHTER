@@ -1,0 +1,21 @@
+import test from 'node:test'
+import {validateT11Opening,openT11Claim} from './t11ClaimOpening.js'
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const input={"requestId":"00000000-0000-4000-8000-000000000001","operationId":"00000000-0000-4000-8000-000000000002","reason":"quality","facts":"Relato QA","desiredSolution":"Reparar","attested":true,"block":true};
+const actor={"id":"00000000-0000-4000-8000-000000000003","role":"Cliente"};
+function mockDb({missing=false,existing=false,failNotice=false,retry=null}={}){
+ const log=[];const m={id:id(1),senderId:id(3),recipientId:id(4),senderAccount:id(5),recipientAccount:id(6),senderRole:'Cliente',recipientRole:'Empresa'};
+ return {log,connect:async()=>({query:async(sql,args)=>{log.push(sql);if(sql.startsWith('SELECT r.id'))return {rows:missing?[]:[m]};if(sql.startsWith('SELECT c.id'))return {rows:retry?[retry]:[]};if(sql.startsWith('SELECT id,status'))return {rows:existing?[{id:id(7),status:'responses'}]:[]};if(sql.startsWith('INSERT INTO matchter.t11_claim_cases'))return {rows:[{id:id(7),status:'responses'}]};if(failNotice&&sql.startsWith('INSERT INTO matchter.t11_case_notices'))throw Error('QA notice failure');return {rows:[]}},release:()=>log.push('release')})};
+}
+const okWorkflow=async()=>({stagesAvailable:true,complete:false});
+const check=(condition,message)=>{if(!condition)throw Error(message)};
+const rejects=async(fn,status)=>{try{await fn()}catch(e){if(status!==undefined)check(e.status===status,'Wrong error status '+e.status);return}throw Error('Expected failure')};
+test("validates declaration and rejects forged fields",async()=>{check(validateT11Opening(input).facts==='Relato QA','valid input');await rejects(()=>validateT11Opening({...input,attested:false}),400);await rejects(()=>validateT11Opening({...input,facts:'x'.repeat(4001)}),400);await rejects(()=>validateT11Opening({...input,actorId:id(4)}),400)})
+test("opens claim, pause, block and notice in one transaction",async()=>{const db=mockDb();const r=await openT11Claim({db,actor,body:input,readWorkflow:okWorkflow});check(r.submitted&&r.trackingPaused&&r.blockRequested,'bad return');check(['t11_claim_cases','t11_claim_declarations','t11_project_pauses','t11_account_blocks','t11_case_events','t11_case_notices'].every(t=>db.log.some(s=>s.startsWith('INSERT INTO matchter.'+t))),'missing insert');check(db.log.at(-2)==='COMMIT','no commit')})
+test("claim from profile does not block",async()=>{const db=mockDb();await openT11Claim({db,actor,body:{...input,block:false},readWorkflow:okWorkflow});check(!db.log.some(s=>s.startsWith('INSERT INTO matchter.t11_account_blocks')),'unexpected block')})
+test("nonparticipant fails without writes",async()=>{const db=mockDb({missing:true});await rejects(()=>openT11Claim({db,actor,body:input,readWorkflow:okWorkflow}),404);check(!db.log.some(s=>s.startsWith('INSERT'))&&db.log.includes('ROLLBACK'),'unsafe write')})
+test("completed contract rejected",async()=>{const db=mockDb();await rejects(()=>openT11Claim({db,actor,body:input,readWorkflow:async()=>({stagesAvailable:true,complete:true})}),409);check(!db.log.some(s=>s.startsWith('INSERT')),'unexpected write')})
+test("existing case redirects without duplicate or discarded-success response",async()=>{const db=mockDb({existing:true});const r=await openT11Claim({db,actor,body:input,readWorkflow:okWorkflow});check(r.existingCase&&r.submitted===false&&!db.log.some(s=>s.startsWith('INSERT')),'duplicate case')})
+test("retry with same operation returns same case",async()=>{const db=mockDb({retry:{...input,id:id(7),status:'responses',blockRequested:true}});const r=await openT11Claim({db,actor,body:input,readWorkflow:okWorkflow});check(r.replayed&&r.caseId===id(7)&&!db.log.some(s=>s.startsWith('INSERT')),'not idempotent')})
+test("retry altered payload rejected",async()=>{const db=mockDb({retry:{...input,id:id(7),status:'responses',blockRequested:true}});await rejects(()=>openT11Claim({db,actor,body:{...input,facts:'changed'},readWorkflow:okWorkflow}),409)})
+test("failure of notice rolls back all operations",async()=>{const db=mockDb({failNotice:true});await rejects(()=>openT11Claim({db,actor,body:input,readWorkflow:okWorkflow}));check(db.log.includes('ROLLBACK')&&!db.log.includes('COMMIT')&&db.log.at(-1)==='release','unsafe commit')})
