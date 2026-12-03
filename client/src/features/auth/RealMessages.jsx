@@ -4,6 +4,7 @@ import {Play,BriefcaseBusiness,MessagesSquare,UserRound,ChevronRight} from 'luci
 import {Chat,Overlay} from '../../approved/visual.js'
 import {messagesRequest} from './messagesApi.js'
 import {ChatEditingScope} from './SwipeMedia.jsx'
+import {projectChatMilestones} from './chatMilestoneModel.mjs'
 import '../projects/myProjects.css'
 import './walletApproved.css'
 import './messageSources.css'
@@ -19,6 +20,10 @@ export function Thread({client,role,thread,onBack}){
  const [workflow,setWorkflow]=useState(null),[workflowError,setWorkflowError]=useState(''),[screen,setScreen]=useState(null)
  const [claimStage,setClaimStage]=useState(null)
  const [privacy,setPrivacy]=useState(null)
+ const [freshMilestones,setFreshMilestones]=useState([]),[milestoneNavigationError,setMilestoneNavigationError]=useState('')
+ const threadRoot=useRef(null),navigation=useRef(0),highlightTimer=useRef(null)
+ useEffect(()=>()=>{++navigation.current;clearTimeout(highlightTimer.current)},[])
+
  const privacySeq=useRef(0)
  async function loadPrivacy(){const seq=++privacySeq.current;try{const r=await messagesRequest(client,'chat-privacy',role);if(alive.current&&seq===privacySeq.current)setPrivacy(r.enabled===true)}catch{}}
  async function changePrivacy(enabled){++privacySeq.current;const r=await messagesRequest(client,'chat-privacy',role,{enabled});if(alive.current){setPrivacy(r.enabled===true);load(false,true)}}
@@ -40,7 +45,7 @@ export function Thread({client,role,thread,onBack}){
  function markRead(id){const q=receiptQueue.current;if(!q.seen.has(id)){q.read.add(id);flushReceipts()}}
  useEffect(()=>{alive.current=true;load(false);loadPrivacy();refreshWorkflow();refreshCoordination();const refresh=()=>{if(document.visibilityState!=='hidden'){load(false,true);refreshWorkflow();refreshCoordination()}};const timer=setInterval(refresh,8000),receiptTimer=setInterval(flushReceipts,2000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{alive.current=false;clearInterval(timer);clearInterval(receiptTimer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}},[thread.id,role,client])
  async function load(older=false,quiet=false){
-  if(inFlight.current||older&&!oldest.current)return
+  if(inFlight.current||older&&!oldest.current)return null
   inFlight.current=true;if(!quiet)setBusy(true)
   try{
    const data=await messagesRequest(client,'history',role,undefined,{requestId:thread.id,receipts:'1',...(older?{before:oldest.current}:{})})
@@ -48,8 +53,8 @@ export function Thread({client,role,thread,onBack}){
    if(!alive.current)return
    const first=data.messages[0]
    if(!loaded.current||older){setHasMore(data.hasMore===true);if(first)oldest.current=first.id}
-   setItems(prev=>merge(prev,data.messages));loaded.current=true;setError('');for(const m of data.messages)if(!m.me&&!receiptQueue.current.deliveredSeen.has(m.id))receiptQueue.current.delivered.add(m.id);flushReceipts()
-  }catch(e){if(alive.current)setError(e.message)}
+   setItems(prev=>merge(prev,data.messages));loaded.current=true;setError('');for(const m of data.messages)if(!m.me&&!receiptQueue.current.deliveredSeen.has(m.id))receiptQueue.current.delivered.add(m.id);flushReceipts();return {messages:data.messages,hasMore:data.hasMore===true}
+  }catch(e){if(alive.current)setError(e.message);return null}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
  }
  async function send(_id,input){
@@ -63,7 +68,7 @@ export function Thread({client,role,thread,onBack}){
   try{const data=await messagesRequest(client,'send',role,{requestId:thread.id,clientMessageId:key,...payload})
    if(!data.message?.id)throw Error('El servidor no confirmó el envío')
    retry.current=null
-   if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('');if(payload.request)refreshCoordination()}
+   if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('');if(payload.request){setFreshMilestones(prev=>[...prev,data.message.id]);refreshCoordination()}}
   }finally{sending.current=false}
  }
  async function sendMedia(file,caption=''){
@@ -76,7 +81,24 @@ export function Thread({client,role,thread,onBack}){
  const context={client,role,requestId:thread.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined,providerLabel:workflow?.providerLabel||({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role==='Cliente'?thread.peerRole:role]||'Contraparte')}
  const openWorkflow=target=>{setScreen(target);refreshWorkflow()}
  async function reportChat(messageId,reason,details,requestedAction){const r=await messagesRequest(client,'report',role,{requestId:thread.id,messageId,reason,details,requestedAction});if(!r.report?.id)throw Error('No se confirmó la denuncia');return r.report}
- const job={id:thread.id,project:thread.project,sendMedia,markRead,privacy,changePrivacy,editMessage,reportChat,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
+ const projection=projectChatMilestones(items,workflow,coordination,freshMilestones)
+ async function jumpToMilestone(id){
+  const seq=++navigation.current;setMilestoneNavigationError('')
+  const find=()=>Array.from(threadRoot.current?.querySelectorAll('[data-milestone-id]')||[]).find(el=>el.dataset.milestoneId===id)
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  let remaining=hasMore
+  while(alive.current&&seq===navigation.current){
+   await frame()
+   const el=find()
+   if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.focus({preventScroll:true});el.classList.add('mt-milestone-highlight');clearTimeout(highlightTimer.current);highlightTimer.current=setTimeout(()=>el.classList.remove('mt-milestone-highlight'),2200);return}
+   if(!remaining){setMilestoneNavigationError('No se encontró la tarjeta en el historial disponible.');return}
+   if(inFlight.current){await new Promise(r=>setTimeout(r,80));continue}
+   const page=await load(true,true)
+   if(!page){if(alive.current)setMilestoneNavigationError('No se pudo cargar el historial. Intenta nuevamente.');return}
+   remaining=page.hasMore
+  }
+ }
+ const job={milestones:projection.index,milestoneMap:projection.visible,jumpToMilestone,milestoneNavigationError,id:thread.id,project:thread.project,sendMedia,markRead,privacy,changePrivacy,editMessage,reportChat,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
  const actor={id:role==='Cliente'?'client':'provider'}
  const documents=[['agreement','Acuerdo previo',true],['contract','Contrato escrito',!!workflow?.contract||!!(workflow?.agreement?.confirmed?.client&&workflow?.agreement?.confirmed?.provider)],['notary','Trámite notarial',workflow?.notaryAvailable],['stages',workflow?.complete?'Proyecto recibido conforme':'Etapas y pagos',workflow?.stagesAvailable],['claims','Reclamos y mediación',workflow?.claimsAvailable&&workflow?.stagesAvailable],['review','Calificación',workflow?.complete&&(role==='Cliente'||!!workflow?.review)],['dossier','Expediente integral de respaldo',workflow?.dossierAccess!==undefined]]
  if(screen)return <Overlay title={documents.find(d=>d[0]===screen)?.[1]||'Proyecto'} onBack={()=>{setScreen(null);refreshWorkflow();load(false,true)}}>
@@ -84,8 +106,8 @@ export function Thread({client,role,thread,onBack}){
  {workflowError&&<p className="wf-error" role="alert">{workflowError}</p>}
  {screen==='dossier'?<ProjectDossierPanel key={thread.id} client={client} role={role} requestId={thread.id} access={workflow?.dossierAccess}/>:screen==='claims'&&workflow?.claimsAvailable?<StageClaimsPanel key={thread.id+':'+(claimStage||'')} client={client} role={role} thread={thread} initialStage={claimStage} onBack={()=>setScreen('stages')}/>:screen==='agreement'?<RealProjectAgreement key={thread.id} context={context} project={thread.project} standalone onAdvance={refreshWorkflow}/>:screen==='contract'||screen==='notary'?workflow?.agreement?<RealContractDemo key={screen+workflow.agreement.version} context={context} agreement={workflow.agreement} standalone notaryOnly={screen==='notary'} onAdvance={refreshWorkflow}/>:<p className="mut">Primero confirma el acuerdo.</p>:screen==='stages'&&workflow?.contract&&workflow.stagesAvailable?<RealStageDemo key={workflow.contract.digest} context={context} contract={workflow.contract} onAdvance={refreshWorkflow} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/>:screen==='review'&&workflow?.contract?<RealProjectReview key={workflow.contract.digest} context={context} contract={workflow.contract} providerName={role==='Cliente'?thread.peerName:undefined} onSaved={refreshWorkflow} onLater={()=>{setScreen(null);refreshWorkflow()}}/>:<p className="mut">Este paso aún no está habilitado.</p>}
  </Overlay>
- const combined=merge(items,workflow?.events||[]).map(display)
- return <>{error&&<p className="mt-real-chat-error" role="alert">{error} <button type="button" className="chip" onClick={()=>load(false)}>Reintentar</button></p>}{coordinationError&&<p className="mt-real-chat-error" role="alert">{coordinationError} <button className="chip" onClick={refreshCoordination}>Reintentar</button></p>}<ChatEditingScope key={role+':'+thread.id}><Chat p={p} job={job} actor={actor} msgs={combined} send={send} onBack={onBack} real={true} onRefresh={()=>{load(false);refreshWorkflow();refreshCoordination()}} onOlder={()=>load(true)} hasMore={hasMore} loading={busy}/></ChatEditingScope></>
+ const combined=projection.messages.map(display)
+ return <>{error&&<p className="mt-real-chat-error" role="alert">{error} <button type="button" className="chip" onClick={()=>load(false)}>Reintentar</button></p>}{coordinationError&&<p className="mt-real-chat-error" role="alert">{coordinationError} <button className="chip" onClick={refreshCoordination}>Reintentar</button></p>}<div ref={threadRoot}><ChatEditingScope key={role+':'+thread.id}><Chat p={p} job={job} actor={actor} msgs={combined} send={send} onBack={onBack} real={true} onRefresh={()=>{load(false);refreshWorkflow();refreshCoordination()}} onOlder={()=>load(true)} hasMore={hasMore} loading={busy}/></ChatEditingScope></div></>
 }
 export function RealMessages({client,role,initialRequestId,onBack,embedded=false,onThreadChange}){
  const [threads,setThreads]=useState([]),[active,setActive]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState('')

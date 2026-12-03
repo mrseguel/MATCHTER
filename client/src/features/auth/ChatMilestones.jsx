@@ -1,0 +1,15 @@
+import React,{useState} from 'react'
+import {CalendarDays,Calculator,FileCheck,FileText,ClipboardCheck,ClipboardList,ChevronDown,ChevronRight,ChevronUp,Send,Clock,CheckCircle2,XCircle,Wallet,Star,Handshake} from 'lucide-react'
+import './chatMilestones.css'
+const icons={visit:CalendarDays,quote:Calculator,agreement:Handshake,contract:FileCheck,document:FileText,stage:ClipboardCheck,payment:Wallet,review:Star}
+function Status({state}){const Icon={complete:CheckCircle2,closed:XCircle,sent:Send,pending:Clock}[state]||Clock;return <Icon className={'mt-milestone-status '+state} size={23} strokeWidth={2} aria-hidden="true"/>}
+function Line({item}){const Icon=icons[item.icon]||FileText;return <><span className="mt-milestone-icon"><Icon size={19} strokeWidth={1.8}/></span><span className="mt-milestone-copy"><strong>{item.title}</strong><small><i aria-hidden="true"/>{item.status}</small></span><Status state={item.state}/><ChevronRight size={15} className="mt-milestone-arrow" aria-hidden="true"/></>}
+export function ChatMilestoneIndex({job}){
+ const [open,setOpen]=useState(false),items=job?.milestones||[]
+ return <section className="mt-milestone-index"><button type="button" className="mt-milestone-selector" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><ClipboardList size={21}/><strong>Hitos del proyecto</strong><span>{items.length} {items.length===1?'hito':'hitos'}</span>{open?<ChevronUp size={20}/>:<ChevronDown size={20}/>}</button>{open&&<div className="mt-milestone-index-list">{items.length?items.map(item=><button type="button" key={item.id} className="mt-milestone-line" onClick={()=>{setOpen(false);job.jumpToMilestone?.(item.id)}}><Line item={item}/></button>):<p>No hay hitos registrados.</p>}</div>}{job?.milestoneNavigationError&&<small role="alert">{job.milestoneNavigationError}</small>}</section>
+}
+export function ChatMilestoneCard({m,job,children}){
+ const [open,setOpen]=useState(false),item=m.milestone||job?.milestoneMap?.get(m.id)
+ if(!item)return children
+ return <section className="mt-milestone-wrap" data-milestone-id={item.id} tabIndex={-1}><button type="button" className="mt-milestone-line mt-milestone-card" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Line item={item}/></button>{m.kind==='workflow'&&<time className="mt-milestone-time" dateTime={m.createdAt}>{new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(m.createdAt))}</time>}{open&&<div className="mt-milestone-detail"><div className="mt-milestone-detail-head"><strong>Detalle del hito</strong><button type="button" onClick={()=>setOpen(false)}>Cerrar</button></div>{item.history?.length>1&&<ol className="mt-milestone-history">{item.history.map(e=><li key={e.id}><b>{e.event?.title||e.body}</b><small>{new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',dateStyle:'short',timeStyle:'short'}).format(new Date(e.createdAt))}</small>{e.event?.detail&&<span>{e.event.detail}</span>}</li>)}</ol>}{children}</div>}</section>
+}

@@ -29,7 +29,7 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  if(isDirectContract(formal)&&agreed){
   for(const [i,e] of directEvents.entries()){
    const label={start:'Inicio de etapa ',progress:'Avance de etapa ',deliver:'Entrega de etapa ',accept:'Recepción conforme de etapa '}[e.action]
-   if(label)add('d:'+formal.agreementVersion+':'+formal.revision+':'+i,e.at,label+e.stageNo,e.action==='progress'?e.progressPercent+' % de avance informado':'Seguimiento de obra · sin resguardo de fondos','stages')
+   if(label){add('d:'+formal.agreementVersion+':'+formal.revision+':'+i,e.at,label+e.stageNo,e.action==='progress'?e.progressPercent+' % de avance informado':'Seguimiento de obra · sin resguardo de fondos','stages');if(e.at)Object.assign(events.at(-1).event,{milestoneKey:'stage:'+formal.agreementVersion+':'+formal.revision+':'+e.stageNo,milestoneTitle:'Etapa '+e.stageNo,milestoneIcon:'stage',milestoneState:e.action==='accept'?'complete':'pending',milestoneStatus:e.action==='progress'?'Avance informado: '+e.progressPercent+' %':label+e.stageNo})}
   }
  }
  for(const s of stages.filter(s=>formal&&!isDirectContract(formal)&&s.agreementVersion===formal.agreementVersion&&s.contractRevision===formal.revision)){
@@ -66,7 +66,12 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  }
  else if(ready&&current){if(!s?.fundedAt)next=step('stages',side==='client'?'Pagar etapa '+current:'Esperando depósito de etapa '+current,side!=='client');else if(!s.deliveredAt)next=step('stages',side==='provider'?'Notificar entrega de etapa '+current:'Esperando entrega de etapa '+current,side!=='provider');else next=step('stages',side==='client'?'Confirmar entrega de etapa '+current+' y liberar pago':'Esperando liberación del pago de etapa '+current,side!=='client')}
  else next=step('contract','Revisar formalización contractual')
- return {demo:true,next,events,complete,review,providerLabel:providerLabel(providerRole),agreement:a?{version:a.version,data:a.data,confirmed:{client:stamp(a.clientConfirmedAt),provider:stamp(a.providerConfirmedAt)}}:null,contract:c?{revision:c.revision,agreementVersion:c.agreementVersion,digest:c.digest,mode:c.mode,paymentMode:isDirectContract(c)?'direct':'legacy_demo'}:null,notaryAvailable:c?.mode==='notary',stagesAvailable:ready}
+ const chatMilestoneSeeds=[]
+ const seed=(key,at,title,icon,status,target)=>{if(at)chatMilestoneSeeds.push({id:'workflow:seed:'+key,createdAt:stamp(at),kind:'workflow',body:title,event:{title:status,detail:'Registro del proyecto · modalidad de prueba',target,demo:true,milestoneSeed:true,milestoneKey:key,milestoneTitle:title,milestoneIcon:icon,milestoneState:'pending',milestoneStatus:status}})}
+ // Keep pending starts tied to their real creation time; existing events remain immutable.
+ if(a)seed('agreement:'+a.version,a.createdAt,'Acuerdo','agreement','Pendiente de confirmación','agreement')
+ if(c){const key=c.agreementVersion+':'+c.revision;seed('contract:'+key,c.createdAt,'Contrato','contract','Pendiente de firmas','contract');if(c.mode==='notary')seed('notary:'+key,c.createdAt,'Trámite notarial','document','Pendiente de confirmación','notary')}
+ return {demo:true,next,events,chatMilestoneSeeds,complete,review,providerLabel:providerLabel(providerRole),agreement:a?{version:a.version,data:a.data,confirmed:{client:stamp(a.clientConfirmedAt),provider:stamp(a.providerConfirmedAt)}}:null,contract:c?{revision:c.revision,agreementVersion:c.agreementVersion,digest:c.digest,mode:c.mode,paymentMode:isDirectContract(c)?'direct':'legacy_demo'}:null,notaryAvailable:c?.mode==='notary',stagesAvailable:ready}
 }
 export async function readWorkflow(db,actor,id){
  const row=(await db.query(`SELECT r.sender_profile_id AS "senderId",r.recipient_profile_id AS "recipientId",

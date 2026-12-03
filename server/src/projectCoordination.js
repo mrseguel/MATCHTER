@@ -21,7 +21,7 @@ function initial(row,match){
  const by=row.senderId===match.senderId?'client':'provider'
  let proposal=null
  if(request.kind==='visit'&&request.date&&request.time){try{proposal={date:request.date,time:request.time,at:chileTime(request.date,request.time),by}}catch{}}
- return {messageId:row.id,kind:request.kind,revision:0,requestedBy:by,quote:null,proposal,scheduled:null,reports:{},...row.state,revision:row.revision||0}
+ return {messageId:row.id,createdAt:row.createdAt?new Date(row.createdAt).toISOString():null,kind:request.kind,revision:0,requestedBy:by,quote:null,proposal,scheduled:null,reports:{},...row.state,revision:row.revision||0}
 }
 export function cardView(s,side,closed,now=Date.now(),superseded=false){
  const start=s.scheduled?Date.parse(s.scheduled.at):null
@@ -64,7 +64,7 @@ export async function coordinationContext(db,actor,id,lock=false){
  const side=match.senderId===actor.id?'client':'provider'
  if((side==='client')!==(actor.role==='Cliente'))fail(403,'Perfil no autorizado')
  const closed=!!(await db.query('SELECT 1 FROM matchter.project_agreement_versions WHERE request_id=$1 AND client_confirmed_at IS NOT NULL AND provider_confirmed_at IS NOT NULL LIMIT 1',[id])).rows.length
- const rows=(await db.query(`SELECT m.id,m.body,m.sender_profile_id AS "senderId",e.revision,e.state FROM matchter.swipe_messages m LEFT JOIN LATERAL (SELECT revision,state FROM matchter.project_coordination_events WHERE message_id=m.id ORDER BY revision DESC LIMIT 1) e ON true WHERE m.request_id=$1 AND left(m.body,length('MATCHTER_REQUEST_V1:'))='MATCHTER_REQUEST_V1:' ORDER BY m.created_at,m.id`,[id])).rows
+ const rows=(await db.query(`SELECT m.id,m.body,m.created_at AS "createdAt",m.sender_profile_id AS "senderId",e.revision,e.state FROM matchter.swipe_messages m LEFT JOIN LATERAL (SELECT revision,state FROM matchter.project_coordination_events WHERE message_id=m.id ORDER BY revision DESC LIMIT 1) e ON true WHERE m.request_id=$1 AND left(m.body,length('MATCHTER_REQUEST_V1:'))='MATCHTER_REQUEST_V1:' ORDER BY m.created_at,m.id`,[id])).rows
  const cards=rows.map(r=>initial(r,match)).filter(Boolean)
  return {side,closed,cards}
 }

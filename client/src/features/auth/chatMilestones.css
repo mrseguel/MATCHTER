@@ -1,0 +1,18 @@
+.mt-milestone-index{margin:6px 0 9px;min-width:0;color:var(--tx,#142e50)}
+.mt-milestone-index .mt-milestone-selector{width:100%;display:flex;align-items:center;gap:9px;padding:10px 11px;border:0;border-radius:9px;background:#142e50!important;color:#fff!important;box-shadow:none;text-align:left;font:13px/1.25 system-ui,sans-serif}
+.mt-milestone-selector strong{flex:1;font-weight:650;min-width:0}.mt-milestone-selector span{color:#c5d3e5;font-size:11px;white-space:nowrap}.mt-milestone-selector svg{flex:none}.mt-milestone-selector svg:last-child{color:#ff792b}
+.mt-milestone-index-list{margin-top:4px;padding:3px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;background:var(--card,#fff);border:1px solid var(--line,#d6dfe9);border-radius:8px}
+.mt-milestone-index-list p{padding:8px;font-size:12px}
+.mt-milestone-wrap{width:96%;max-width:370px;margin:4px auto;outline:none;scroll-margin-block:80px 90px}
+.mt-milestone-wrap .mt-milestone-line,.mt-milestone-index-list .mt-milestone-line{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;width:100%;box-sizing:border-box;border:0;background:var(--card,#fff);color:var(--tx,#142e50);font:12px/1.35 system-ui,sans-serif;padding:7px;box-shadow:none;border-radius:8px}
+.mt-milestone-wrap .mt-milestone-card{border:1px solid var(--line,#d6dfe9);min-height:56px}
+.mt-milestone-index-list .mt-milestone-line+.mt-milestone-line{border-top:1px solid var(--line,#d6dfe9);border-radius:0}
+.mt-milestone-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:8px;background:#e9eef5;color:#142e50}
+.mt-milestone-copy{min-width:0;flex:1;display:grid;gap:3px}.mt-milestone-copy strong{font-size:13px;font-weight:650}.mt-milestone-copy small{display:flex;align-items:center;gap:5px;font-size:11px;color:inherit;overflow-wrap:anywhere}.mt-milestone-copy i{width:5px;height:5px;border-radius:50%;background:#ff5900;flex:none}
+.mt-milestone-status,.mt-milestone-arrow{flex:none}.mt-milestone-status.complete{color:#24934e;fill:#24934e;stroke:white}.mt-milestone-status.pending{color:#b38b0f}.mt-milestone-status.sent{color:#142e50}.mt-milestone-status.closed{color:#bd4141}.mt-milestone-arrow{color:inherit}
+.mt-milestone-time{display:block;text-align:center;font-size:10px;margin-top:3px;color:var(--tx,#142e50)}
+.mt-milestone-wrap.mt-milestone-highlight .mt-milestone-card{outline:2px solid #142e50;outline-offset:2px;background:#eaf0f8;color:#142e50}
+.mt-milestone-detail{margin-top:5px;border:1px solid var(--line,#d6dfe9);border-radius:9px;padding:8px;background:var(--card,#fff);color:var(--tx,#142e50)}
+.mt-milestone-detail-head{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:12px}.mt-milestone-detail-head button{background:#142e50;color:#fff;border:0;border-radius:6px;padding:5px 8px;font-size:11px}
+.mt-milestone-history{padding-left:19px;font-size:11px}.mt-milestone-history li{padding:4px 0}.mt-milestone-history li>*{display:block;overflow-wrap:anywhere}
+[data-matchter-theme=dark] .mt-milestone-status.sent{color:#a9c8eb}
