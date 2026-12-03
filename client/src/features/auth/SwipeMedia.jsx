@@ -1,4 +1,5 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {Camera,Plus,Image as ImageIcon,Video,Trash2,FileText,Send,X} from 'lucide-react'
 import {swipeRequest} from './swipeApi.js'
 import {messagesRequest} from './messagesApi.js'
@@ -115,8 +116,28 @@ export function ChatMessageFrame({m,onRead,onEdit,onReport,children}){
 
 export function ChatOptions({job}){
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('')
- const root=useRef(null),[report,setReport]=useState(false)
- useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false)};const key=e=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}},[open])
+ const root=useRef(null),panel=useRef(null),trigger=useRef(null),[report,setReport]=useState(false)
+ const visible=open||report
+ const closeMenu=()=>{setOpen(false);trigger.current?.focus({preventScroll:true})}
+ useLayoutEffect(()=>{
+  if(!visible||!trigger.current||!panel.current)return
+  const place=()=>{
+   const button=trigger.current,popup=panel.current;if(!button||!popup)return
+   const a=button.getBoundingClientRect(),v=window.visualViewport,edge=8,gap=5
+   const left=v?.offsetLeft||0,top=v?.offsetTop||0,width=v?.width||window.innerWidth,height=v?.height||window.innerHeight
+   const w=Math.max(0,Math.min(260,width-2*edge,width*.9))
+   const below=Math.max(0,top+height-edge-a.bottom-gap),above=Math.max(0,a.top-gap-top-edge)
+   const down=below>=Math.min(240,above)||below>=above
+   const maxHeight=Math.floor(down?below:above)
+   Object.assign(popup.style,{left:Math.max(left+edge,Math.min(a.right-w,left+width-edge-w))+'px',width:w+'px',maxHeight:maxHeight+'px',top:down?Math.max(top+edge,a.bottom+gap)+'px':'auto',bottom:down?'auto':Math.max(0,window.innerHeight-a.top+gap)+'px',visibility:'visible'})
+  }
+  const scroll=e=>{if(!panel.current?.contains(e.target))place()}
+  place();window.addEventListener('resize',place);window.addEventListener('scroll',scroll,true);window.visualViewport?.addEventListener('resize',place);window.visualViewport?.addEventListener('scroll',place)
+  const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(place):null
+  observer?.observe(trigger.current)
+  return()=>{window.removeEventListener('resize',place);window.removeEventListener('scroll',scroll,true);window.visualViewport?.removeEventListener('resize',place);window.visualViewport?.removeEventListener('scroll',place);observer?.disconnect()}
+ },[visible,report])
+ useEffect(()=>{if(!open||report)return;const close=e=>{if(!root.current?.contains(e.target)&&!panel.current?.contains(e.target))setOpen(false)};const key=e=>{if(e.key==='Escape'){e.preventDefault();closeMenu()}};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}},[open,report])
  async function toggle(){if(busy||job.privacy===null)return;setBusy(true);setNotice('');try{await job.changePrivacy(!job.privacy)}catch(e){setNotice(e.message||'No se pudo guardar')}finally{setBusy(false)}}
- return <div className="mt-chat-options" ref={root}><button type="button" aria-label="Opciones de chat" aria-expanded={open} className="mt-chat-options-trigger" onClick={()=>{setOpen(v=>!v);setNotice('')}}><svg width="20" height="22" viewBox="0 0 20 22" fill="currentColor" aria-hidden="true"><circle cx="10" cy="5" r="1.8"/><circle cx="10" cy="11" r="1.8"/><circle cx="10" cy="17" r="1.8"/></svg></button>{report&&<div className="mt-chat-options-menu"><ReportForm messageId={null} onReport={job.reportChat} onClose={()=>setReport(false)}/></div>}{open&&!report&&<div className="mt-chat-options-menu"><b>Opciones de chat</b><button type="button" role="switch" aria-checked={job.privacy===true} disabled={busy||job.privacy===null} onClick={toggle}><span>Confirmaciones de lectura<small>Si las desactivas, no se muestran los ticks azules en ninguno de los dos sentidos.</small></span><span className={'mt-chat-toggle'+(job.privacy?' on':'')} aria-hidden="true"/></button><button type="button" onClick={()=>{setOpen(false);job.openWorkflow('agreement')}}>Ver proyecto asociado</button>{job.reportChat&&<button type="button" onClick={()=>{setOpen(false);setReport(true)}}>Reportar conversación</button>}<button type="button" onClick={()=>setNotice('El bloqueo y su vinculación con reclamos formales aún no están habilitados en esta versión de prueba. Puedes reportar la conversación.')}>Bloquear usuario</button><small>No se pueden eliminar mensajes ni conversaciones vinculadas al proyecto.</small>{notice&&<div className="card" role="alert"><b>Aviso</b><p>{notice}</p><button type="button" className="btn sm" onClick={()=>setNotice('')}>Entendido</button></div>}</div>}</div>
+ return <div className="mt-chat-options" ref={root}><button ref={trigger} type="button" aria-label="Opciones de chat" aria-expanded={visible} className="mt-chat-options-trigger" onClick={()=>{if(report)return;setOpen(v=>!v);setNotice('')}}><svg width="20" height="22" viewBox="0 0 20 22" fill="currentColor" aria-hidden="true"><circle cx="10" cy="5" r="1.8"/><circle cx="10" cy="11" r="1.8"/><circle cx="10" cy="17" r="1.8"/></svg></button>{visible&&createPortal(<div ref={panel} className="mt-chat-options-menu mt-chat-options-floating" role="region" aria-label={report?'Reportar conversación':'Opciones de chat'} onClick={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>{report?<ReportForm messageId={null} onReport={job.reportChat} onClose={()=>{setReport(false);trigger.current?.focus({preventScroll:true})}}/>:<><b>Opciones de chat</b><button type="button" role="switch" aria-checked={job.privacy===true} disabled={busy||job.privacy===null} onClick={toggle}><span>Confirmaciones de lectura<small>Si las desactivas, no se muestran los ticks azules en ninguno de los dos sentidos.</small></span><span className={'mt-chat-toggle'+(job.privacy?' on':'')} aria-hidden="true"/></button><button type="button" onClick={()=>{setOpen(false);job.openWorkflow('agreement')}}>Ver proyecto asociado</button>{job.reportChat&&<button type="button" onClick={()=>{setOpen(false);setReport(true)}}>Reportar conversación</button>}<button type="button" onClick={()=>setNotice('El bloqueo y su vinculación con reclamos formales aún no están habilitados en esta versión de prueba. Puedes reportar la conversación.')}>Bloquear usuario</button><small>No se pueden eliminar mensajes ni conversaciones vinculadas al proyecto.</small>{notice&&<div className="card" role="alert"><b>Aviso</b><p>{notice}</p><button type="button" className="btn sm" onClick={()=>setNotice('')}>Entendido</button></div>}</>}</div>,document.body)}</div>
 }
