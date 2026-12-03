@@ -3,6 +3,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Play,BriefcaseBusiness,MessagesSquare,UserRound,ChevronRight} from 'lucide-react'
 import {Chat,Overlay} from '../../approved/visual.js'
 import {messagesRequest} from './messagesApi.js'
+import {ChatEditingScope} from './SwipeMedia.jsx'
 import '../projects/myProjects.css'
 import './walletApproved.css'
 import './messageSources.css'
@@ -84,7 +85,7 @@ export function Thread({client,role,thread,onBack}){
  {screen==='dossier'?<ProjectDossierPanel key={thread.id} client={client} role={role} requestId={thread.id} access={workflow?.dossierAccess}/>:screen==='claims'&&workflow?.claimsAvailable?<StageClaimsPanel key={thread.id+':'+(claimStage||'')} client={client} role={role} thread={thread} initialStage={claimStage} onBack={()=>setScreen('stages')}/>:screen==='agreement'?<RealProjectAgreement key={thread.id} context={context} project={thread.project} standalone onAdvance={refreshWorkflow}/>:screen==='contract'||screen==='notary'?workflow?.agreement?<RealContractDemo key={screen+workflow.agreement.version} context={context} agreement={workflow.agreement} standalone notaryOnly={screen==='notary'} onAdvance={refreshWorkflow}/>:<p className="mut">Primero confirma el acuerdo.</p>:screen==='stages'&&workflow?.contract&&workflow.stagesAvailable?<RealStageDemo key={workflow.contract.digest} context={context} contract={workflow.contract} onAdvance={refreshWorkflow} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/>:screen==='review'&&workflow?.contract?<RealProjectReview key={workflow.contract.digest} context={context} contract={workflow.contract} providerName={role==='Cliente'?thread.peerName:undefined} onSaved={refreshWorkflow} onLater={()=>{setScreen(null);refreshWorkflow()}}/>:<p className="mut">Este paso aún no está habilitado.</p>}
  </Overlay>
  const combined=merge(items,workflow?.events||[]).map(display)
- return <>{error&&<p className="mt-real-chat-error" role="alert">{error} <button type="button" className="chip" onClick={()=>load(false)}>Reintentar</button></p>}{coordinationError&&<p className="mt-real-chat-error" role="alert">{coordinationError} <button className="chip" onClick={refreshCoordination}>Reintentar</button></p>}<Chat p={p} job={job} actor={actor} msgs={combined} send={send} onBack={onBack} real={true} onRefresh={()=>{load(false);refreshWorkflow();refreshCoordination()}} onOlder={()=>load(true)} hasMore={hasMore} loading={busy}/></>
+ return <>{error&&<p className="mt-real-chat-error" role="alert">{error} <button type="button" className="chip" onClick={()=>load(false)}>Reintentar</button></p>}{coordinationError&&<p className="mt-real-chat-error" role="alert">{coordinationError} <button className="chip" onClick={refreshCoordination}>Reintentar</button></p>}<ChatEditingScope key={role+':'+thread.id}><Chat p={p} job={job} actor={actor} msgs={combined} send={send} onBack={onBack} real={true} onRefresh={()=>{load(false);refreshWorkflow();refreshCoordination()}} onOlder={()=>load(true)} hasMore={hasMore} loading={busy}/></ChatEditingScope></>
 }
 export function RealMessages({client,role,initialRequestId,onBack,embedded=false,onThreadChange}){
  const [threads,setThreads]=useState([]),[active,setActive]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState('')

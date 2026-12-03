@@ -53,3 +53,10 @@
 [data-matchter-theme=dark] .mt-message-context{background:#303945;color:#f0f2f5;border-color:#53606e}
 [data-matchter-theme=dark] .mt-message-context:after,[data-matchter-theme=dark] .mt-message-context .mt-message-context-items>button+button{border-color:#53606e}
 [data-matchter-theme=dark] .mt-message-context .mt-message-context-items>button:hover,[data-matchter-theme=dark] .mt-message-context .mt-message-context-items>button:focus-visible{background:#43505e;color:#fff}
+
+/* Approved composer editing mode: preserve the original composer and unsent draft. */
+.mt-chat-compose-wrap .mt-composer-edit-head{display:flex;align-items:center;gap:9px;min-width:0;padding:3px 6px 6px;color:#142e50;font:12px/1.35 system-ui,sans-serif}
+.mt-composer-edit-head:before{content:'';width:3px;height:32px;border-radius:3px;background:currentColor;flex:none}
+.mt-composer-edit-head>svg{flex:none}.mt-composer-edit-head>div{flex:1;min-width:0;display:grid;gap:2px}.mt-composer-edit-head b,.mt-composer-edit-head span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt-composer-edit-head b{font-weight:600}.mt-composer-edit-head span{font-size:11px}
+.mt-chat-compose-wrap .mt-chat-send.mt-chat-confirm-edit{background:#142e50!important;color:#fff!important}.mt-chat-compose-wrap .mt-chat-confirm-edit:disabled{opacity:.45}
+[data-matchter-theme=dark] .mt-chat-compose-wrap .mt-composer-edit-head{color:var(--tx,#e9eff8)}
