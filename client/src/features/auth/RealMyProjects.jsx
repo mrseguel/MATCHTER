@@ -11,6 +11,7 @@ import {RealStageDemo} from './RealStageDemo.jsx'
 import {StageClaimsPanel} from './StageClaimsPanel.jsx'
 import {RealProjectReview} from './RealProjectReview.jsx'
 import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
+import {ProjectCoordinationView} from './ProjectCoordinationView.jsx'
 import './realMyProjects.css'
 import {ProjectsIntro,PublicProjectForm,ProjectSummary,projectCard,useMySwipePublications} from './PublicSwipeProjects.jsx'
 
@@ -33,11 +34,12 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  const update=()=>{refresh();onUpdated?.()}
  const thread=threadOf(project)
  const context={client,role,requestId:project.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,providerLabel:workflow?.providerLabel||project.peerRole,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined}
- if(screen==='chat'||screen==='coordination')return <Thread client={client} role={role} thread={thread} onBack={onBack}/>
+ if(screen==='chat')return <Thread client={client} role={role} thread={thread} onBack={onBack}/>
  return <Overlay title={titles[screen]||'Proyecto'} onBack={onBack}>
- {screen!=='agreement'&&<div className="card"><b>{project.title}</b>{!['progress','contractDocument'].includes(screen)&&<p className="mut">{workflow?.next?.title||'Consultando estado del proyecto'}</p>}</div>}
+ {!['agreement','coordination'].includes(screen)&&<div className="card"><b>{project.title}</b>{!['progress','contractDocument'].includes(screen)&&<p className="mut">{workflow?.next?.title||'Consultando estado del proyecto'}</p>}</div>}
  {error&&<div role="alert"><p>{error}</p><button className="btn out" onClick={refresh}>Reintentar</button></div>}
  {!workflow?(busy?<p role="status" className="mut">Cargando documentación…</p>:null):
+ screen==='coordination'?<ProjectCoordinationView client={client} role={role} requestId={project.id} project={project.title}/>:
  screen==='agreement'?<RealProjectAgreement context={context} project={project.title} standalone onAdvance={update} footer={<AgreementNext workflow={workflow} onNavigate={setScreen} documents={Object.entries(titles).map(([key,title])=>[key,title,key==='contract'||key==='contractDocument'?!!workflow.agreement?.confirmed?.client&&!!workflow.agreement?.confirmed?.provider:key==='stages'||key==='progress'?workflow.stagesAvailable:key==='dossier'?workflow.dossierAccess!==undefined:key==='claims'?workflow.claimsAvailable&&workflow.stagesAvailable:key==='review'?workflow.complete:key==='coordination'])}/>}/>:
  screen==='contractDocument'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone documentOnly/>:
  screen==='contract'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone onAdvance={update}/>:

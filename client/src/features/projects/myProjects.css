@@ -19,3 +19,6 @@
 .mp-root .mp-primary-swipe:hover{color:#fff}
 .mp-public-detail{padding:12px}
 @media(max-width:360px){.mp-root .mp-stats-four{gap:4px}.mp-root .mp-stats>button small{font-size:10px}.mp-root .mp-stats>button b{font-size:21px}}
+
+/* Detail header only; preserve progress ring, document sections and permanent dossier. */
+.mp-detail-head{padding:16px;gap:13px}.mp-detail-status{flex-wrap:wrap}.mp-detail-head h2{overflow-wrap:anywhere;font-size:22px}.mp-detail-peer{border-top:1px solid var(--line,#dce3eb);padding-top:13px;display:flex;gap:12px;align-items:center;min-width:0}.mp-detail-peer>div{min-width:0;display:grid;gap:3px}.mp-detail-peer b{font-size:15px;overflow-wrap:anywhere}.mp-detail-avatar{width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:#e9eef4;color:#142e50;font-size:18px;font-weight:700;flex:none}[data-matchter-theme=dark] .mp-detail-avatar{background:var(--soft,#263950);color:var(--tx,#e9eff8)}

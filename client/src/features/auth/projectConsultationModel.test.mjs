@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {coordinationEntries} from './projectConsultationModel.mjs';
+const data={"cards":{"a":{"messageId":"a","kind":"visit","createdAt":"2026-11-30T10:00:00Z","status":"Visita realizada","reports":{"client":{"outcome":"attended"},"provider":{"outcome":"attended"}}},"b":{"messageId":"b","kind":"quote","createdAt":"2026-11-30T12:00:00Z","status":"Cotización realizada","quote":{"amount":100000,"detail":"Prueba"}},"c":{"messageId":"c","kind":"visit","createdAt":"2026-12-01T11:00:00Z","status":"Pendiente de aprobación","proposal":{"date":"2026-12-02","time":"12:00"}}}};
+test('chronology and per-type stable numbering preserve actual amounts and reports',()=>{const r=coordinationEntries(data);assert.deepEqual(r.map(x=>[x.id,x.number]),[['c',2],['b',1],['a',1]]);assert.equal(r[1].quote.amount,100000);assert.equal(r[2].reports[0].report.outcome,'attended');assert.equal(r[0].scheduled,null)});
+test('does not invent quotes or attendance',()=>{const [r]=coordinationEntries({cards:{q:{messageId:'q',kind:'quote',quote:{amount:-1}}}});assert.equal(r.quote,null);assert.equal(r.reports[0].report,null);assert.equal(r.status,'Estado no registrado')});
+test('empty and malformed state are distinct',()=>{assert.deepEqual(coordinationEntries({cards:{}}),[]);assert.throws(()=>coordinationEntries(null));assert.throws(()=>coordinationEntries({cards:[]}))});
