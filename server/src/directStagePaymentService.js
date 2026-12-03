@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {createHash} from 'node:crypto'
 import {AuthError} from './identityAccounts.js'
 import {contractContext} from './projectContractDemo.js'
@@ -24,9 +25,10 @@ async function transaction(db,read,work){const tx=await db.connect();try{await t
 export async function readDirectStagePayments(db,actor,id){
  return transaction(db,true,async q=>{const {a,c}=await context(q,actor,id);return view(a,c,await eventsFor(q,id,a,c))})
 }
-export async function changeDirectStagePayment(db,actor,id,b){
+export async function changeDirectStagePayment(db,actor,id,b,{t11GuardsEnabled=false}={}){
  if(!validPaymentCommand(b))fail(400,'Registro de pago no válido')
  return transaction(db,false,async q=>{
+  await guardT11Write(q,actor,id,t11GuardsEnabled,{tracking:true})
   const {side,a,c}=await context(q,actor,id,true)
   if(b.agreementVersion!==a.version||b.contractRevision!==c.revision||b.digest!==c.digest)fail(409,'El contrato cambió; actualiza el proyecto')
   const events=await eventsFor(q,id,a,c)

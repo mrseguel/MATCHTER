@@ -1,3 +1,4 @@
+import {lockT11Pair} from './t11WriteGuards.js'
 // Internal T11 foundation. NOT exposed by any route until grants, every write guard, and end-to-end tests are complete.
 import {AuthError} from './identityAccounts.js'
 const reasons=Object.freeze(["harassment","verbal_abuse","threats","discrimination","abandonment","contract_breach","quality","payment","deadlines","incomplete_work","other"]);
@@ -15,18 +16,7 @@ export async function openT11Claim({db,actor,body,readWorkflow}){
  const tx=await db.connect();
  try {
   await tx.query('BEGIN');
-  const matchSql=`SELECT r.id,r.sender_profile_id AS "senderId",r.recipient_profile_id AS "recipientId",s.account_id AS "senderAccount",p.account_id AS "recipientAccount",s.role AS "senderRole",p.role AS "recipientRole" FROM matchter.swipe_requests r JOIN matchter.account_profiles s ON s.id=r.sender_profile_id JOIN matchter.account_profiles p ON p.id=r.recipient_profile_id WHERE r.id=$1 AND r.status='accepted' AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)`;
-  const {rows:[first]}=await tx.query(matchSql,[input.requestId,actor.id]);
-  if(!first)throw new AuthError(404,'Proyecto no disponible');
-  const pair=[first.senderAccount,first.recipientAccount].sort();
-  if(pair[0]===pair[1])throw new AuthError(403,'No puedes abrir un reclamo contra tu propia cuenta');
-  // Every future blocking/send route must use the same account-pair lock, before request locks.
-  await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['t11:'+pair.join(':')]);
-  const {rows:[m]}=await tx.query(matchSql+' FOR UPDATE OF r',[input.requestId,actor.id]);
-  if(!m||m.senderAccount!==first.senderAccount||m.recipientAccount!==first.recipientAccount||m.senderId!==first.senderId||m.recipientId!==first.recipientId)throw new AuthError(409,'El proyecto cambió');
-  const isSender=m.senderId===actor.id;
-  if(actor.role!==(isSender?m.senderRole:m.recipientRole))throw new AuthError(403,'Perfil no autorizado');
-  const own=isSender?m.senderAccount:m.recipientAccount,peer=isSender?m.recipientAccount:m.senderAccount,peerProfile=isSender?m.recipientId:m.senderId;
+  const {ownAccount:own,peerAccount:peer,peerProfileId:peerProfile}=await lockT11Pair(tx,actor,input.requestId);
   const {rows:[retry]}=await tx.query(`SELECT c.id,c.request_id AS "requestId",c.status,d.reason,d.facts,d.desired_solution AS "desiredSolution",EXISTS(SELECT 1 FROM matchter.t11_case_events e WHERE e.case_id=c.id AND e.event_key='block-on-open') AS "blockRequested" FROM matchter.t11_claim_cases c JOIN matchter.t11_claim_declarations d ON d.case_id=c.id AND d.profile_id=c.opened_by_profile_id WHERE c.opened_by_profile_id=$1 AND c.client_operation_id=$2`,[actor.id,input.operationId]);
   if(retry){
    if(retry.requestId!==input.requestId||retry.reason!==input.reason||retry.facts!==input.facts||retry.desiredSolution!==input.desiredSolution||retry.blockRequested!==input.block)throw new AuthError(409,'El identificador corresponde a otra solicitud');

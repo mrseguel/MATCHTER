@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {createHash} from 'node:crypto'
 import {AuthError} from './identityAccounts.js'
 import {contractContext} from './projectContractDemo.js'
@@ -14,9 +15,9 @@ const scope=(id,c)=>[id,c.agreement.version,c.current.revision]
 export async function listStageEvidence(db,actor,id){
  return transaction(db,false,async q=>{const c=await context(q,actor,id);const rows=(await q.query('SELECT '+cols+' FROM matchter.project_stage_evidence f WHERE f.request_id=$1 AND f.agreement_version=$2 AND f.contract_revision=$3 ORDER BY f.created_at,f.id LIMIT 1001',scope(id,c))).rows;return {demo:true,digest:c.current.digest,agreementVersion:c.agreement.version,contractRevision:c.current.revision,files:rows.slice(0,1000).map(r=>publicRow(r,actor)),truncated:rows.length>1000,maxBytes:MAX_INSPECTION_ATTACHMENT_BYTES,maxPerStage:MAX_STAGE_EVIDENCE}})
 }
-export async function addStageEvidence(db,actor,id,b){
+export async function addStageEvidence(db,actor,id,b,{t11GuardsEnabled=false}={}){
  let command,file;try{command=validateStageEvidenceCommand(b);file=validateInspectionAttachment(command.attachment)}catch(e){if(e.status===400)fail(400,e.message);throw e}
- return transaction(db,true,async q=>{const c=await context(q,actor,id,true);if(!stageMessageMatchesContract(command.stage,c.agreement,c.current))fail(409,'La etapa o el contrato cambiaron');
+ return transaction(db,true,async q=>{await guardT11Write(q,actor,id,t11GuardsEnabled,{tracking:true});const c=await context(q,actor,id,true);if(!stageMessageMatchesContract(command.stage,c.agreement,c.current))fail(409,'La etapa o el contrato cambiaron');
  const args=scope(id,c);
  const prior=(await q.query('SELECT '+cols+' FROM matchter.project_stage_evidence f WHERE f.request_id=$1 AND f.agreement_version=$2 AND f.contract_revision=$3 AND f.id=$4',[...args,command.evidenceId])).rows[0];
  if(prior){if(!sameStageEvidence(prior,command,file,actor.id))fail(409,'El identificador corresponde a otra evidencia');return {file:publicRow(prior,actor)}}

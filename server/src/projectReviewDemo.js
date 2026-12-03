@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {AuthError} from './identityAccounts.js'
 import {contractContext} from './projectContractDemo.js'
 import {stageReady} from './projectStageDemo.js'
@@ -31,11 +32,12 @@ export async function readReviewDemo(db,actor,id){
  const {side,agreement,current}=await context(db,actor,id)
  return {demo:true,review:reviewView(await existing(db,id,agreement,current),side)}
 }
-export async function changeReviewDemo(db,actor,id,b){
+export async function changeReviewDemo(db,actor,id,b,{t11GuardsEnabled=false}={}){
  validateReview(b)
  const tx=await db.connect()
  try{
   await tx.query('BEGIN')
+  await guardT11Write(tx,actor,id,t11GuardsEnabled,{tracking:true})
   const {side,agreement,current}=await context(tx,actor,id,true)
   if(side!=='client')fail(403,'Solo el cliente puede calificar este proyecto')
   if(b.agreementVersion!==agreement.version||b.contractRevision!==current.revision||b.digest!==current.digest)fail(409,'El contrato cambió. Actualiza antes de calificar.')

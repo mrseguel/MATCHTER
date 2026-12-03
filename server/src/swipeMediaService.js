@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {createHash} from 'node:crypto'
 import {AuthError,PROFILE_ROLES} from './identityAccounts.js'
 export const MEDIA_PREFIX='MATCHTER_MEDIA_V1:'
@@ -64,7 +65,7 @@ export async function checkSwipeMediaQuota(q,a,bytes,replacing=0){
   if(Number(row.total)+bytes-replacing>TOTAL_MAX||Number(row.owned)+bytes-replacing>PROFILE_MAX)fail(409,'Límite de almacenamiento de la beta alcanzado')
  }
 
-export function createSwipeMediaService({db,verifyIdentity}){
+export function createSwipeMediaService({db,verifyIdentity,t11GuardsEnabled=false}){
  async function actor(header,role){
   const identity=await verifyIdentity(header)
   if(!PROFILE_ROLES.includes(role))fail(400,'Perfil no válido')
@@ -110,6 +111,7 @@ export function createSwipeMediaService({db,verifyIdentity}){
    const encoded=MEDIA_PREFIX+JSON.stringify({filename:file.filename,mediaType:file.mediaType,size:file.bytes.length,...(caption.trim()?{caption:caption.trim()}:{})})
    if(encoded.length>3000)fail(400,'El texto del adjunto es demasiado largo')
    return withSwipeMediaTransaction(db,async q=>{
+    await guardT11Write(q,a,rid,t11GuardsEnabled,{communication:true})
     await match(q,a,rid)
     const saved=(await q.query('SELECT m.id,m.body,m.created_at AS "createdAt",true AS me,f.sha256 FROM matchter.swipe_messages m LEFT JOIN matchter.swipe_chat_media f ON f.message_id=m.id WHERE m.request_id=$1 AND m.sender_profile_id=$2 AND m.client_message_id=$3',[rid,a.id,key])).rows[0]
     if(saved){if(saved.body!==encoded||saved.sha256!==file.sha256)fail(409,'El identificador corresponde a otro mensaje');const {sha256,...row}=saved;return {message:mediaMessage(row)}}

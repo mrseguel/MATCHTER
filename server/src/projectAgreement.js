@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {AuthError} from './identityAccounts.js'
 const dateOK=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s
 const shape=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k))
@@ -28,11 +29,12 @@ export async function readProjectAgreement(db,a,id){
  const match=await matchFor(db,a,id)
  return {agreement:view(await latest(db,id),match)}
 }
-export async function changeProjectAgreement(db,a,id,body){
+export async function changeProjectAgreement(db,a,id,body,{t11GuardsEnabled=false}={}){
  const action=validateAgreementAction(body)
  const tx=await db.connect()
  try{
   await tx.query('BEGIN')
+  await guardT11Write(tx,a,id,t11GuardsEnabled,{communication:true,tracking:true})
   const match=await matchFor(tx,a,id,true),side=match.senderId===a.id?'client':'provider'
   const row=await latest(tx,id),version=row?.version||0
   if(version!==action.expectedVersion)throw new AuthError(409,'El acuerdo cambió. Actualiza y revisa la última propuesta.')

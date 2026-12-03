@@ -1,3 +1,4 @@
+import {guardT11Write,withT11GuardedWrite} from './t11WriteGuards.js'
 import {reserveDossierTestOrder,cancelDossierTestOrder,listDossierTestOrders,selectDossierTestMethod} from './dossierTestOrders.js'
 import {listStageEvidence,addStageEvidence,readStageEvidenceFile} from './stageEvidenceService.js'
 import {validateStageMessageScope,sameStageMessageScope,stageMessageMatchesContract} from './stageMessageScope.js'
@@ -54,7 +55,7 @@ export function validateMessage(body){
  return {...ids,body:message,...(stage?{stage}:{})}
 }
 const cols='m.id,m.body,m.created_at AS "createdAt",(m.sender_profile_id=$2) AS me'
-export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false,directStagePaymentsEnabled=false,stageMessagesEnabled=false,stageEvidenceEnabled=false,dossierTestOrdersEnabled=false}){
+export function createMessagesService({db,verifyIdentity,paymentModeForNewContract,claimsEnabled=false,walletEnabled=false,dossierEnabled=false,mediationEnabled=false,inspectionsEnabled=false,zipEnabled=false,claimEvidenceEnabled=false,inspectionFilesEnabled=false,myProjectsEnabled=false,directStagePaymentsEnabled=false,stageMessagesEnabled=false,stageEvidenceEnabled=false,dossierTestOrdersEnabled=false,t11GuardsEnabled=false}){
  const stageCols=',m.stage_no AS "stageNo",m.agreement_version AS "agreementVersion",m.contract_revision AS "contractRevision"';
  const messageCols=cols+(stageMessagesEnabled?stageCols:'');
  async function actor(header,expected){
@@ -76,9 +77,9 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId)},
   async wallet(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletHistory(db,await actor(header,query.role))},
   async coordination(header,query){const a=await actor(header,query.role);return readCoordination(db,a,id(query.requestId))},
-  async changeCoordination(header,body){const a=await actor(header,body?.role);id(body.messageId);return changeCoordination(db,a,id(body.requestId),body)},
+  async changeCoordination(header,body){const a=await actor(header,body?.role);id(body.messageId);return changeCoordination(db,a,id(body.requestId),body,{t11GuardsEnabled})},
   async review(header,query){const a=await actor(header,query.role);return readReviewDemo(db,a,id(query.requestId))},
-  async changeReview(header,body){const a=await actor(header,body?.role);return changeReviewDemo(db,a,id(body.requestId),body)},
+  async changeReview(header,body){const a=await actor(header,body?.role);return changeReviewDemo(db,a,id(body.requestId),body,{t11GuardsEnabled})},
   async workflow(header,query){const a=await actor(header,query.role),rid=id(query.requestId);const result=await readWorkflow(db,a,rid);if(directStagePaymentsEnabled&&result.stagesAvailable&&result.contract?.paymentMode==='direct'){const payments=await readDirectStagePayments(db,a,rid);if(payments.agreementVersion===result.contract.agreementVersion&&payments.contractRevision===result.contract.revision&&payments.digest===result.contract.digest){result.events=[...result.events,...payments.cards].sort((x,y)=>x.createdAt.localeCompare(y.createdAt)||x.id.localeCompare(y.id));result.directStagePaymentsAvailable=true}}return {...result,...(claimsEnabled?{claimsAvailable:true}:{}),...(stageMessagesEnabled&&result.stagesAvailable?{stageMessagesAvailable:true}:{}),...(stageEvidenceEnabled&&result.stagesAvailable?{stageEvidenceAvailable:true}:{}),...(dossierEnabled?{dossierAccess:{...await readProjectDossierAccess(db,a,rid),zipEnabled}}:{})}},
   async dossierOffers(header,query){if(!dossierEnabled)throw new AuthError(404,'Expedientes aún no disponibles');const a=await actor(header,query.role);return readDossierOffers(db,a,id(query.requestId),{zipEnabled,reservationEnabled:dossierTestOrdersEnabled})},
   async dossierTestOrders(header,query){if(!dossierEnabled||!dossierTestOrdersEnabled)throw new AuthError(404,'Órdenes de prueba no disponibles');return listDossierTestOrders(db,await actor(header,query.role),id(query.requestId))},
@@ -90,17 +91,17 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   async claims(header,query){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,query.role);return listStageClaims(db,a,id(query.requestId))},
   async submitClaim(header,body){if(!claimsEnabled)throw new AuthError(404,'Reclamos aún no disponibles');const a=await actor(header,body?.role);return submitStageClaim(db,a,id(body.requestId),body)},
   async stageEvidence(header,query){if(!stageEvidenceEnabled)throw new AuthError(404,'Evidencias aún no disponibles');return listStageEvidence(db,await actor(header,query.role),id(query.requestId))},
-  async addStageEvidence(header,body){if(!stageEvidenceEnabled)throw new AuthError(404,'Evidencias aún no disponibles');return addStageEvidence(db,await actor(header,body?.role),id(body.requestId),body)},
+  async addStageEvidence(header,body){if(!stageEvidenceEnabled)throw new AuthError(404,'Evidencias aún no disponibles');return addStageEvidence(db,await actor(header,body?.role),id(body.requestId),body,{t11GuardsEnabled})},
   async stageEvidenceFile(header,query){if(!stageEvidenceEnabled)throw new AuthError(404,'Evidencias aún no disponibles');return readStageEvidenceFile(db,await actor(header,query.role),id(query.requestId),id(query.evidenceId))},
   async directStagePayments(header,query){if(!directStagePaymentsEnabled)throw new AuthError(404,'Registro de pagos aún no disponible');const a=await actor(header,query.role);return readDirectStagePayments(db,a,id(query.requestId))},
-  async changeDirectStagePayment(header,body){if(!directStagePaymentsEnabled)throw new AuthError(404,'Registro de pagos aún no disponible');const a=await actor(header,body?.role);return changeDirectStagePayment(db,a,id(body.requestId),body)},
+  async changeDirectStagePayment(header,body){if(!directStagePaymentsEnabled)throw new AuthError(404,'Registro de pagos aún no disponible');const a=await actor(header,body?.role);return changeDirectStagePayment(db,a,id(body.requestId),body,{t11GuardsEnabled})},
   async directStageReceipt(header,query){if(!directStagePaymentsEnabled)throw new AuthError(404,'Comprobantes aún no disponibles');const a=await actor(header,query.role);return readDirectStageReceipt(db,a,id(query.requestId),query.receiptId)},
   async stages(header,query){const a=await actor(header,query.role);return readStageDemo(db,a,id(query.requestId))},
-  async changeStage(header,body){const a=await actor(header,body?.role);return changeStageDemo(db,a,id(body.requestId),body)},
+  async changeStage(header,body){const a=await actor(header,body?.role);return changeStageDemo(db,a,id(body.requestId),body,{t11GuardsEnabled})},
   async contract(header,query){const a=await actor(header,query.role);return readContractDemo(db,a,id(query.requestId),{paymentModeForNewContract})},
-  async changeContract(header,body){const a=await actor(header,body?.role);return changeContractDemo(db,a,id(body.requestId),body,{paymentModeForNewContract})},
+  async changeContract(header,body){const a=await actor(header,body?.role);return changeContractDemo(db,a,id(body.requestId),body,{paymentModeForNewContract,t11GuardsEnabled})},
   async agreement(header,query){const a=await actor(header,query.role);return readProjectAgreement(db,a,id(query.requestId))},
-  async changeAgreement(header,body){const a=await actor(header,body?.role);return changeProjectAgreement(db,a,id(body.requestId),body)},
+  async changeAgreement(header,body){const a=await actor(header,body?.role);return changeProjectAgreement(db,a,id(body.requestId),body,{t11GuardsEnabled})},
   async list(header,role){const a=await actor(header,role)
    const rows=(await db.query(`SELECT r.id,r.details->>'projectTitle' AS project,
      CASE WHEN r.sender_profile_id=$1 THEN COALESCE(c.display_name,'Proveedor') ELSE 'Cliente' END AS "peerName",
@@ -155,12 +156,12 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
    if(Object.keys(body).some(k=>!['role','requestId','messageId','body'].includes(k)))throw new AuthError(400,'Edición no válida')
    const rid=await match(a,body.requestId),mid=id(body.messageId),value=typeof body.body==='string'?body.body.trim():''
    if(!value||value.length>3000||value.startsWith(requestPrefix)||value.startsWith(MEDIA_PREFIX))throw new AuthError(400,'Escribe un mensaje válido')
-   const row=(await db.query(`INSERT INTO matchter.swipe_message_edits(message_id,body)
+   const row=await withT11GuardedWrite(db,a,rid,t11GuardsEnabled,{communication:true},async q=>(await q.query(`INSERT INTO matchter.swipe_message_edits(message_id,body)
     SELECT m.id,$4 FROM matchter.swipe_messages m JOIN matchter.swipe_requests r ON r.id=m.request_id
     WHERE m.id=$3 AND m.request_id=$1 AND m.sender_profile_id=$2 AND r.status='accepted'
      AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
      AND m.created_at>=now()-interval '5 minutes' AND m.body NOT LIKE 'MATCHTER_REQUEST_V1:%' AND m.body NOT LIKE 'MATCHTER_MEDIA_V1:%' AND m.body<>$4
-    ON CONFLICT(message_id) DO NOTHING RETURNING message_id AS id,body,edited_at AS "editedAt"`,[rid,a.id,mid,value])).rows[0]
+    ON CONFLICT(message_id) DO NOTHING RETURNING message_id AS id,body,edited_at AS "editedAt"`,[rid,a.id,mid,value])).rows[0])
    if(!row)throw new AuthError(409,'Solo puedes editar un mensaje de texto propio una vez, dentro de los primeros cinco minutos.')
    return {edit:row}
   },
@@ -171,14 +172,14 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
    const delivered=list(body.delivered),read=list(body.read),ids=[...new Set([...delivered,...read])]
    if(ids.length>100)throw new AuthError(400,'Demasiados mensajes')
    const rid=await match(a,body.requestId)
-   if(ids.length)await db.query(`INSERT INTO matchter.swipe_message_receipts AS receipt(message_id,delivered_at,read_at)
+   if(ids.length)await withT11GuardedWrite(db,a,rid,t11GuardsEnabled,{communication:true},q=>q.query(`INSERT INTO matchter.swipe_message_receipts AS receipt(message_id,delivered_at,read_at)
     SELECT m.id,now(),CASE WHEN m.id=ANY($4::uuid[]) AND COALESCE(own.read_enabled,true) AND COALESCE(peer.read_enabled,true) THEN now() ELSE NULL END
     FROM matchter.swipe_messages m JOIN matchter.swipe_requests r ON r.id=m.request_id
     LEFT JOIN matchter.swipe_chat_privacy own ON own.profile_id=$2 LEFT JOIN matchter.swipe_chat_privacy peer ON peer.profile_id=m.sender_profile_id
     WHERE m.request_id=$1 AND m.sender_profile_id<>$2 AND m.id=ANY($3::uuid[]) AND r.status='accepted'
     AND (r.sender_profile_id=$2 OR r.recipient_profile_id=$2)
     ON CONFLICT(message_id) DO UPDATE SET read_at=COALESCE(receipt.read_at,EXCLUDED.read_at)
-    WHERE receipt.read_at IS NULL AND EXCLUDED.read_at IS NOT NULL`,[rid,a.id,ids,read])
+    WHERE receipt.read_at IS NULL AND EXCLUDED.read_at IS NOT NULL`,[rid,a.id,ids,read]))
    return {ok:true}
   },
   async send(header,body){const a=await actor(header,body?.role),d=validateMessage(body),rid=await match(a,d.requestId)
@@ -196,11 +197,12 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
    if(saved.body!==d.body||!sameStageMessageScope(saved,d.stage))throw new AuthError(409,'El identificador corresponde a otro mensaje')
    return {message:readMessage(saved)}
    }
-   if(d.stage){const tx=await db.connect();try{await tx.query('BEGIN');const {agreement,current}=await contractContext(tx,a,rid,true);if(!stageReady(current)||!stageMessageMatchesContract(d.stage,agreement,current))throw new AuthError(409,'La etapa o el contrato cambiaron');const result=await write(tx);await tx.query('COMMIT');return result}catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}}
-   if(!d.request)return write(db)
+   if(d.stage){const tx=await db.connect();try{await tx.query('BEGIN');await guardT11Write(tx,a,rid,t11GuardsEnabled,{communication:true,tracking:true});const {agreement,current}=await contractContext(tx,a,rid,true);if(!stageReady(current)||!stageMessageMatchesContract(d.stage,agreement,current))throw new AuthError(409,'La etapa o el contrato cambiaron');const result=await write(tx);await tx.query('COMMIT');return result}catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}}
+   if(!d.request)return withT11GuardedWrite(db,a,rid,t11GuardsEnabled,{communication:true},write)
    const tx=await db.connect()
    try{
     await tx.query('BEGIN')
+    await guardT11Write(tx,a,rid,t11GuardsEnabled,{communication:true,tracking:true})
     const ctx=await coordinationContext(tx,a,rid,true)
     const saved=(await tx.query('SELECT '+messageCols+' FROM matchter.swipe_messages m WHERE request_id=$1 AND sender_profile_id=$2 AND client_message_id=$3',[rid,a.id,d.clientMessageId])).rows[0]
     if(saved){if(saved.body!==d.body||!sameStageMessageScope(saved,d.stage))throw new AuthError(409,'El identificador corresponde a otro mensaje');await tx.query('COMMIT');return {message:readMessage(saved)}}

@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {serviceFeeReady,bilateral,deferredDeduction} from './serviceFeeDemo.js'
 import {AuthError} from './identityAccounts.js'
 import {contractContext,DEMO_NOTARY_FEE} from './projectContractDemo.js'
@@ -18,10 +19,11 @@ function state(a,c,rows){
 }
 async function readyContext(db,actor,id,lock){const {side,agreement,current}=await contractContext(db,actor,id,lock);if(!stageReady(current))fail(409,'Primero formaliza el contrato de prueba');return {side,agreement,current}}
 export async function readStageDemo(db,actor,id){const {agreement,current}=await readyContext(db,actor,id,false);return isDirectContract(current)?directStageView(agreement,current,await readDirectStageEvents(db,id,agreement,current)):state(agreement,current,await rowsFor(db,id,agreement,current))}
-export async function changeStageDemo(db,actor,id,b){
+export async function changeStageDemo(db,actor,id,b,{t11GuardsEnabled=false}={}){
  const tx=await db.connect()
  try{
   await tx.query('BEGIN')
+  await guardT11Write(tx,actor,id,t11GuardsEnabled,{tracking:true})
   const {side,agreement,current}=await readyContext(tx,actor,id,true)
   if(isDirectContract(current)){const result=await recordDirectStage(tx,actor,id,agreement,current,side,b);await tx.query('COMMIT');return result}
   validateStageAction(b)

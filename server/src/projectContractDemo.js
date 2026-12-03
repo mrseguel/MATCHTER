@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {createHash} from 'node:crypto'
 import {AuthError} from './identityAccounts.js'
 import {quoteServiceFee,serviceFeeReady,bilateral,needsFeeUpgrade} from './serviceFeeDemo.js'
@@ -59,11 +60,12 @@ export async function readContractDemo(db,a,id,{paymentModeForNewContract}={}){
  if(!current&&paymentModeForNewContract){const mode=await paymentModeForNewContract(db);if(mode!=='direct')throw new AuthError(409,'La modalidad financiera aún no está disponible');fee={...fee,paymentMode:mode,deferAvailable:false}}
  return {agreementVersion:agreement.version,serviceFee:fee,feeUpgradeRequired:needsFeeUpgrade(current),contract:view(current)}
 }
-export async function changeContractDemo(db,a,id,b,{paymentModeForNewContract}={}){
+export async function changeContractDemo(db,a,id,b,{paymentModeForNewContract,t11GuardsEnabled=false}={}){
  validateContractAction(b)
  const tx=await db.connect()
  try{
   await tx.query('BEGIN')
+  await guardT11Write(tx,a,id,t11GuardsEnabled,{communication:true,tracking:true})
   const {side,agreement,current,providerRole}=await contractContext(tx,a,id,true)
   const revision=current?.revision||0
   if(b.agreementVersion!==agreement.version||b.expectedRevision!==revision)throw new AuthError(409,'El documento cambió. Actualiza antes de continuar.')

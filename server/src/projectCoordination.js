@@ -1,3 +1,4 @@
+import {guardT11Write} from './t11WriteGuards.js'
 import {AuthError} from './identityAccounts.js'
 const prefix='MATCHTER_REQUEST_V1:',day=86400000
 const fail=(status,message)=>{throw new AuthError(status,message)}
@@ -73,9 +74,9 @@ export function coordinationView(ctx,now=Date.now()){
  return {closed:ctx.closed,canQuote:!ctx.closed&&ctx.side==='client'&&!last.quote,canVisit:!ctx.closed&&!last.visit,cards:Object.fromEntries(ctx.cards.map(c=>[c.messageId,cardView(c,ctx.side,ctx.closed,now,last[c.kind]!==c.messageId)]))}
 }
 export async function readCoordination(db,a,id){return coordinationView(await coordinationContext(db,a,id))}
-export async function changeCoordination(db,a,id,b){
+export async function changeCoordination(db,a,id,b,{t11GuardsEnabled=false}={}){
  const tx=await db.connect()
- try{await tx.query('BEGIN');const ctx=await coordinationContext(tx,a,id,true),s=ctx.cards.find(c=>c.messageId===b.messageId)
+ try{await tx.query('BEGIN');await guardT11Write(tx,a,id,t11GuardsEnabled,{communication:true,tracking:true});const ctx=await coordinationContext(tx,a,id,true),s=ctx.cards.find(c=>c.messageId===b.messageId)
  if(!s)fail(404,'Tarjeta no disponible')
  const superseded=ctx.cards.filter(c=>c.kind===s.kind).at(-1)?.messageId!==s.messageId
  const next=transition(s,ctx.side,b,ctx.closed,Date.now(),superseded)
