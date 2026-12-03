@@ -20,7 +20,7 @@ export async function readWalletHistory(db,actor,{sandboxWalletProjection}={}){
  // One row per signed contract revision; only the current profile's own fee state.
  const {rows}=await db.query(`SELECT c.request_id AS "requestId",c.agreement_version AS "agreementVersion",c.revision,c.created_at AS "createdAt",
  a.data->>'title' AS "projectTitle",c.digest,c.terms,c.mode,
- (CASE WHEN r.sender_profile_id=$1 THEN c.terms->'serviceFee' IS NOT NULL ELSE c.terms->'serviceFee'->>'version'='2' END) AS "feeEligible",
+ (CASE WHEN r.sender_profile_id=$1 THEN c.terms->'serviceFee' IS NOT NULL AND (COALESCE(c.terms->'serviceFee'->>'version','')<>'3' OR c.revision=1) ELSE c.terms->'serviceFee'->>'version'='2' END) AS "feeEligible",
  CASE WHEN jsonb_typeof(c.terms->'serviceFee'->'amount')='number' THEN (c.terms->'serviceFee'->>'amount')::numeric::text END AS "feeAmountText",
  CASE WHEN r.sender_profile_id=$1 THEN c.service_fee_demo_paid_at ELSE c.provider_fee_demo_paid_at END AS "feePaidAt",
  CASE WHEN r.recipient_profile_id=$1 THEN c.provider_fee_demo_mode END AS "feeMode",
@@ -30,12 +30,12 @@ export async function readWalletHistory(db,actor,{sandboxWalletProjection}={}){
  FROM matchter.project_contract_demos c JOIN matchter.swipe_requests r ON r.id=c.request_id
  JOIN matchter.project_agreement_versions a ON a.request_id=c.request_id AND a.version=c.agreement_version
  WHERE r.status='accepted' AND (($2='Cliente' AND r.sender_profile_id=$1) OR ($2<>'Cliente' AND r.recipient_profile_id=$1))
- AND c.client_signed_at IS NOT NULL AND c.provider_signed_at IS NOT NULL
+ AND ((c.client_signed_at IS NOT NULL AND c.provider_signed_at IS NOT NULL) OR ($2='Cliente' AND c.terms->'serviceFee'->>'version'='3' AND c.revision=1 AND c.service_fee_demo_paid_at IS NOT NULL))
  ORDER BY c.created_at DESC,c.request_id,c.agreement_version DESC,c.revision DESC LIMIT 101`,[actor.id,actor.role])
  const scoped=[]
  for(const r of rows.slice(0,100)){
   let row={...r,feeAmount:Number(r.feeAmountText),notaryQuotedAmount:33490}
-  if(sandboxWalletProjection&&r.feeEligible){
+  if(sandboxWalletProjection&&r.feeEligible&&r.terms?.serviceFee?.version!==3){
    const projected=await sandboxWalletProjection(actor,r.requestId,{agreementVersion:r.agreementVersion,revision:r.revision,digest:r.digest,terms:r.terms,mode:r.mode})
    const side=actor.role==='Cliente'?'client':'provider',status=projected?.sandboxFeeVerification?.[side],provider=projected?.sandboxFeeProviders?.[side],paidAt=side==='client'?projected?.serviceFeePaidAt:projected?.providerFeePaidAt
    if(projected?.sandboxFeeVerification?.realPayment!==false||!['verified_test','pending','review'].includes(status)||status==='verified_test'&&(!['khipu','mercadopago'].includes(provider)||!paidAt||!Number.isFinite(Date.parse(paidAt))))throw Error('Unverified isolated wallet projection')

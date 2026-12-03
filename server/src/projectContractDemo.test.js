@@ -7,14 +7,16 @@ const choose=(mode='simple',expectedRevision=0,payer='provider')=>({action:'choo
 const acceptNotary=c=>({action:'acceptNotary',agreementVersion:2,expectedRevision:c.revision,digest:c.digest})
 const confirm=c=>({action:'confirm',agreementVersion:2,expectedRevision:c.revision,digest:c.digest,accepted:true,identityDemo:true,identityChecks:{front:true,back:true,selfie:true}})
 function fake(){
- const rows=[],a=structuredClone(agreement)
+ const rows=[],a=structuredClone(agreement),interest=new Set()
  async function query(sql,p=[]){
   if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return {rows:[]}
   if(sql.startsWith('SELECT id,sender_profile_id'))return {rows:p[0]===id&&['c','p'].includes(p[1])?[{id,senderId:'c',recipientId:'p',providerRole:'Empresa'}]:[]}
   if(sql.startsWith('SELECT version,data'))return {rows:[a]}
+  if(sql.startsWith('SELECT request_id FROM matchter.project_premium_interest_demos'))return {rows:interest.has(p.join(':'))?[{request_id:p[0]}]:[]}
+  if(sql.startsWith('INSERT INTO matchter.project_premium_interest_demos')){interest.add(p.join(':'));return {rows:[]}}
   if(sql.startsWith('SELECT revision,agreement_version'))return {rows:rows.length?[structuredClone(rows.at(-1))]:[]}
   if(sql.startsWith('INSERT INTO matchter.project_contract_demos')){const r={agreementVersion:p[1],revision:p[2],mode:p[3],terms:JSON.parse(p[4]),digest:p[5],createdAt:'now',clientSignedAt:null,providerSignedAt:null,notaryAcceptedAt:null,notaryDemoPaidAt:null,notaryDemoFee:null,notaryDemoAuthorizedAt:null};rows.push(r);return {rows:[structuredClone(r)]}}
-  if(sql.startsWith('UPDATE matchter.project_contract_demos')){const r=rows.at(-1);if(sql.includes('SET service_fee_demo_paid_at')){r.serviceFeePaidAt='confirmed'}else if(sql.includes('SET provider_fee_demo_mode')){r.providerFeeMode=p[3];r.providerFeePaidAt=p[3]==='upfront'?'confirmed':null}else if(sql.includes('SET notary_demo_paid_at')){r.notaryDemoPaidAt='confirmed';r.notaryDemoFee=p[3]}else r[sql.includes('SET notary_demo_authorized_at')?'notaryDemoAuthorizedAt':sql.includes('SET notary_accepted_at')?'notaryAcceptedAt':sql.includes('SET client_signed_at')?'clientSignedAt':'providerSignedAt']='confirmed';return {rows:[structuredClone(r)]}}
+  if(sql.startsWith('UPDATE matchter.project_contract_demos')){const r=rows.at(-1);if(sql.includes('SET service_fee_demo_paid_at')){r.serviceFeePaidAt=p[3]||'confirmed'}else if(sql.includes('SET provider_fee_demo_mode')){r.providerFeeMode=p[3];r.providerFeePaidAt=p[3]==='upfront'?'confirmed':null}else if(sql.includes('SET notary_demo_paid_at')){r.notaryDemoPaidAt='confirmed';r.notaryDemoFee=p[3]}else r[sql.includes('SET notary_demo_authorized_at')?'notaryDemoAuthorizedAt':sql.includes('SET notary_accepted_at')?'notaryAcceptedAt':sql.includes('SET client_signed_at')?'clientSignedAt':'providerSignedAt']='confirmed';return {rows:[structuredClone(r)]}}
   throw Error(sql)
  }
  return {rows,a,query,async connect(){return {query,release(){}}}}
@@ -141,3 +143,27 @@ test('provider authorizes deferred deduction once after both signatures, never t
  assert.deepEqual((await changeContractDemo(db,provider,id,defer)).contract,saved)
  await assert.rejects(changeContractDemo(db,provider,id,{...defer,action:'payProviderFeeDemo',demoAmount:9990}),{status:409})
 })
+
+const v3={modalityV3Enabled:true},basic={action:'selectBasicDemo',agreementVersion:2,expectedRevision:0};
+test('v3 Basic is client-selected, payment precedes both signatures, receipt is carried through notary revision',async()=>{
+ const db=fake(),a=await readContractDemo(db,client,id,v3);assert.equal(a.serviceFee.amount,4990);assert.equal(a.contract,null);assert.equal(a.modalityV3,true);
+ await assert.rejects(changeContractDemo(db,provider,id,basic,v3),{status:403});
+ await assert.rejects(changeContractDemo(db,client,id,choose(),v3),{status:409});
+ await assert.rejects(changeContractDemo(db,other,id,basic,v3),{status:404});
+ const interest={...basic,action:'registerPremiumInterest'};assert.equal((await changeContractDemo(db,client,id,interest,v3)).premiumInterestRecorded,true);assert.equal(db.rows.length,0);
+ await assert.rejects(changeContractDemo(db,provider,id,interest,v3),{status:403});
+ const selected=(await changeContractDemo(db,client,id,basic,v3)).contract;assert.equal(selected.terms.clauses,undefined);assert.equal(selected.terms.serviceFee.version,3);assert.equal((await readContractDemo(db,provider,id,v3)).contract.terms.clauses,undefined);
+ await assert.rejects(changeContractDemo(db,client,id,confirm(selected),v3),{status:409});
+ await assert.rejects(changeContractDemo(db,provider,id,confirm(selected),v3),{status:409});
+ const pay={...acceptNotary(selected),action:'payServiceFeeDemo',accepted:true,demoAmount:4990};
+ await assert.rejects(changeContractDemo(db,provider,id,pay,v3),{status:403});
+ await assert.rejects(changeContractDemo(db,client,id,{...pay,demoAmount:1},v3),{status:409});
+ const paid=(await changeContractDemo(db,client,id,pay,v3)).contract;assert.ok(paid.serviceFeePaidAt);assert.ok(paid.terms.clauses);assert.equal(paid.confirmed.client,null);
+ assert.deepEqual((await changeContractDemo(db,client,id,pay,v3)).contract,paid);
+ const notary=(await changeContractDemo(db,client,id,choose('notary',1,'client'),v3)).contract;assert.equal(notary.serviceFeePaidAt,paid.serviceFeePaidAt);assert.equal(notary.terms.serviceFee.amount,4990);assert.equal(notary.terms.serviceFee.providerFee,0);
+ await changeContractDemo(db,provider,id,acceptNotary(notary),v3);
+ await changeContractDemo(db,client,id,confirm(notary),v3);
+ const signed=(await changeContractDemo(db,provider,id,confirm(notary),v3)).contract;assert.ok(signed.confirmed.client&&signed.confirmed.provider);assert.equal(signed.serviceFeePaidAt,paid.serviceFeePaidAt);
+ await assert.rejects(changeContractDemo(db,provider,id,{...acceptNotary(signed),action:'payProviderFeeDemo',accepted:true,demoAmount:4990},v3),{status:409});
+});
+test('feature flag disabled preserves historical path and rejects new Basic action',async()=>{const db=fake();await assert.rejects(changeContractDemo(db,client,id,basic),{status:403});const legacy=(await changeContractDemo(db,client,id,choose())).contract;assert.equal(legacy.terms.serviceFee.version,2);assert.equal((await readContractDemo(db,client,id,v3)).serviceFee.version,2);});
