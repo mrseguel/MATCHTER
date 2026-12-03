@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Camera,Plus,Image as ImageIcon,Video,Trash2,FileText,Send,X} from 'lucide-react'
+import {Camera,Plus,Image as ImageIcon,Video,Trash2,FileText,Send,X,Pencil,Copy,Flag} from 'lucide-react'
 import {swipeRequest} from './swipeApi.js'
 import {messagesRequest} from './messagesApi.js'
 import './swipeMedia.css'
@@ -92,8 +92,11 @@ export function ChatPrivacyNotice(){return <details className="card" style={{mar
 export function ChatMessageFrame({m,onRead,onEdit,onReport,children}){
  const [editing,setEditing]=useState(false),[draft,setDraft]=useState(''),[saving,setSaving]=useState(false),[editError,setEditError]=useState(''),[now,setNow]=useState(Date.now())
  const [menu,setMenu]=useState(false),[report,setReport]=useState(false)
- const hold=useRef(null),origin=useRef(null)
- function stopHold(){clearTimeout(hold.current);hold.current=null}
+ const hold=useRef(null),origin=useRef(null),bubble=useRef(null),popup=useRef(null),anchor=useRef(null),held=useRef(false)
+ function stopHold(){clearTimeout(hold.current);hold.current=null;origin.current=null}
+ const interactive=e=>e.target.closest?.('button,input,textarea,select,a,video,audio,[contenteditable=true]')
+ function showMenu(target){stopHold();anchor.current=target&&bubble.current?.contains(target)?target:bubble.current;document.dispatchEvent(new Event('matchter:message-menu'));setMenu(true)}
+ function dismiss(){setMenu(false)}
  useEffect(()=>()=>clearTimeout(hold.current),[])
  const deadline=Date.parse(m.createdAt)+300000,canEdit=!!onEdit&&m.me&&m.kind==='text'&&!m.editedAt&&Number.isFinite(deadline)&&now<deadline
  useEffect(()=>{if(!canEdit)return;const timer=setTimeout(()=>setNow(Date.now()),Math.max(0,deadline-Date.now()+10));return()=>clearTimeout(timer)},[canEdit,deadline])
@@ -108,10 +111,32 @@ export function ChatMessageFrame({m,onRead,onEdit,onReport,children}){
   observer.observe(ref.current);document.addEventListener('visibilitychange',seen)
   return()=>{observer.disconnect();document.removeEventListener('visibilitychange',seen)}
  },[actual,m.id,m.me])
+ useLayoutEffect(()=>{
+  if(!menu||!popup.current||!bubble.current)return
+  const place=()=>{
+   const p=popup.current,a=(anchor.current?.isConnected?anchor.current:bubble.current)?.getBoundingClientRect();if(!p||!a)return
+   const v=window.visualViewport,vl=v?.offsetLeft||0,vt=v?.offsetTop||0,vw=v?.width||window.innerWidth,vh=v?.height||window.innerHeight,edge=8,gap=9
+   const w=Math.min(184,Math.max(0,vw-2*edge)),x=Math.max(vl+edge,Math.min(a.right-w,vl+vw-edge-w))
+   const above=Math.max(0,a.top-vt-edge-gap),below=Math.max(0,vt+vh-edge-a.bottom-gap),preferAbove=above>=p.offsetHeight||above>=below
+   const available=preferAbove?above:below
+   Object.assign(p.style,{width:w+'px',left:x+'px',top:preferAbove?'auto':Math.max(vt+edge,a.bottom+gap)+'px',bottom:preferAbove?Math.max(0,window.innerHeight-a.top+gap)+'px':'auto',visibility:'visible'})
+   p.dataset.side=preferAbove?'above':'below';p.style.setProperty('--message-arrow',Math.max(12,Math.min(w-12,a.right-x-12))+'px');p.style.setProperty('--message-menu-height',available+'px')
+  }
+  place();window.addEventListener('resize',place);window.visualViewport?.addEventListener('resize',place)
+  return()=>{window.removeEventListener('resize',place);window.visualViewport?.removeEventListener('resize',place)}
+ },[menu,canEdit])
+ useEffect(()=>{
+  if(!menu)return
+  const outside=e=>{if(!popup.current?.contains(e.target)&&!bubble.current?.contains(e.target))dismiss()}
+  const scroll=e=>{if(!popup.current?.contains(e.target))dismiss()}
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();dismiss();bubble.current?.focus({preventScroll:true})}}
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',key);document.addEventListener('matchter:message-menu',dismiss);window.addEventListener('scroll',scroll,true)
+  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);document.removeEventListener('matchter:message-menu',dismiss);window.removeEventListener('scroll',scroll,true)}
+ },[menu])
  const time=chatMessageTime(m.createdAt)
  if(!actual)return children
  const status=m.receipt==='read'?'Leído':m.receipt==='delivered'?'Recibido':'Enviado'
- return <div ref={ref} className={'mt-message-frame'+(m.me?' mt-message-own':'')}><div onContextMenu={e=>{e.preventDefault();setMenu(true)}} onPointerDown={e=>{if(e.pointerType==='mouse'||e.target.closest('button,input,textarea,a,video'))return;origin.current=[e.clientX,e.clientY];stopHold();hold.current=setTimeout(()=>setMenu(true),500)}} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>10)stopHold()}} onPointerUp={stopHold} onPointerCancel={stopHold} onPointerLeave={stopHold}>{children}</div>{menu&&<div className="card" role="group" aria-label="Opciones del mensaje">{canEdit&&<button type="button" className="chip" onClick={()=>{setMenu(false);setDraft(m.body);setEditing(true);setEditError('')}}>Editar mensaje</button>}<button type="button" className="chip" onClick={async()=>{try{await navigator.clipboard.writeText(m.attachment?.caption||m.body);setMenu(false)}catch{setEditError('No se pudo copiar el mensaje')}}}>Copiar mensaje</button>{onReport&&m.me===false&&<button type="button" className="chip" onClick={()=>{setMenu(false);setReport(true)}}>Denunciar mensaje</button>}<button type="button" className="chip" onClick={()=>setMenu(false)}>Cerrar</button></div>}{report&&m.me===false&&onReport&&<ReportForm messageId={m.id} onReport={onReport} onClose={()=>setReport(false)}/>}{editError&&!editing&&<small role="alert">{editError}</small>}{editing&&<form className="mt-chat-edit" onSubmit={submitEdit}><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={3000} required aria-label="Editar mensaje"/><small>Una edición. El original permanece en el expediente.</small>{editError&&<small role="alert">{editError}</small>}<div className="row"><button type="button" className="chip" disabled={saving} onClick={()=>setEditing(false)}>Cancelar</button><button type="submit" className="btn sm" disabled={saving||!canEdit||!draft.trim()||draft.trim()===m.body}>Guardar edición</button></div></form>}{time&&<div className="mt-message-meta"><button type="button" className="mt-message-edit" aria-label="Opciones del mensaje" onClick={()=>setMenu(v=>!v)}>⋯</button>{m.editedAt&&<span title={m.originalBody?'Original: '+m.originalBody:undefined}>Editado</span>}<time dateTime={new Date(m.createdAt).toISOString()}>{time}</time>{m.me&&<span className={'mt-message-receipt'+(status==='Leído'?' mt-receipt-read':'')} role="img" aria-label={status} title={status}><svg width="17" height="13" viewBox="0 0 20 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 8 4 4 8-9"/>{status!=='Enviado'&&<path d="m9 11 2 1 8-9"/>}</svg></span>}</div>}</div>
+ return <div ref={ref} className={'mt-message-frame'+(m.me?' mt-message-own':'')}><div ref={bubble} className="mt-message-press-target" tabIndex={0} aria-label="Mensaje. Mantén presionado para ver opciones" onContextMenu={e=>{if(interactive(e))return;e.preventDefault();held.current=true;showMenu(e.target)}} onKeyDown={e=>{if(e.target!==bubble.current)return;if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){e.preventDefault();showMenu(bubble.current)}}} onPointerDown={e=>{if(interactive(e)||e.button!==0)return;stopHold();held.current=false;origin.current=[e.clientX,e.clientY];const target=e.target;hold.current=setTimeout(()=>{held.current=true;showMenu(target)},500)}} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>10)stopHold()}} onPointerUp={stopHold} onPointerCancel={stopHold} onPointerLeave={stopHold} onClickCapture={e=>{if(held.current){e.preventDefault();e.stopPropagation();held.current=false}}}>{children}</div>{menu&&createPortal(<div ref={popup} className="mt-message-context" role="group" aria-label="Opciones del mensaje" onClick={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}><div className="mt-message-context-items">{canEdit&&<button type="button" onClick={()=>{dismiss();setDraft(m.body);setEditing(true);setEditError('')}}><Pencil size={15}/>Editar</button>}<button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(m.attachment?.caption||m.body);dismiss()}catch{setEditError('No se pudo copiar el mensaje');dismiss()}}}><Copy size={15}/>Copiar</button>{onReport&&m.me===false&&<button type="button" onClick={()=>{dismiss();setReport(true)}}><Flag size={15}/>Denunciar</button>}</div></div>,document.body)}{report&&m.me===false&&onReport&&<ReportForm messageId={m.id} onReport={onReport} onClose={()=>setReport(false)}/>}{editError&&!editing&&<small role="alert">{editError}</small>}{editing&&<form className="mt-chat-edit" onSubmit={submitEdit}><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={3000} required aria-label="Editar mensaje"/><small>Una edición. El original permanece en el expediente.</small>{editError&&<small role="alert">{editError}</small>}<div className="row"><button type="button" className="chip" disabled={saving} onClick={()=>setEditing(false)}>Cancelar</button><button type="submit" className="btn sm" disabled={saving||!canEdit||!draft.trim()||draft.trim()===m.body}>Guardar edición</button></div></form>}{time&&<div className="mt-message-meta">{m.editedAt&&<span title={m.originalBody?'Original: '+m.originalBody:undefined}>Editado</span>}<time dateTime={new Date(m.createdAt).toISOString()}>{time}</time>{m.me&&<span className={'mt-message-receipt'+(status==='Leído'?' mt-receipt-read':'')} role="img" aria-label={status} title={status}><svg width="17" height="13" viewBox="0 0 20 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 8 4 4 8-9"/>{status!=='Enviado'&&<path d="m9 11 2 1 8-9"/>}</svg></span>}</div>}</div>
 }
 
 export function ChatOptions({job}){

@@ -38,3 +38,18 @@
 .mt-chat-options-menu.mt-chat-options-floating{position:fixed;right:auto;top:auto;bottom:auto;left:0;visibility:hidden;z-index:10000;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;align-content:start;max-width:calc(100vw - 16px)}
 .mt-chat-options-floating>*,.mt-chat-options-floating .mt-chat-edit,.mt-chat-options-floating form{min-width:0;max-width:100%;box-sizing:border-box}
 .mt-chat-options-floating select,.mt-chat-options-floating textarea{max-width:100%;box-sizing:border-box}
+
+/* Compact per-message context menu; never stretches the chat bubble. */
+.mt-message-press-target{min-width:0;touch-action:pan-y;-webkit-touch-callout:none}
+.mt-message-press-target:focus-visible{outline:2px solid #8292a6;outline-offset:2px;border-radius:8px}
+.mt-message-context{position:fixed;visibility:hidden;z-index:10010;background:#f0f1f3;color:#303943;border:1px solid #d4d8de;border-radius:9px;box-shadow:0 4px 15px #192c4026;box-sizing:border-box;font:13px/1.35 system-ui,sans-serif;isolation:isolate}
+.mt-message-context:after{content:'';position:absolute;left:var(--message-arrow,80%);width:11px;height:11px;background:inherit;transform:translateX(-50%) rotate(45deg);z-index:-1}
+.mt-message-context[data-side=above]:after{bottom:-6px;border-right:1px solid #d4d8de;border-bottom:1px solid #d4d8de}
+.mt-message-context[data-side=below]:after{top:-6px;border-left:1px solid #d4d8de;border-top:1px solid #d4d8de}
+.mt-message-context-items{max-height:var(--message-menu-height,180px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border-radius:8px;background:inherit}
+.mt-message-context .mt-message-context-items>button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:9px 12px;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.mt-message-context .mt-message-context-items>button+button{border-top:1px solid #dadddf}
+.mt-message-context .mt-message-context-items>button:hover,.mt-message-context .mt-message-context-items>button:focus-visible{background:#e1e4e8;color:#202a34}
+[data-matchter-theme=dark] .mt-message-context{background:#303945;color:#f0f2f5;border-color:#53606e}
+[data-matchter-theme=dark] .mt-message-context:after,[data-matchter-theme=dark] .mt-message-context .mt-message-context-items>button+button{border-color:#53606e}
+[data-matchter-theme=dark] .mt-message-context .mt-message-context-items>button:hover,[data-matchter-theme=dark] .mt-message-context .mt-message-context-items>button:focus-visible{background:#43505e;color:#fff}
