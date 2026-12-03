@@ -27,7 +27,7 @@ export function AgreementCards({agreement,providerLabel}){
  </>
 }
 export function AgreementNext({workflow,onNavigate,documents=[]}){
- const next=workflow?.next,one=workflow?.agreement?.data?.stages?.length===1,workTotal=one&&next?.target==='stages'&&next?.title==='Pagar etapa 1',contractFee=next?.target==='contract'&&next?.title==='Pagar tarifa MATCHTER'
+ const next=workflow?.next,one=workflow?.agreement?.data?.stages?.length===1,workTotal=one&&next?.target==='stages'&&next?.title==='Pagar etapa 1',contractFee=next?.target==='contract'&&['Pagar tarifa MATCHTER','Pagar modalidad Básica'].includes(next?.title)
  return <section className="mt-ag-card mt-ag-next"><small className="mt-ag-eyebrow">SIGUIENTE PASO</small><div className="mt-ag-next-title"><h3>{next?.title||'Comprobando estado…'}</h3>{workTotal&&<small>(Pago total de los trabajos)</small>}</div>
  {next?.target&&next.target!=='agreement'&&!next.waiting&&<button type="button" className="btn mt-ag-primary" onClick={()=>onNavigate(next.target)}>{next.title}<ArrowRight size={17}/></button>}
  {workTotal&&<small className="mt-ag-payment-note">Tu proyecto tiene una sola etapa. Este pago de prueba corresponde al monto total de los trabajos, no a la tarifa contractual.</small>}
