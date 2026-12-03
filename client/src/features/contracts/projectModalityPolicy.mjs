@@ -14,3 +14,13 @@ export function basicManagementQuote(total){
  if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(total+4990))throw new RangeError('Monto contractual no válido');
  return {version:3,projectModality:'basic',payer:'client',currency:'CLP',contractTotal:total,amount:4990,providerFee:0,providerNet:total,combinedTotal:total+4990,platformTotal:4990,frequency:'once_per_project',deferAvailable:false,paymentMode:'direct'};
 }
+
+// A project modality is distinct from an individual document entitlement.
+// Legacy beta examples are labelled as examples, never as purchased Premium.
+export function projectModalityPresentation(contract){
+ if(!contract)return {kind:'pending',label:'Modalidad por definir'};
+ if(contract.paymentMode==='direct'&&contract.feeVersion===3&&contract.projectModality==='basic')return {kind:'basic',label:contract.feePaid?'MATCHTER Básico':'MATCHTER Básico · pago pendiente'};
+ if(contract.paymentMode==='direct')return {kind:'basic',label:'MATCHTER Básico · demo anterior'};
+ if(contract.paymentMode==='legacy_demo')return {kind:'premium-demo',label:'MATCHTER Premium · ejemplo anterior'};
+ return {kind:'unknown',label:'Modalidad no verificada'};
+}

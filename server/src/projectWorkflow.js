@@ -1,4 +1,5 @@
 import {AuthError} from './identityAccounts.js'
+import {projectModalityPresentation} from '../../client/src/features/contracts/projectModalityPolicy.mjs'
 import {serviceFeeReady,bilateral,clientFunded,needsFeeUpgrade} from './serviceFeeDemo.js'
 import {reviewView} from './projectReviewDemo.js'
 import {stageReady} from './projectStageDemo.js'
@@ -72,7 +73,7 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  // Keep pending starts tied to their real creation time; existing events remain immutable.
  if(a)seed('agreement:'+a.version,a.createdAt,'Acuerdo','agreement','Pendiente de confirmación','agreement')
  if(c&&(!clientFunded(c)||serviceFeeReady(c))){const key=c.agreementVersion+':'+c.revision;seed('contract:'+key,c.createdAt,'Contrato','contract','Pendiente de firmas','contract');if(c.mode==='notary')seed('notary:'+key,c.createdAt,'Trámite notarial','document','Pendiente de confirmación','notary')}
- return {demo:true,next,events,chatMilestoneSeeds,complete,review,providerLabel:providerLabel(providerRole),agreement:a?{version:a.version,data:a.data,confirmed:{client:stamp(a.clientConfirmedAt),provider:stamp(a.providerConfirmedAt)}}:null,contract:c?{revision:c.revision,agreementVersion:c.agreementVersion,digest:c.digest,mode:c.mode,paymentMode:isDirectContract(c)?'direct':'legacy_demo'}:null,notaryAvailable:c?.mode==='notary',stagesAvailable:ready}
+ return {demo:true,next,events,chatMilestoneSeeds,complete,review,providerLabel:providerLabel(providerRole),agreement:a?{version:a.version,data:a.data,confirmed:{client:stamp(a.clientConfirmedAt),provider:stamp(a.providerConfirmedAt)}}:null,contract:c?{revision:c.revision,agreementVersion:c.agreementVersion,digest:c.digest,mode:c.mode,paymentMode:isDirectContract(c)?'direct':'legacy_demo',feeVersion:c.terms?.serviceFee?.version??null,projectModality:c.terms?.serviceFee?.version===3?'basic':null,feePaid:!!c.serviceFeePaidAt}:null,modality:projectModalityPresentation(c?{paymentMode:isDirectContract(c)?'direct':'legacy_demo',feeVersion:c.terms?.serviceFee?.version??null,projectModality:c.terms?.serviceFee?.version===3?'basic':null,feePaid:!!c.serviceFeePaidAt}:null),notaryAvailable:c?.mode==='notary',stagesAvailable:ready}
 }
 export async function readWorkflow(db,actor,id,{modalityV3Enabled=false}={}){
  const row=(await db.query(`SELECT r.sender_profile_id AS "senderId",r.recipient_profile_id AS "recipientId",
