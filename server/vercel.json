@@ -1,4 +1,9 @@
 {
   "framework": "express",
-  "buildCommand": "npm run test:beta"
+  "buildCommand": "npm run test:beta",
+  "git": {
+    "deploymentEnabled": {
+      "archive/reclamos-t11-20261203": false
+    }
+  }
 }
