@@ -1,4 +1,4 @@
-import {useDossierAccess,FullDossierOffer,DossierDownloadButtons} from './DossierPermanentAccess.jsx'
+import {useDossierAccess,DossierDownloadButtons} from './DossierPermanentAccess.jsx'
 import {StageEvidencePanel} from './StageEvidencePanel.jsx'
 import {StageMessageEntry} from './StageMessageEntry.jsx'
 import {DossierCompletionOffer} from './DossierOfferCards.jsx'
@@ -70,7 +70,6 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  }
  const s=state?.stages.find(x=>x.stageNo===state.currentStage)
  return <section className="card wf-execution" aria-label="Seguimiento del proyecto"><div className="row sp"><h3>Seguimiento del proyecto</h3></div>
- {state&&context.dossierEnabled&&<FullDossierOffer offers={access.offers} onAcquire={()=>setShowDossier('full')}/>}
  {access.error&&<small role="alert">{access.error}</small>}
  {state?.paymentMode!=='direct'&&<p className="mut">Pago protegido · simulación. No existe custodia ni transferencia de fondos reales. </p>}
  {!state?<p className="mut">Cargando hitos...</p>:state.paymentMode==='direct'?<DirectStagePanel state={state} side={side} busy={busy} save={save} accepted={accepted} setAccepted={setAccepted} renderDownload={renderDownload}/>:<>

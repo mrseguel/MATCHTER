@@ -1,5 +1,7 @@
 // Presentation helper only; server reauthorizes every download.
+export const dossierContentsSummary="Contratos, acuerdos, historial de conversaciones, avances, pagos, comprobantes, evidencias y demás antecedentes registrados de tu proyecto.";
 export const fullDossierBenefits=Object.freeze([
+ dossierContentsSummary,
  'Acceso a los expedientes de todas las etapas a medida que avanza tu proyecto.',
  'Descargas durante toda la ejecución.',
  'Expediente individual por cada etapa.',
