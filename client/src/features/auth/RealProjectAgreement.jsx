@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {messagesRequest} from './messagesApi.js'
-import {CheckCircle2} from 'lucide-react'
+import {CheckCircle2,FileCheck,FolderOpen,CalendarDays,CalendarCheck,Layers,Wallet,ClipboardList,Handshake,UserRound,Clock3,ChevronDown,ArrowRight} from 'lucide-react'
+import './agreementApproved.css'
 import {RealContractDemo} from './RealContractDemo.jsx'
 const dateCL=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.split('-').reverse().join('-'):d
 const clp=n=>'$'+Number(n).toLocaleString('es-CL')+' CLP'
@@ -10,7 +11,30 @@ const percent=n=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:2})+' %
 const ready=a=>!!(a?.confirmed?.client&&a?.confirmed?.provider)
 const version=a=>a?.version||0
 const fromAgreement=(a,project)=>a?{...a.data,totalAmount:a.data.totalAmount??a.data.stages.reduce((sum,s)=>sum+s[2],0),stages:a.data.stages.map(s=>[s[0],s[1],s[2],s[3]??'',s[4]??''])}:blank(project)
-export function RealProjectAgreement({context,project,onAdvance,standalone=false}){
+export function AgreementCards({agreement,providerLabel}){
+ const data=agreement.data,stages=data.stages,total=stages.reduce((sum,s)=>sum+Number(s[2]),0),confirmed=ready(agreement)
+ return <>
+  <section className="mt-ag-card"><div className="mt-ag-heading"><FolderOpen size={20}/><h3>Resumen del proyecto</h3><span className={'mt-ag-status '+(confirmed?'ok':'')}>{confirmed?'Aprobado':'Por confirmar'}</span></div>
+   <h4 className="mt-ag-project">{data.title}</h4><p className="mt-ag-scope">{data.scope}</p>
+   <div className="mt-ag-total"><small>Monto total acordado</small><strong>{clp(total)}</strong></div>
+   <div className="mt-ag-dates"><div><CalendarDays size={19}/><small>Inicio</small><b>{dateCL(data.start)}</b></div><div><CalendarCheck size={19}/><small>Término</small><b>{dateCL(data.end)}</b></div></div>
+   <div className="mt-ag-counts"><span><Layers size={17}/>{stages.length} {stages.length===1?'etapa de ejecución':'etapas de ejecución'}</span><span><Wallet size={17}/>{stages.length} {stages.length===1?'pago':'pagos'}</span></div>
+  </section>
+  <section className="mt-ag-card"><div className="mt-ag-heading"><ClipboardList size={20}/><h3>Etapas acordadas</h3><small>Versión {agreement.version}</small></div>
+   {stages.map((s,i)=><details key={agreement.version+':'+i} className="mt-ag-stage"><summary><span className="mt-ag-stage-num">{String(i+1).padStart(2,'0')}</span><span className="mt-ag-stage-name"><b>{s[0]}</b><small>{clp(s[2])}</small></span><ChevronDown size={18}/></summary><div className="mt-ag-stage-detail"><div><span>Fecha de entrega</span><b>{dateCL(s[1])}</b></div>{s[3]!=null&&<><div><span>Proporción del avance total</span><b>{percent(s[3])}</b></div><div className="mt-ag-weight" aria-label={'Proporción contractual '+percent(s[3])}><i style={{width:Math.max(0,Math.min(100,Number(s[3])))+'%'}}/></div><small>Proporción acordada, no avance ejecutado.</small></>}{s[4]&&<p className="mt-ag-scope">{s[4]}</p>}</div></details>)}
+  </section>
+  <section className="mt-ag-card"><div className="mt-ag-heading"><Handshake size={20}/><h3>Conformidad del acuerdo</h3></div>{['client','provider'].map(k=><div key={k} className="mt-ag-party"><span className="mt-ag-avatar"><UserRound size={18}/></span><span>{k==='client'?'Cliente':providerLabel||'Prestador de servicios'}</span><span className={agreement.confirmed[k]?'mt-ag-ok':'mt-ag-pending'}>{agreement.confirmed[k]?<CheckCircle2 size={17}/>:<Clock3 size={17}/>} {agreement.confirmed[k]?'Conforme':'Pendiente'}</span></div>)}<small>La conformidad del acuerdo previo no reemplaza la firma del contrato.</small></section>
+ </>
+}
+export function AgreementNext({workflow,onNavigate,documents=[]}){
+ const next=workflow?.next,one=workflow?.agreement?.data?.stages?.length===1,workTotal=one&&next?.target==='stages'&&next?.title==='Pagar etapa 1',contractFee=next?.target==='contract'&&next?.title==='Pagar tarifa MATCHTER'
+ return <section className="mt-ag-card mt-ag-next"><small className="mt-ag-eyebrow">SIGUIENTE PASO</small><div className="mt-ag-next-title"><h3>{next?.title||'Comprobando estado…'}</h3>{workTotal&&<small>(Pago total de los trabajos)</small>}</div>
+ {next?.target&&next.target!=='agreement'&&!next.waiting&&<button type="button" className="btn mt-ag-primary" onClick={()=>onNavigate(next.target)}>{next.title}<ArrowRight size={17}/></button>}
+ {workTotal&&<small className="mt-ag-payment-note">Tu proyecto tiene una sola etapa. Este pago de prueba corresponde al monto total de los trabajos, no a la tarifa contractual.</small>}
+ {contractFee&&<small className="mt-ag-payment-note">La tarifa corresponde a la gestión contractual. El seguimiento y respaldo son gratuitos. Beta: no se realizan cobros reales.</small>}
+ <details className="mt-ag-docs"><summary><FolderOpen size={19}/><b>Revisar documentación y avances</b><ChevronDown size={17}/></summary><div className="mt-ag-doc-buttons">{documents.filter(d=>d[2]&&d[0]!=='agreement').map(([target,title])=><button key={target} type="button" className="btn out" onClick={()=>onNavigate(target)}>{title}</button>)}</div></details></section>
+}
+export function RealProjectAgreement({context,project,onAdvance,standalone=false,footer=null}){
  const {client,role,requestId}=context
  const side=role==='Cliente'?'client':'provider'
  const [agreement,setAgreement]=useState(null),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[showContract,setShowContract]=useState(false)
@@ -45,8 +69,7 @@ export function RealProjectAgreement({context,project,onAdvance,standalone=false
  }
  const stale=edit&&edit.expectedVersion!==version(agreement)
  return <section className="wf-agreement" aria-label="Acuerdo previo al contrato">
-  <div className="row sp"><h4>Acuerdo previo al contrato</h4><button type="button" className="chip" disabled={busy} onClick={load}>Actualizar</button></div>
-  <p className="mut">Esta etapa registra los antecedentes que ambas partes aprueban para preparar el contrato. No firma un contrato ni autoriza pagos.</p>
+  <div className="mt-ag-hero"><div><small className="mt-ag-eyebrow">FORMALIZACIÓN DEL PROYECTO</small><h2>Acuerdo previo al contrato</h2><p>Consulta los antecedentes y las condiciones acordadas por ambas partes.</p></div><FileCheck size={33} strokeWidth={1.7}/></div>
   {!loaded?<p className="mut">Cargando acuerdo…</p>:edit?<form className="wf-form" onSubmit={e=>{e.preventDefault();if(stale||busy||!totalsOK)return;const data={...edit.data,totalAmount:Number(edit.data.totalAmount),stages:edit.data.stages.map(s=>[s[0],s[1],Number(s[2]),Number(s[3]),...(s[4]?.trim()?[s[4].trim()]:[])])};save('propose',edit.expectedVersion,data)}}>
    <h4>Datos acordados tras la visita</h4>
    <label>Proyecto<input required minLength={3} maxLength={150} value={edit.data.title} onChange={e=>field('title',e.target.value)}/></label>
@@ -63,13 +86,10 @@ export function RealProjectAgreement({context,project,onAdvance,standalone=false
    {stale&&<p className="wf-error" role="alert">La otra parte cambió la propuesta. Vuelve a revisar la última versión antes de enviar ajustes.</p>}
    <button className="btn" disabled={busy||stale||ready(agreement)||!totalsOK}>{busy?'Guardando…':'Proponer y confirmar acuerdo'}</button>
    <button type="button" className="btn out" disabled={busy} onClick={()=>setEdit(null)}>Volver al acuerdo</button>
-  </form>:agreement?<><b>Acuerdo propuesto · versión {agreement.version}</b><p>{agreement.data.title}</p><p className="mut" style={{whiteSpace:'pre-wrap'}}>{agreement.data.scope}</p><p>{dateCL(agreement.data.start)} — {dateCL(agreement.data.end)}</p>
-  {agreement.data.stages.map((s,i)=><div className="row sp" key={i}><span>Etapa {i+1} · {s[0]} · Entrega: {dateCL(s[1])}{s[3]!=null&&<> · Avance físico {percent(s[3])}</>}</span><b>{clp(s[2])}</b>{s[4]&&<small style={{whiteSpace:'pre-wrap',flexBasis:'100%'}}>{s[4]}</small>}</div>)}
-  <p><b>{agreement.data.stages.length} {agreement.data.stages.length===1?'etapa / 1 pago':'etapas / '+agreement.data.stages.length+' pagos'} · Total: {clp(agreement.data.stages.reduce((sum,s)=>sum+s[2],0))}</b></p>
-  <div className="wf-status">{['client','provider'].map(k=><span key={k}>{k==='client'?'Cliente':context.providerLabel||'Contraparte'}: {agreement.confirmed[k]?<><CheckCircle2 size={15} color="#16934a" style={{verticalAlign:'middle'}}/> Conforme</>:'Pendiente'}</span>)}</div>
-  {ready(agreement)?<><p className="mut" role="status"><CheckCircle2 size={16} color="#16934a" style={{verticalAlign:'middle'}}/> <CheckCircle2 size={16} color="#16934a" style={{verticalAlign:'middle'}}/> Ambas partes confirmaron esta versión.</p>{!standalone&&<><button type="button" className="btn" onClick={()=>setShowContract(v=>!v)}>{showContract?'Cerrar documento':'Leer y firmar contrato'}</button>{showContract&&<RealContractDemo key={agreement.version} context={context} agreement={agreement}/>}</>}</>:<>
+  </form>:agreement?<><AgreementCards agreement={agreement} providerLabel={context.providerLabel}/>
+  {ready(agreement)?<><p className="mt-ag-confirm-note" role="status"><CheckCircle2 size={16}/> Ambas partes confirmaron esta versión.</p>{!standalone&&<><button type="button" className="btn" onClick={()=>setShowContract(v=>!v)}>{showContract?'Cerrar documento':'Leer y firmar contrato'}</button>{showContract&&<RealContractDemo key={agreement.version} context={context} agreement={agreement}/>}</>}</>:<>
   {!agreement.confirmed[side]&&<button type="button" className="btn" disabled={busy} onClick={()=>save('confirm',agreement.version)}>Confirmar que acordamos trabajar juntos</button>}
   <button type="button" className="btn out" disabled={busy} onClick={openEdit}>Proponer ajustes al acuerdo</button><p className="mut">Una propuesta nueva requiere confirmación de ambas partes.</p></>}</>:<><p className="mut">Todavía no hay una propuesta registrada.</p><button type="button" className="btn" onClick={openEdit}>Preparar propuesta</button></>}
-  {error&&<p className="wf-error" role="alert">{error}</p>}
+  {loaded&&!edit&&agreement&&footer}{error&&<p className="wf-error" role="alert">{error} <button type="button" className="chip" onClick={load}>Reintentar</button></p>}
  </section>
 }

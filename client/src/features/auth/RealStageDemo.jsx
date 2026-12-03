@@ -55,7 +55,7 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
   loading.current=true;const ticket=++seq.current
   try{const r=await messagesRequest(client,'stages',role,undefined,{requestId})
    if(r.digest!==contract.digest)throw Error('El contrato cambió. Actualiza el documento.')
-   if(alive.current&&ticket===seq.current)setState(r)
+   if(alive.current&&ticket===seq.current){setState(r);setError('')}
   }catch(e){if(alive.current&&ticket===seq.current)setError(e.message)}finally{loading.current=false}
  }
  useEffect(()=>{alive.current=true;load();const timer=setInterval(load,8000);return()=>{alive.current=false;++seq.current;clearInterval(timer)}},[client,role,requestId,contract.digest])
@@ -69,7 +69,7 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
   }catch(e){if(alive.current)setError(e.message)}finally{saving.current=false;if(alive.current)setBusy(false)}
  }
  const s=state?.stages.find(x=>x.stageNo===state.currentStage)
- return <section className="card wf-execution" aria-label="Seguimiento del proyecto"><div className="row sp"><h3>Seguimiento del proyecto</h3><button type="button" className="chip" disabled={busy} onClick={()=>{load();access.refresh()}}>Actualizar</button></div>
+ return <section className="card wf-execution" aria-label="Seguimiento del proyecto"><div className="row sp"><h3>Seguimiento del proyecto</h3></div>
  {state&&context.dossierEnabled&&<FullDossierOffer offers={access.offers} onAcquire={()=>setShowDossier('full')}/>}
  {access.error&&<small role="alert">{access.error}</small>}
  {state?.paymentMode!=='direct'&&<p className="mut">Pago protegido · simulación. No existe custodia ni transferencia de fondos reales. </p>}
