@@ -34,3 +34,6 @@ En todas las pantallas de acuerdo previo y formalización contractual (revisión
 
 ## Aprobación de variantes cromáticas y precisión del logo
 Usuario aprueba colores y distribución del encabezado. El logotipo visual oficial se conserva exactamente como «Matchter», M inicial mayúscula y demás letras minúsculas, con su tipografía, forma y proporciones originales. No sustituir por texto MATCHTER en mayúsculas ni redibujar el logo. Cambiar únicamente su color: navy en formalización contractual y naranja en uso general/seguimiento; subtítulos azul grisáceo y navy respectivamente. Esta precisión se refiere al logotipo del encabezado, no implica reescribir textos de marca ya aprobados. Implementación y publicación pendientes.
+
+## Precisión final de alineación del encabezado
+Conservar separador vertical fino y sutil entre el logotipo original Matchter y el subtítulo de la interfaz, como en los encabezados previamente aprobados. Centrar verticalmente el subtítulo respecto de la altura del logotipo (alineación central, no superior); centrar el conjunto en la zona central del encabezado. Mantener colores por contexto y controles laterales aprobados. Usuario aprueba el resto. Pendiente de implementación y verificación visual móvil y modo oscuro; no cambiar beta durante QA.
