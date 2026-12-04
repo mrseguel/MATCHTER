@@ -7,7 +7,7 @@ test('download scope uses exact revision',()=>eq(dossierDownloadAction(q,1).quer
 test('no rights or stale metadata means no button',()=>{eq(dossierDownloadAction(q,3),null);eq(dossierDownloadAction({...q,agreementVersion:undefined},1),null);eq(dossierDownloadAction(null),null)});
 test('full and ZIP need separate verified capabilities',()=>{eq(dossierDownloadAction(q).query,{});eq(dossierDownloadAction({...q,full:{download:true,zipEnabled:false}},'full','zip'),null);eq(dossierDownloadAction(q,1,'zip').format,'zip')});
 test('downloads do not consume the grant',()=>{for(let i=0;i<100;i++)eq(dossierDownloadAction(q,2).edition,'definitive')});
-test('approved copy explains progressive access and repeated downloads',()=>{eq(fullDossierBenefits[0],'Acceso a los expedientes de todas las etapas a medida que avanza tu proyecto.');eq(fullDossierBenefits[4],'Acceso permanente y descargas ilimitadas sin costo adicional.')});
+test('approved copy explains progressive access and repeated downloads',()=>{eq(fullDossierBenefits.length,6);eq(fullDossierBenefits[0],'Contratos, acuerdos, historial de conversaciones, avances, pagos, comprobantes, evidencias y demás antecedentes registrados de tu proyecto.');eq(fullDossierBenefits[1],'Acceso a los expedientes de todas las etapas a medida que avanza tu proyecto.');eq(fullDossierBenefits[5],'Acceso permanente y descargas ilimitadas sin costo adicional.')});
 
 test('an initiated stage at zero percent still has a provisional dossier',()=>{eq(dossierDownloadAction({...q,stages:[{...q.stages[0],stageStatus:'in_progress'}]},1).label,'Descargar expediente provisional')})
 
