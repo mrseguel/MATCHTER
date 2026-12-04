@@ -13,7 +13,8 @@ export async function readMyProjects(db,actor,query={},options={}){
   if(cursor&&!((await tx.query('SELECT r.id FROM matchter.swipe_requests r WHERE '+eligible+' AND r.id=$2',[actor.id,cursor])).rows[0]))throw new AuthError(404,'Proyecto no disponible')
   const rows=(await tx.query(`SELECT r.id,r.details->>'projectTitle' AS title,r.created_at AS "createdAt",
    CASE WHEN r.sender_profile_id=$1 THEN COALESCE(c.display_name,'Prestador') ELSE 'Cliente' END AS "peerName",
-   CASE WHEN r.sender_profile_id=$1 THEN p.role ELSE 'Cliente' END AS "peerRole"
+   CASE WHEN r.sender_profile_id=$1 THEN p.role ELSE 'Cliente' END AS "peerRole",
+   CASE WHEN r.sender_profile_id=$1 THEN r.recipient_profile_id ELSE NULL END AS "peerProfileId"
    FROM matchter.swipe_requests r JOIN matchter.account_profiles p ON p.id=r.recipient_profile_id
    LEFT JOIN matchter.swipe_cards c ON c.profile_id=r.recipient_profile_id
    WHERE ${eligible} AND ($2::uuid IS NULL OR (r.created_at,r.id)<(SELECT created_at,id FROM matchter.swipe_requests WHERE id=$2))

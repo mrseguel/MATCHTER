@@ -23,6 +23,6 @@ export function prepareStageClaim({input,agreement,contract,tracking,side,now=ne
  if(!stage||!agreement.data.stages[d.stageNo-1])fail(400,'La etapa no pertenece al contrato')
  const [title,date,amount,physicalPercent]=agreement.data.stages[d.stageNo-1]
  const direct=contract.terms?.paymentMode==='direct'
- const stageSnapshot={stageNo:d.stageNo,title,date,amount:Number(amount),physicalPercent:physicalPercent??null,startedAt:direct?stage.startedAt??null:null,deliveredAt:stage.deliveredAt??null,acceptedAt:direct?stage.acceptedAt??null:null,progressPercent:direct?stage.progressPercent??0:null,status:direct?stage.status:'legacy_demo'}
+ const stageSnapshot={stageNo:d.stageNo,title,date,amount:Number(amount),physicalPercent:physicalPercent??null,startedAt:direct?stage.startedAt??null:null,deliveredAt:stage.deliveredAt??null,acceptedAt:direct?stage.acceptedAt??null:null,progressPercent:direct?stage.progressPercent??null:null,...(tracking.dualProgress?{estimates:{client:stage.estimates?.client?.progressPercent??null,provider:stage.estimates?.provider?.progressPercent??null}}:{}),status:direct?stage.status:'legacy_demo'}
  return {...d,side,projectTitle:agreement.data.title,stageSnapshot,currentStage:tracking.currentStage,mode:direct?'direct':'legacy_demo',status:'received',createdAt:new Date(now).toISOString()}
 }

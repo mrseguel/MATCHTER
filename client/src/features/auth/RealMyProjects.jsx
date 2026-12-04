@@ -1,6 +1,8 @@
 import {ProjectStageDownloads} from './DossierPermanentAccess.jsx'
 import React,{useEffect,useRef,useState} from 'react'
-import {CheckCircle2,Clock3,Circle,ClipboardList} from 'lucide-react'
+import {CheckCircle2,Clock3,Circle,ClipboardList,FileText,FolderOpen} from 'lucide-react'
+import {PaymentsConsultation,InspectionConsultation,ClosingConsultation,ClaimsConsultation} from './ProjectConsultationViews.jsx'
+import {CardMainPhoto} from './SwipeMedia.jsx'
 import {ProjectConsultationIntro} from './ProjectConsultationIntro.jsx'
 import {Overlay} from '../../approved/visual.js'
 import {MyProjects} from '../projects/MyProjects.jsx'
@@ -17,7 +19,7 @@ import './realMyProjects.css'
 import {ProjectsIntro,PublicProjectForm,ProjectSummary,projectCard,useMySwipePublications} from './PublicSwipeProjects.jsx'
 
 const threadOf=p=>({id:p.id,project:p.title,peerName:p.person,peerRole:p.peerRole})
-const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',contractDocument:'Contrato escrito',stages:'Etapas y avances',progress:'Etapas y avances',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
+const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',contractDocument:'Contrato escrito',stages:'Etapas y avances',progress:'Etapas y avances',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y cierre',coordination:'Visitas y cotizaciones',payments:'Pagos y comprobantes',inspection:'Inspecciones técnicas'}
 function ProgressView({context,project,workflow}){
  const [tracking,setTracking]=useState(null),[error,setError]=useState('');
  useEffect(()=>{let live=true,busy=false;setError('');setTracking(null);async function refresh(){if(!live||busy||!workflow.stagesAvailable||document.visibilityState==='hidden')return;busy=true;try{const r=await messagesRequest(context.client,'stages',context.role,undefined,{requestId:project.id});if(r.digest!==workflow.contract?.digest)throw Error('El contrato cambió. Vuelve a abrir el proyecto.');if(live){setTracking(r);setError('')}}catch(e){if(live)setError(e.message)}finally{busy=false}}refresh();const timer=setInterval(refresh,8000);window.addEventListener('focus',refresh);return()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh)}},[context.client,context.role,project.id,workflow.contract?.digest,workflow.stagesAvailable]);
@@ -37,19 +39,21 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  const context={client,role,requestId:project.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,providerLabel:workflow?.providerLabel||project.peerRole,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined}
  if(screen==='chat')return <Thread client={client} role={role} thread={thread} onBack={onBack}/>
  return <Overlay title={titles[screen]||'Proyecto'} onBack={onBack}>
- {!['agreement','coordination'].includes(screen)&&<div className="card"><b>{project.title}</b>{!['progress','contractDocument'].includes(screen)&&<p className="mut">{workflow?.next?.title||'Consultando estado del proyecto'}</p>}</div>}
+ {!['agreement','coordination','contract','contractDocument','progress','stages','payments','claims','inspection','review','dossier'].includes(screen)&&<div className="card"><b>{project.title}</b>{!['progress','contractDocument'].includes(screen)&&<p className="mut">{workflow?.next?.title||'Consultando estado del proyecto'}</p>}</div>}
  {error&&<div role="alert"><p>{error}</p><button className="btn out" onClick={refresh}>Reintentar</button></div>}
  {!workflow?(busy?<p role="status" className="mut">Cargando documentación…</p>:null):
  screen==='coordination'?<ProjectCoordinationView client={client} role={role} requestId={project.id} project={project.title}/>:
- screen==='agreement'?<RealProjectAgreement context={context} project={project.title} standalone onAdvance={update} footer={<AgreementNext workflow={workflow} onNavigate={setScreen} documents={Object.entries(titles).map(([key,title])=>[key,title,key==='contract'||key==='contractDocument'?!!workflow.agreement?.confirmed?.client&&!!workflow.agreement?.confirmed?.provider:key==='stages'||key==='progress'?workflow.stagesAvailable:key==='dossier'?workflow.dossierAccess!==undefined:key==='claims'?workflow.claimsAvailable&&workflow.stagesAvailable:key==='review'?workflow.complete:key==='coordination'])}/>}/>:
- screen==='contractDocument'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone documentOnly/>:
- screen==='contract'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone onAdvance={update}/>:
+ screen==='agreement'?<RealProjectAgreement context={context} project={project.title} standalone onAdvance={update} footer={<AgreementNext workflow={workflow} onNavigate={setScreen} documents={Object.entries(titles).map(([key,title])=>[key,title,key==='contract'||key==='contractDocument'?!!workflow.agreement?.confirmed?.client&&!!workflow.agreement?.confirmed?.provider:key==='stages'||key==='progress'?workflow.stagesAvailable:key==='dossier'?workflow.dossierAccess!==undefined:key==='claims'?workflow.claimsAvailable&&workflow.stagesAvailable:key==='review'||key==='payments'||key==='inspection'||key==='coordination'])}/>}/>:
+ screen==='contractDocument'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<><ProjectConsultationIntro title="Contrato escrito" description="Consulta el documento y el estado de las firmas registradas." Icon={FileText} project={project.title}/><RealContractDemo context={context} agreement={workflow.agreement} standalone documentOnly/></>:
+ screen==='contract'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<><ProjectConsultationIntro title="Contrato escrito" description="Revisa y completa la formalización de tu proyecto." Icon={FileText} project={project.title}/><RealContractDemo context={context} agreement={workflow.agreement} standalone onAdvance={update}/></>:
  screen==='progress'&&workflow.stagesAvailable&&workflow.contract?.feeVersion===3?<><ProjectConsultationIntro title="Etapas y avances" description="Registra y consulta los avances de tu proyecto." Icon={ClipboardList} project={project.title}/><RealStageDemo context={context} contract={workflow.contract} onAdvance={update} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/></>:
  screen==='progress'?<ProgressView context={context} project={project} workflow={workflow}/>:
  screen==='stages'&&workflow.stagesAvailable&&workflow.contract?<><ProjectConsultationIntro title="Etapas y avances" description="Registra y consulta el desarrollo de los trabajos." Icon={ClipboardList} project={project.title}/><RealStageDemo context={context} contract={workflow.contract} onAdvance={update} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/></>:
- screen==='claims'&&workflow.claimsAvailable&&workflow.stagesAvailable?<StageClaimsPanel client={client} role={role} thread={thread} initialStage={claimStage} onBack={onBack}/>:
- screen==='review'&&workflow.complete&&workflow.contract?<RealProjectReview context={context} contract={workflow.contract} providerName={project.person} onSaved={update} onLater={onBack}/>:
- screen==='dossier'?<ProjectDossierPanel client={client} role={role} requestId={project.id} access={workflow.dossierAccess}/>:
+ screen==='payments'?<PaymentsConsultation context={context} project={project} workflow={workflow}/>:
+ screen==='inspection'?<InspectionConsultation context={context} project={project} workflow={workflow}/>:
+ screen==='claims'?<ClaimsConsultation project={project} available={workflow.claimsAvailable&&workflow.stagesAvailable}><StageClaimsPanel client={client} role={role} thread={thread} initialStage={claimStage} onBack={onBack}/></ClaimsConsultation>:
+ screen==='review'?<ClosingConsultation context={context} project={project} workflow={workflow}>{workflow.complete&&workflow.contract&&<RealProjectReview context={context} contract={workflow.contract} providerName={project.person} onSaved={update} onLater={onBack}/>}</ClosingConsultation>:
+ screen==='dossier'?<><ProjectConsultationIntro title="Expediente integral de respaldo" description="Consulta los antecedentes y las opciones de acceso a tu expediente." Icon={FolderOpen} project={project.title}/><ProjectDossierPanel client={client} role={role} requestId={project.id} access={workflow.dossierAccess}/></>:
  <p className="mut">Esta sección todavía no está disponible para el estado actual del proyecto.</p>}
  </Overlay>
 }
@@ -77,7 +81,7 @@ export function RealMyProjects({client,role,onPublic,onHeaderChange}){
  useEffect(()=>{alive.current=true;loading.current=false;load();return()=>{alive.current=false;++seq.current;loading.current=false}},[client,role])
  const refresh=()=>load(null,true)
  return <div className="real-my-projects">
- <MyProjects onHeaderChange={onHeaderChange} realProjects={projects} role={role} busy={busy} error={error} hasMore={!!cursor} onMore={()=>load(cursor)} onRetry={()=>load()} onPublic={role==='Cliente'?undefined:onPublic} renderPublicHeader={role==='Cliente'?()=> <section className="mp-public-header"><ProjectsIntro busy={!publications.data||publications.busy} onAdd={()=>setPublicationScreen({mode:'create'})}/></section>:undefined}
+ <MyProjects renderPeerPhoto={(p,fallback)=>p.peerProfileId&&role==='Cliente'?<CardMainPhoto client={client} role={role} profileId={p.peerProfileId}>{fallback}</CardMainPhoto>:fallback} onHeaderChange={onHeaderChange} realProjects={projects} role={role} busy={busy} error={error} hasMore={!!cursor} onMore={()=>load(cursor)} onRetry={()=>load()} onPublic={role==='Cliente'?undefined:onPublic} renderPublicHeader={role==='Cliente'?()=> <section className="mp-public-header"><ProjectsIntro busy={!publications.data||publications.busy} onAdd={()=>setPublicationScreen({mode:'create'})}/></section>:undefined}
  publicProjects={role==='Cliente'?publicItems:null} publicationActiveId={publications.data?.selectedProjectId} publicationLoading={publications.loading} publicationError={role==='Cliente'?publications.error:''} onPublicationRetry={publications.retry} publicationBusy={publications.busy}
  onPublicationOpen={(id,mode)=>setPublicationScreen({id,mode})} onPublicationUse={publications.use} onPublicationClose={publications.close}
  onOpen={v=>setDocument({project:v.project,target:v.t})}

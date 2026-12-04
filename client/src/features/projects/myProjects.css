@@ -22,3 +22,5 @@
 
 /* Detail header only; preserve progress ring, document sections and permanent dossier. */
 .mp-detail-head{padding:16px;gap:13px}.mp-detail-status{flex-wrap:wrap}.mp-detail-head h2{overflow-wrap:anywhere;font-size:22px}.mp-detail-peer{border-top:1px solid var(--line,#dce3eb);padding-top:13px;display:flex;gap:12px;align-items:center;min-width:0}.mp-detail-peer>div{min-width:0;display:grid;gap:3px}.mp-detail-peer b{font-size:15px;overflow-wrap:anywhere}.mp-detail-avatar{width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:#e9eef4;color:#142e50;font-size:18px;font-weight:700;flex:none}[data-matchter-theme=dark] .mp-detail-avatar{background:var(--soft,#263950);color:var(--tx,#e9eff8)}
+
+.mp-detail-portrait{width:52px;height:52px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center}.mp-detail-portrait img{width:100%;height:100%;object-fit:cover;border-radius:50%}.mp-root .mt-dual-global{width:100%;margin:6px 0}.mp-root .mt-dual-note,.mp-root .mt-dual-warning{font-size:11px}
