@@ -69,7 +69,7 @@ export function RealProjectAgreement({context,project,onAdvance,standalone=false
  }
  const stale=edit&&edit.expectedVersion!==version(agreement)
  return <section className="wf-agreement" aria-label="Acuerdo previo al contrato">
-  <div className="mt-ag-hero"><div><small className="mt-ag-eyebrow">FORMALIZACIÓN DEL PROYECTO</small><h2>Acuerdo previo al contrato</h2><p>Consulta los antecedentes y las condiciones acordadas por ambas partes.</p></div><FileCheck size={33} strokeWidth={1.7}/></div>
+  <div className="mt-ag-hero"><div><small className="mt-ag-eyebrow">FORMALIZACIÓN DEL PROYECTO</small><h2>Acuerdo previo al contrato</h2><p>{!loaded?'Consulta el estado de la preparación del acuerdo.':edit?'Define las condiciones, los montos, las etapas y los plazos del proyecto.':!agreement?'Prepara las condiciones, los montos, las etapas y los plazos del proyecto para que ambas partes puedan revisarlos y confirmarlos.':ready(agreement)?'Consulta los antecedentes y las condiciones acordadas por ambas partes.':'Revisa las condiciones propuestas y confirma el acuerdo o plantea los ajustes necesarios.'}</p></div><FileCheck size={33} strokeWidth={1.7}/></div>
   {!loaded?<p className="mut">Cargando acuerdo…</p>:edit?<form className="wf-form" onSubmit={e=>{e.preventDefault();if(stale||busy||!totalsOK)return;const data={...edit.data,totalAmount:Number(edit.data.totalAmount),stages:edit.data.stages.map(s=>[s[0],s[1],Number(s[2]),Number(s[3]),...(s[4]?.trim()?[s[4].trim()]:[])])};save('propose',edit.expectedVersion,data)}}>
    <h4>Datos acordados tras la visita</h4>
    <label>Proyecto<input required minLength={3} maxLength={150} value={edit.data.title} onChange={e=>field('title',e.target.value)}/></label>
@@ -89,7 +89,7 @@ export function RealProjectAgreement({context,project,onAdvance,standalone=false
   </form>:agreement?<><AgreementCards agreement={agreement} providerLabel={context.providerLabel}/>
   {ready(agreement)?<><p className="mt-ag-confirm-note" role="status"><CheckCircle2 size={16}/> Ambas partes confirmaron esta versión.</p>{!standalone&&<><button type="button" className="btn" onClick={()=>setShowContract(v=>!v)}>{showContract?'Cerrar documento':'Leer y firmar contrato'}</button>{showContract&&<RealContractDemo key={agreement.version} context={context} agreement={agreement}/>}</>}</>:<>
   {!agreement.confirmed[side]&&<button type="button" className="btn" disabled={busy} onClick={()=>save('confirm',agreement.version)}>Confirmar que acordamos trabajar juntos</button>}
-  <button type="button" className="btn out" disabled={busy} onClick={openEdit}>Proponer ajustes al acuerdo</button><p className="mut">Una propuesta nueva requiere confirmación de ambas partes.</p></>}</>:<><p className="mut">Todavía no hay una propuesta registrada.</p><button type="button" className="btn" onClick={openEdit}>Preparar propuesta</button></>}
+  <button type="button" className="btn out" disabled={busy} onClick={openEdit}>Proponer ajustes al acuerdo</button><p className="mut">Una propuesta nueva requiere confirmación de ambas partes.</p></>}</>:<><p className="mut">Todavía no hay una propuesta registrada.</p><button type="button" className="btn" onClick={openEdit}>Preparar acuerdo</button></>}
   {loaded&&!edit&&agreement&&footer}{error&&<p className="wf-error" role="alert">{error} <button type="button" className="chip" onClick={load}>Reintentar</button></p>}
  </section>
 }
