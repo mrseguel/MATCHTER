@@ -35,9 +35,9 @@ export function validateEstimateTransition({state,entries,side,command}){
  return latest
 }
 async function entriesFor(q,id,a,c){
- const args=scope(id,a,c),rows=(await q.query('SELECT '+fields+' FROM matchter.project_stage_progress_entries WHERE request_id=$1 AND agreement_version=$2 AND contract_revision=$3 ORDER BY entry_no',args)).rows
- const files=(await q.query('SELECT id,progress_entry_id AS "entryId",filename,media_type AS "mediaType",octet_length(bytes) AS size,sha256 FROM matchter.project_stage_evidence WHERE request_id=$1 AND agreement_version=$2 AND contract_revision=$3 AND progress_entry_id IS NOT NULL ORDER BY created_at,id',args)).rows
- return rows.map(r=>({...r,attachments:files.filter(f=>f.entryId===r.id).map(({entryId,...f})=>f)}))
+ const args=scope(id,a,c),rows=(await q.query("SELECT "+fields.split(',').map(f=>'p.'+f).join(',')+", COALESCE((SELECT jsonb_agg(jsonb_build_object('id',f.id,'filename',f.filename,'mediaType',f.media_type,'size',octet_length(f.bytes),'sha256',f.sha256) ORDER BY f.created_at,f.id) FROM matchter.project_stage_evidence f WHERE f.progress_entry_id=p.id AND f.request_id=p.request_id AND f.agreement_version=p.agreement_version AND f.contract_revision=p.contract_revision),'[]'::jsonb) AS attachments FROM matchter.project_stage_progress_entries p WHERE p.request_id=$1 AND p.agreement_version=$2 AND p.contract_revision=$3 ORDER BY p.entry_no",args)).rows
+ return rows
+
 }
 const publicEntry=({actorId,payloadHash,...e})=>e
 export async function withDualProgress(q,id,a,c,state){

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS matchter.project_direct_stage_events (
  CHECK ((action='progress' AND progress_percent IS NOT NULL AND progress_percent BETWEEN 0 AND 100) OR (action<>'progress' AND progress_percent IS NULL)),
  FOREIGN KEY(request_id,agreement_version,contract_revision) REFERENCES matchter.project_contract_demos(request_id,agreement_version,revision)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS direct_stage_once ON matchter.project_direct_stage_events(request_id,agreement_version,contract_revision,stage_no,action) WHERE action<>'progress';
 CREATE INDEX IF NOT EXISTS project_direct_stage_events_scope_idx ON matchter.project_direct_stage_events(request_id,agreement_version,contract_revision,event_id);
 GRANT SELECT, INSERT ON matchter.project_direct_stage_events TO matchter_auth_app;
 GRANT USAGE, SELECT ON SEQUENCE matchter.project_direct_stage_events_event_id_seq TO matchter_auth_app;
