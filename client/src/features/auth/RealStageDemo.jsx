@@ -60,19 +60,20 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  }
  useEffect(()=>{alive.current=true;load();const timer=setInterval(load,8000);return()=>{alive.current=false;++seq.current;clearInterval(timer)}},[client,role,requestId,contract.digest])
  useEffect(()=>setAccepted(false),[state?.currentStage])
- async function save(action,s,progressPercent){
+ async function save(action,s,progressPercent,details={}){
   if(saving.current)return
   if(action==='fund'&&!window.confirm('¿Registrar depósito ficticio por '+clp(s.amount)+'? No se realizará ningún cargo.'))return
   saving.current=true;++seq.current;setBusy(true);setError('')
-  try{const r=await messagesRequest(client,'stages',role,{requestId,action,agreementVersion:contract.agreementVersion,contractRevision:contract.revision,digest:contract.digest,stageNo:s.stageNo,accepted:true,...(action==='progress'?{progressPercent}:{})})
+  try{const r=await messagesRequest(client,'stages',role,{requestId,action,agreementVersion:contract.agreementVersion,contractRevision:contract.revision,digest:contract.digest,stageNo:s.stageNo,accepted:true,...(['progress','estimate'].includes(action)?{progressPercent}:{ }),...details})
    if(alive.current){setState(r);setAccepted(false);onAdvance?.();if(['release','accept'].includes(action)&&r.stages.some(t=>t.stageNo===s.stageNo&&(r.paymentMode==='direct'?!!t.acceptedAt:!!(t.deliveredAt&&t.releasedAt)))){if(context.dossierEnabled)celebrate(r,s);else if(r.complete)onComplete?.()}}
-  }catch(e){if(alive.current)setError(e.message)}finally{saving.current=false;if(alive.current)setBusy(false)}
+   return true
+  }catch(e){if(alive.current)setError(e.message);return false}finally{saving.current=false;if(alive.current)setBusy(false)}
  }
  const s=state?.stages.find(x=>x.stageNo===state.currentStage)
  return <section className="card wf-execution" aria-label="Seguimiento del proyecto"><div className="row sp"><h3>Seguimiento del proyecto</h3></div>
  {access.error&&<small role="alert">{access.error}</small>}
  {state&&state.paymentMode!=='direct'&&<p className="mut"><b>MATCHTER Premium · ejemplo anterior.</b> Simulación histórica de pago protegido. No existe custodia ni transferencia de fondos reales. Premium aún no está disponible para contratación.</p>}
- {!state?<p className="mut">Cargando hitos...</p>:state.paymentMode==='direct'?<DirectStagePanel state={state} side={side} busy={busy} save={save} accepted={accepted} setAccepted={setAccepted} renderDownload={renderDownload}/>:<>
+ {!state?<p className="mut">Cargando hitos...</p>:state.paymentMode==='direct'?<DirectStagePanel context={context} state={state} side={side} busy={busy} save={save} accepted={accepted} setAccepted={setAccepted} renderDownload={renderDownload}/>:<>
  <div className="wf-progress"><div><CheckCircle2 size={18} color="#16934a"/><span>Contrato formalizado · demo</span></div><ExecutionProgress stages={state.stages}/><div><CheckCircle2 size={18} color={state.complete?'#16934a':'#a5aab4'}/><span>Recepción conforme</span></div></div>
  {state.stages.map(t=><React.Fragment key={t.stageNo}><StageCard stage={t} currentStage={state.currentStage} complete={state.complete}/>{renderDownload(t)}</React.Fragment>)}
  {state.serviceFee&&<details className="mt-ag-docs"><summary><b>Condiciones históricas de esta simulación</b></summary><small>Este contrato de prueba conserva las condiciones comerciales anteriores. En los nuevos proyectos el prestador no paga tarifa contractual.</small><p className="mut">Tarifa anterior del prestador: {clp(state.serviceFee.amount)} · {state.serviceFee.providerPaidAt?'registro de prueba efectuado':'autorización histórica de prueba'}.</p>{s?.pendingProviderFeeDeduction>0&&<p className="mut">Deducción simulada anterior: {clp(s.pendingProviderFeeDeduction)} · Neto simulado: {clp(s.amount-s.pendingProviderFeeDeduction)}.</p>}</details>}

@@ -68,6 +68,7 @@ export async function collectProjectDossier(q,actor,id,options={}){
   for(const t of tracking.stages||[]){
    if(scope&&t.stageNo!==scope.stageNo)continue;
    for(const e of t.history||[])events.push(withShared({kind:'stage',at:iso(e.at),title:({start:'Inicio de trabajos',progress:'Avance registrado',deliver:'Entrega notificada',accept:'Recepción conforme'})[e.action]||'Hito',detail:e.action==='progress'?String(e.progressPercent)+' %':'',stageNo:t.stageNo,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,demo:true}));
+   for(const e of t.estimateHistory||[])events.push(withShared({kind:'stage',at:iso(e.at),title:'Avance informado por '+(e.side==='client'?'cliente':'prestador'),detail:[String(e.progressPercent)+' %',e.previousPercent!==null?'Anterior: '+e.previousPercent+' %':'',e.reason?'Motivo: '+e.reason:'',e.comment,e.attachments?.length?'Archivos: '+e.attachments.map(f=>f.filename).join(', '):''].filter(Boolean).join(' · '),stageNo:t.stageNo,agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,demo:true}));
    stages.push(withShared({agreementVersion:tracking.agreementVersion,contractRevision:tracking.contractRevision,stageNo:t.stageNo,current:true,progressPercent:t.progressPercent??null,startedAt:iso(t.startedAt),deliveredAt:iso(t.deliveredAt),acceptedAt:iso(dossierReceptionAt(tracking,t)),payment:payments[t.stageNo]|| (t.releasedAt?{source:'legacy-demo',demo:true,status:'demo',amountCLP:t.amount,at:iso(t.releasedAt)}:null)}))
   }
  }
