@@ -73,7 +73,7 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   return rid
  }
  return Object.freeze({
-  async myProjects(header,query){if(!myProjectsEnabled)throw new AuthError(404,'Mis proyectos aún no disponible');const a=await actor(header,query.role);return readMyProjects(db,a,query,{dossierEnabled,zipEnabled})},
+  async myProjects(header,query){if(!myProjectsEnabled)throw new AuthError(404,'Mis proyectos aún no disponible');const a=await actor(header,query.role);return readMyProjects(db,a,query,{dossierEnabled,zipEnabled,modalityV3Enabled})},
   async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId)},
   async wallet(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletHistory(db,await actor(header,query.role))},
   async coordination(header,query){const a=await actor(header,query.role);return readCoordination(db,a,id(query.requestId))},

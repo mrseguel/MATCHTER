@@ -33,7 +33,7 @@ export async function readMyProjects(db,actor,query={},options={}){
   }
   const projects=[]
   for(const row of page){
-   const workflow=await readWorkflow(tx,actor,row.id)
+   const workflow=await readWorkflow(tx,actor,row.id,{modalityV3Enabled:options.modalityV3Enabled===true})
    const tracking=workflow.stagesAvailable?await readStageDemo(tx,actor,row.id):null
    projects.push(projectListSummary({row:{...row,createdAt:new Date(row.createdAt).toISOString()},actor,workflow,tracking,grants,grantsAvailable,...options}))
   }

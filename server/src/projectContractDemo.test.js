@@ -145,25 +145,26 @@ test('provider authorizes deferred deduction once after both signatures, never t
 })
 
 const v3={modalityV3Enabled:true},basic={action:'selectBasicDemo',agreementVersion:2,expectedRevision:0};
-test('v3 Basic is client-selected, payment precedes both signatures, receipt is carried through notary revision',async()=>{
+test('v3 Basic requires both signatures before client-only payment and preserves the signed revision',async()=>{
  const db=fake(),a=await readContractDemo(db,client,id,v3);assert.equal(a.serviceFee.amount,4990);assert.equal(a.contract,null);assert.equal(a.modalityV3,true);
  await assert.rejects(changeContractDemo(db,provider,id,basic,v3),{status:403});
  await assert.rejects(changeContractDemo(db,client,id,choose(),v3),{status:409});
  await assert.rejects(changeContractDemo(db,other,id,basic,v3),{status:404});
- const interest={...basic,action:'registerPremiumInterest'};assert.equal((await changeContractDemo(db,client,id,interest,v3)).premiumInterestRecorded,true);assert.equal(db.rows.length,0);
+ const interest={...basic,action:'registerPremiumInterest'};assert.equal((await changeContractDemo(db,client,id,interest,v3)).premiumInterestRecorded,true);assert.equal((await changeContractDemo(db,client,id,interest,v3)).premiumInterestRecorded,true);assert.equal(db.rows.length,0);
  await assert.rejects(changeContractDemo(db,provider,id,interest,v3),{status:403});
- const selected=(await changeContractDemo(db,client,id,basic,v3)).contract;assert.equal(selected.terms.clauses,undefined);assert.equal(selected.terms.serviceFee.version,3);assert.equal((await readContractDemo(db,provider,id,v3)).contract.terms.clauses,undefined);
- await assert.rejects(changeContractDemo(db,client,id,confirm(selected),v3),{status:409});
- await assert.rejects(changeContractDemo(db,provider,id,confirm(selected),v3),{status:409});
- const pay={...acceptNotary(selected),action:'payServiceFeeDemo',accepted:true,demoAmount:4990};
- await assert.rejects(changeContractDemo(db,provider,id,pay,v3),{status:403});
- await assert.rejects(changeContractDemo(db,client,id,{...pay,demoAmount:1},v3),{status:409});
- const paid=(await changeContractDemo(db,client,id,pay,v3)).contract;assert.ok(paid.serviceFeePaidAt);assert.ok(paid.terms.clauses);assert.equal(paid.confirmed.client,null);
- assert.deepEqual((await changeContractDemo(db,client,id,pay,v3)).contract,paid);
- const notary=(await changeContractDemo(db,client,id,choose('notary',1,'client'),v3)).contract;assert.equal(notary.serviceFeePaidAt,paid.serviceFeePaidAt);assert.equal(notary.terms.serviceFee.amount,4990);assert.equal(notary.terms.serviceFee.providerFee,0);
+ const selected=(await changeContractDemo(db,client,id,basic,v3)).contract;assert.ok(selected.terms.clauses);assert.equal(selected.terms.serviceFee.version,3);
+ const notary=(await changeContractDemo(db,client,id,choose('notary',1,'client'),v3)).contract;assert.equal(notary.terms.serviceFee.amount,4990);assert.equal(notary.terms.serviceFee.providerFee,0);assert.ok(!notary.serviceFeePaidAt);
+ const pay={...acceptNotary(notary),action:'payServiceFeeDemo',accepted:true,demoAmount:4990};
+ await assert.rejects(changeContractDemo(db,client,id,pay,v3),{status:409});
  await changeContractDemo(db,provider,id,acceptNotary(notary),v3);
  await changeContractDemo(db,client,id,confirm(notary),v3);
- const signed=(await changeContractDemo(db,provider,id,confirm(notary),v3)).contract;assert.ok(signed.confirmed.client&&signed.confirmed.provider);assert.equal(signed.serviceFeePaidAt,paid.serviceFeePaidAt);
- await assert.rejects(changeContractDemo(db,provider,id,{...acceptNotary(signed),action:'payProviderFeeDemo',accepted:true,demoAmount:4990},v3),{status:409});
+ await assert.rejects(changeContractDemo(db,client,id,pay,v3),{status:409});
+ const signed=(await changeContractDemo(db,provider,id,confirm(notary),v3)).contract;assert.ok(signed.confirmed.client&&signed.confirmed.provider);assert.ok(!signed.serviceFeePaidAt);
+ await assert.rejects(changeContractDemo(db,provider,id,pay,v3),{status:403});
+ await assert.rejects(changeContractDemo(db,client,id,{...pay,demoAmount:1},v3),{status:409});
+ await assert.rejects(changeContractDemo(db,provider,id,{...pay,action:'payProviderFeeDemo'},v3),{status:409});
+ const paid=(await changeContractDemo(db,client,id,pay,v3)).contract;assert.ok(paid.serviceFeePaidAt);assert.deepEqual(paid.confirmed,signed.confirmed);assert.equal(paid.digest,signed.digest);
+ assert.deepEqual((await changeContractDemo(db,client,id,pay,v3)).contract,paid);
+ await assert.rejects(changeContractDemo(db,client,id,choose('simple',2),v3),{status:409});
 });
 test('feature flag disabled preserves historical path and rejects new Basic action',async()=>{const db=fake();await assert.rejects(changeContractDemo(db,client,id,basic),{status:403});const legacy=(await changeContractDemo(db,client,id,choose())).contract;assert.equal(legacy.terms.serviceFee.version,2);assert.equal((await readContractDemo(db,client,id,v3)).serviceFee.version,2);});

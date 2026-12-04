@@ -23,7 +23,7 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
   const c=formal,k='c:'+c.agreementVersion+':'+c.revision,p=c.payer==='client'?'Cliente':providerLabel(providerRole)
   if(c.mode==='notary'&&['client','provider'].includes(c.payer))add(k+':accepted',c.notaryAcceptedAt,'Acuerdo notarial confirmado','Modalidad notarial · Responsable del pago: '+p,'notary')
   add(k+':both',both(c.clientSignedAt,c.providerSignedAt),'Contrato firmado por ambas partes','Ambas firmas de prueba confirmadas','contract')
-  if(c.terms?.serviceFee&&c.serviceFeePaidAt)add((clientFunded(c)?'c:'+c.agreementVersion+':1':k)+':service-fee',c.serviceFeePaidAt,'Tarifa MATCHTER registrada',clp(c.terms.serviceFee.amount)+(bilateral(c)?' · tarifa del cliente':' · pago único de prueba'),'contract')
+  if(c.terms?.serviceFee&&c.serviceFeePaidAt)add(k+':service-fee',c.serviceFeePaidAt,'Tarifa MATCHTER registrada',clp(c.terms.serviceFee.amount)+(bilateral(c)?' · tarifa del cliente':' · pago único de prueba'),'contract')
   if(bilateral(c)&&c.providerFeePaidAt)add(k+':provider-fee',c.providerFeePaidAt,'Tarifa MATCHTER del '+providerLabel(providerRole)+' registrada',clp(c.terms.serviceFee.amount)+(c.providerFeeStageNo?' · descuento de la etapa '+c.providerFeeStageNo:' · pago directo de prueba'),'contract')
   if(c.mode==='notary'&&stageReady(c))add(k+':authorized',both(c.notaryDemoPaidAt,c.notaryDemoAuthorizedAt),'Trámite notarial completado','Pago registrado: '+clp(c.notaryDemoFee)+' · Autorización simulada completada · Sin validez legal','notary')
  }
@@ -52,7 +52,6 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  if(!a)next=step('agreement','Preparar acuerdo')
  else if(!a.clientConfirmedAt||!a.providerConfirmedAt)next=step('agreement',a[side+'ConfirmedAt']?'Esperando confirmación del acuerdo':'Confirmar acuerdo',!!a[side+'ConfirmedAt'])
  else if(!c)next=modalityV3Enabled?step('contract',side==='client'?'Elegir modalidad de contratación':'Esperando modalidad del cliente',side!=='client'):step('contract','Elegir modalidad contractual')
- else if(clientFunded(c)&&!serviceFeeReady(c))next=step('contract',side==='client'?'Pagar modalidad Básica':'Esperando pago del cliente',side!=='client')
  else if(needsFeeUpgrade(c)&&c.terms?.serviceFee)next=step('contract','Actualizar modalidad contractual')
  else if(c.mode==='notary'&&!c.notaryAcceptedAt)next=step('contract',c.proposedBy===side?'Esperando aceptación del costo notarial':'Aceptar modalidad y costo notarial',c.proposedBy===side)
  else if(!c.clientSignedAt||!c.providerSignedAt)next=step('contract',c[side+'SignedAt']?'Esperando firma de la contraparte':'Leer y firmar contrato',!!c[side+'SignedAt'])
@@ -72,7 +71,7 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  const seed=(key,at,title,icon,status,target)=>{if(at)chatMilestoneSeeds.push({id:'workflow:seed:'+key,createdAt:stamp(at),kind:'workflow',body:title,event:{title:status,detail:'Registro del proyecto · modalidad de prueba',target,demo:true,milestoneSeed:true,milestoneKey:key,milestoneTitle:title,milestoneIcon:icon,milestoneState:'pending',milestoneStatus:status}})}
  // Keep pending starts tied to their real creation time; existing events remain immutable.
  if(a)seed('agreement:'+a.version,a.createdAt,'Acuerdo','agreement','Pendiente de confirmación','agreement')
- if(c&&(!clientFunded(c)||serviceFeeReady(c))){const key=c.agreementVersion+':'+c.revision;seed('contract:'+key,c.createdAt,'Contrato','contract','Pendiente de firmas','contract');if(c.mode==='notary')seed('notary:'+key,c.createdAt,'Trámite notarial','document','Pendiente de confirmación','notary')}
+ if(c){const key=c.agreementVersion+':'+c.revision;seed('contract:'+key,c.createdAt,'Contrato','contract','Pendiente de firmas','contract');if(c.mode==='notary')seed('notary:'+key,c.createdAt,'Trámite notarial','document','Pendiente de confirmación','notary')}
  return {demo:true,next,events,chatMilestoneSeeds,complete,review,providerLabel:providerLabel(providerRole),agreement:a?{version:a.version,data:a.data,confirmed:{client:stamp(a.clientConfirmedAt),provider:stamp(a.providerConfirmedAt)}}:null,contract:c?{revision:c.revision,agreementVersion:c.agreementVersion,digest:c.digest,mode:c.mode,paymentMode:isDirectContract(c)?'direct':'legacy_demo',feeVersion:c.terms?.serviceFee?.version??null,projectModality:c.terms?.serviceFee?.version===3?'basic':null,feePaid:!!c.serviceFeePaidAt}:null,modality:projectModalityPresentation(c?{paymentMode:isDirectContract(c)?'direct':'legacy_demo',feeVersion:c.terms?.serviceFee?.version??null,projectModality:c.terms?.serviceFee?.version===3?'basic':null,feePaid:!!c.serviceFeePaidAt}:null),notaryAvailable:c?.mode==='notary',stagesAvailable:ready}
 }
 export async function readWorkflow(db,actor,id,{modalityV3Enabled=false}={}){

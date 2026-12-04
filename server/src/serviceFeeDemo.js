@@ -12,7 +12,7 @@ export function quoteBasicServiceFee(stages){try{return {...basicManagementQuote
 export const clientFunded=c=>c?.terms?.serviceFee?.version===3
 export const bilateral=c=>c?.terms?.serviceFee?.version===2
 export const needsFeeUpgrade=c=>!!c&&!c.clientSignedAt&&!c.providerSignedAt&&!bilateral(c)&&!clientFunded(c)
-export const serviceFeeReady=c=>clientFunded(c)?!!(c.terms?.paymentMode==='direct'&&c.terms?.serviceFee?.payer==='client'&&c.terms?.serviceFee?.amount===4990&&c.serviceFeePaidAt):c?.terms?.paymentMode==='direct'?!!(bilateral(c)&&c.serviceFeePaidAt&&c.providerFeeMode==='upfront'&&c.providerFeePaidAt):!c?.terms?.serviceFee||!!c.serviceFeePaidAt&&(!bilateral(c)||c.providerFeeMode==='deferred'||c.providerFeeMode==='upfront'&&!!c.providerFeePaidAt)
+export const serviceFeeReady=c=>clientFunded(c)?!!(c.terms?.paymentMode==='direct'&&c.terms?.serviceFee?.payer==='client'&&c.terms?.serviceFee?.amount===4990&&c.clientSignedAt&&c.providerSignedAt&&c.serviceFeePaidAt):c?.terms?.paymentMode==='direct'?!!(bilateral(c)&&c.serviceFeePaidAt&&c.providerFeeMode==='upfront'&&c.providerFeePaidAt):!c?.terms?.serviceFee||!!c.serviceFeePaidAt&&(!bilateral(c)||c.providerFeeMode==='deferred'||c.providerFeeMode==='upfront'&&!!c.providerFeePaidAt)
 export function deferredDeduction(c,stage){
  return c?.terms?.paymentMode!=='direct'&&bilateral(c)&&c.providerFeeMode==='deferred'&&!c.providerFeePaidAt&&Number(stage.amount)>=c.terms.serviceFee.amount?c.terms.serviceFee.amount:0
 }
