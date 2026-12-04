@@ -1,10 +1,15 @@
 import React,{useEffect,useId,useRef,useState} from 'react'
 import {FileText,ShieldCheck,CheckCircle2,PenLine,Info,X,Clock} from 'lucide-react'
-import {ContractDocument} from '../contracts/ContractFormal.jsx'
+import {ContractDocument as PreservedContractDocument} from '../contracts/ContractFormal.jsx'
 import {messagesRequest} from './messagesApi.js'
 import {PaymentMethodChoice} from './PaymentMethodChoice.jsx'
 import {RealStageDemo} from './RealStageDemo.jsx'
 import {ApprovedModalities,ProviderModalityInfo} from '../contracts/ApprovedModalities.jsx'
+// Preserve the existing approved contract renderer; only pass the unsigned text before payment.
+function ContractDocument({unsignedPreview=false,job,...props}){
+ const safeJob=unsignedPreview?{...job,formal:{...job.formal,signatures:{},notary:false,notaryAt:null}}:job;
+ return <>{unsignedPreview&&<p className="mut">Texto del contrato · sin representación de firmas. Puedes conservar las condiciones. El documento de demostración con ambas firmas registradas se habilita tras el pago de prueba.</p>}<PreservedContractDocument {...props} job={safeJob}/></>
+}
 const economicAmountStyle={display:'block',fontSize:22,fontWeight:700,lineHeight:'1.2',fontFamily:'inherit',fontVariantNumeric:'tabular-nums',WebkitTextSizeAdjust:'100%',textSizeAdjust:'100%',color:'var(--tx)'}
 const feeButtonStyle={width:'100%',padding:'9px 14px',fontSize:13,minHeight:40,lineHeight:1.3}
 const options=[['simple','Firmar contrato simple','Firma simple · sin costo notarial.'],['notary','Firmar y autorizar ante notario','Solo por acuerdo mutuo. El costo se acuerda entre las partes.']]
