@@ -1,6 +1,7 @@
 import {ProjectStageDownloads} from './DossierPermanentAccess.jsx'
 import React,{useEffect,useRef,useState} from 'react'
-import {CheckCircle2,Clock3,Circle} from 'lucide-react'
+import {CheckCircle2,Clock3,Circle,ClipboardList} from 'lucide-react'
+import {ProjectConsultationIntro} from './ProjectConsultationIntro.jsx'
 import {Overlay} from '../../approved/visual.js'
 import {MyProjects} from '../projects/MyProjects.jsx'
 import {messagesRequest} from './messagesApi.js'
@@ -16,7 +17,7 @@ import './realMyProjects.css'
 import {ProjectsIntro,PublicProjectForm,ProjectSummary,projectCard,useMySwipePublications} from './PublicSwipeProjects.jsx'
 
 const threadOf=p=>({id:p.id,project:p.title,peerName:p.person,peerRole:p.peerRole})
-const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',contractDocument:'Contrato escrito',stages:'Etapas y pagos',progress:'Avances del proyecto',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
+const titles={agreement:'Acuerdo previo',contract:'Contrato escrito',contractDocument:'Contrato escrito',stages:'Etapas y avances',progress:'Etapas y avances',claims:'Reclamos y mediación',dossier:'Expediente integral de respaldo',review:'Recepción y calificación',coordination:'Visitas y cotizaciones'}
 function ProgressView({context,project,workflow}){
  const [tracking,setTracking]=useState(null),[error,setError]=useState('');
  useEffect(()=>{let live=true,busy=false;setError('');setTracking(null);async function refresh(){if(!live||busy||!workflow.stagesAvailable||document.visibilityState==='hidden')return;busy=true;try{const r=await messagesRequest(context.client,'stages',context.role,undefined,{requestId:project.id});if(r.digest!==workflow.contract?.digest)throw Error('El contrato cambió. Vuelve a abrir el proyecto.');if(live){setTracking(r);setError('')}}catch(e){if(live)setError(e.message)}finally{busy=false}}refresh();const timer=setInterval(refresh,8000);window.addEventListener('focus',refresh);return()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh)}},[context.client,context.role,project.id,workflow.contract?.digest,workflow.stagesAvailable]);
@@ -43,8 +44,9 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  screen==='agreement'?<RealProjectAgreement context={context} project={project.title} standalone onAdvance={update} footer={<AgreementNext workflow={workflow} onNavigate={setScreen} documents={Object.entries(titles).map(([key,title])=>[key,title,key==='contract'||key==='contractDocument'?!!workflow.agreement?.confirmed?.client&&!!workflow.agreement?.confirmed?.provider:key==='stages'||key==='progress'?workflow.stagesAvailable:key==='dossier'?workflow.dossierAccess!==undefined:key==='claims'?workflow.claimsAvailable&&workflow.stagesAvailable:key==='review'?workflow.complete:key==='coordination'])}/>}/>:
  screen==='contractDocument'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone documentOnly/>:
  screen==='contract'&&workflow.agreement?.confirmed?.client&&workflow.agreement?.confirmed?.provider?<RealContractDemo context={context} agreement={workflow.agreement} standalone onAdvance={update}/>:
+ screen==='progress'&&workflow.stagesAvailable&&workflow.contract?.feeVersion===3?<><ProjectConsultationIntro title="Etapas y avances" description="Registra y consulta los avances de tu proyecto." Icon={ClipboardList} project={project.title}/><RealStageDemo context={context} contract={workflow.contract} onAdvance={update} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/></>:
  screen==='progress'?<ProgressView context={context} project={project} workflow={workflow}/>:
- screen==='stages'&&workflow.stagesAvailable&&workflow.contract?<RealStageDemo context={context} contract={workflow.contract} onAdvance={update} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/>:
+ screen==='stages'&&workflow.stagesAvailable&&workflow.contract?<><ProjectConsultationIntro title="Etapas y avances" description="Registra y consulta el desarrollo de los trabajos." Icon={ClipboardList} project={project.title}/><RealStageDemo context={context} contract={workflow.contract} onAdvance={update} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/></>:
  screen==='claims'&&workflow.claimsAvailable&&workflow.stagesAvailable?<StageClaimsPanel client={client} role={role} thread={thread} initialStage={claimStage} onBack={onBack}/>:
  screen==='review'&&workflow.complete&&workflow.contract?<RealProjectReview context={context} contract={workflow.contract} providerName={project.person} onSaved={update} onLater={onBack}/>:
  screen==='dossier'?<ProjectDossierPanel client={client} role={role} requestId={project.id} access={workflow.dossierAccess}/>:
