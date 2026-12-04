@@ -84,3 +84,6 @@ Usuario ratifica aprobación de recepción con texto idéntico en ambas ubicacio
 
 ## Aprobación cromática definitiva del CTA de recepción
 Usuario selecciona explícitamente opción 2: botón «Confirmar recepción de etapa N» azul marino #142e50 con letras e icono blancos #ffffff, en ambas ubicaciones sincronizadas. Sustituye naranja previamente propuesto exclusivamente para este CTA; conservar gris cuando deshabilitado, texto informativo íntegro y demás diseños aprobados. No usar verde como fondo de botón. Estado de éxito azul grisáceo propuesto queda separado del CTA. Pendiente implementación, QA y publicación. Verificar recepción persistida antes de continuar.
+
+## QA 01 — recepción conforme persistida
+Neon confirma evento accept etapa 1 a 2026-12-04T21:02:32.932Z (18:02 Chile), posterior a deliver y start; tres eventos registrados. Recepción funcional verificada, sin evento de inicio de etapa 2 en consulta. Próximo paso: revisar interfaz cliente post-recepción y opciones reales disponibles de etapa siguiente/pagos externos; no asumir registro de pago ya implementado, no realizar pagos reales. Diseños aprobados pendientes de implementación y publicación.
