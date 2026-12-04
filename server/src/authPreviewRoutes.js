@@ -41,9 +41,19 @@ export function createAuthRouter(env=process.env, dependencies={}) {
     if(req.method==='POST'&&req.get('origin')!==origin)return res.status(403).json({message:'Origen no autorizado'})
     next()
   })
-  router.get('/config',(_req,res)=>{
+  router.get('/config',async(_req,res)=>{
+    // Expose only a non-sensitive readiness flag for the beta deployment check.
+    const modalityV3Enabled=env.MATCHTER_CLIENT_MODALITY_V3_QA_ENABLED==='true';
+    let modalityV3Ready=false;
+    if(modalityV3Enabled&&!dependencies.service){
+      try{
+        configuredService();
+        const q=await pool.query("SELECT COALESCE(has_column_privilege(current_user,to_regclass('matchter.project_premium_interest_demos'),'request_id','SELECT'),false) AND COALESCE(has_column_privilege(current_user,to_regclass('matchter.project_premium_interest_demos'),'request_id','INSERT'),false) AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('matchter.project_contract_demos') AND conname='contract_demo_service_fee_paid_check' AND pg_get_constraintdef(oid) LIKE '%service_fee_demo_paid_at >= client_signed_at%' AND pg_get_constraintdef(oid) LIKE '%service_fee_demo_paid_at >= provider_signed_at%') AS ready");
+        modalityV3Ready=q.rows[0]?.ready===true;
+      }catch{console.error('Matchter modality readiness check failed')}
+    }
     if(!env.MATCHTER_NEON_AUTH_URL)return res.status(503).json({message:'Autenticación no configurada'})
-    return res.json({authUrl:env.MATCHTER_NEON_AUTH_URL,myProjectsEnabled:env.MATCHTER_MY_PROJECTS_ENABLED==='true',walletHistoryEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true',stageClaimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',mediationEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true',inspectionsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true',caseCompletionEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true',inspectionAttachmentsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true'})
+    return res.json({authUrl:env.MATCHTER_NEON_AUTH_URL,modalityV3Enabled,modalityV3Ready,myProjectsEnabled:env.MATCHTER_MY_PROJECTS_ENABLED==='true',walletHistoryEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true',stageClaimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',mediationEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true',inspectionsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true',caseCompletionEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true',inspectionAttachmentsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true'})
   })
   const handle=fn=>async(req,res)=>{
     if(!/^Bearer [A-Za-z0-9._-]{20,8192}$/.test(req.get('authorization')||''))return res.status(401).json({message:'Identidad no autenticada'})
