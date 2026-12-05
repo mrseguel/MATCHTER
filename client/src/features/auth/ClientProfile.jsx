@@ -18,7 +18,7 @@ function usePrivateDetails(client,enabled=true,role='Cliente'){
 function Avatar({onPhoto,disabled=false}){
  return <span className="cp-avatar-wrap"><span className="cp-avatar"><UserRound size={36} strokeWidth={1.5}/></span>{onPhoto&&<button type="button" className="cp-camera" aria-label="Cambiar fotografía de perfil" disabled={disabled} onClick={onPhoto}><Camera size={14}/></button>}</span>
 }
-export function ClientProfile({client,session,ready,blocked,open,onToggle,roleMenu,onOpen,onProjects,onLogout,projectsEnabled,walletEnabled,claimsEnabled,extraShortcuts=[],role='Cliente'}){
+export function ClientProfile({client,session,ready,blocked,open,onToggle,roleMenu,onOpen,onProjects,onLogout,projectsEnabled,walletEnabled,claimsEnabled,extraShortcuts=[],role='Cliente',rating=null}){
  const provider=role!=='Cliente',details=usePrivateDetails(client,ready,role)
  const availability=useProviderAvailability(client,role,ready&&provider)
  const groups=[
@@ -41,7 +41,7 @@ export function ClientProfile({client,session,ready,blocked,open,onToggle,roleMe
  ['workzone','Mi zona de trabajo','Ubicación y cobertura geográfica',MapPin,true]]])
  if(extraShortcuts.length)groups.push(['Otros accesos',extraShortcuts.map(([key,label,_enabled,Icon])=>[key,label,'',Icon,true])])
  return <div className="cp-root" aria-label={provider?"Mi perfil profesional":"Mi perfil de cliente"}>
- <section className="cp-identity"><div className="cp-identity-row"><Avatar disabled={blocked||!ready} onPhoto={()=>onOpen('photo')}/><div className="cp-person"><h2>{session?.user?.name||'Mi cuenta'}</h2><span>{provider?displayRole(role):"Perfil de cliente"}</span><small><MapPin size={13}/>{details?.city||'Localidad sin indicar'}</small></div><ProfileRating disabled={blocked||!ready} onOpen={()=>onOpen('ratings')}/></div>
+ <section className="cp-identity"><div className="cp-identity-row"><Avatar disabled={blocked||!ready} onPhoto={()=>onOpen('photo')}/><div className="cp-person"><h2>{session?.user?.name||'Mi cuenta'}</h2><span>{provider?displayRole(role):"Perfil de cliente"}</span><small><MapPin size={13}/>{details?.city||'Localidad sin indicar'}</small></div><ProfileRating reviews={rating?.reviews??null} qa={!!rating} disabled={blocked||!ready} onOpen={()=>onOpen('ratings')}/></div>
  <button type="button" className="cp-switch" aria-expanded={open} disabled={blocked||!ready} onClick={onToggle}><ArrowLeftRight size={17}/><span>Cambiar perfil</span><ChevronDown size={17}/></button>{open&&roleMenu}</section>
  <section className="cp-verification"><div className="cp-verification-row"><span className="cp-icon"><ShieldCheck size={25}/></span><div><strong>Verificación de identidad</strong><p>{provider?"Genera mayor confianza con tus clientes.":"Genera mayor confianza al contratar."}</p></div></div><button type="button" className="cp-verify" disabled={blocked||!ready} onClick={()=>onOpen('verification')}>Verificar mi identidad</button></section>
  {groups.map(([title,items])=><section key={title} className="cp-group"><h3>{title}</h3><div className="cp-menu mt-functional-shortcuts">{items.map(([key,label,desc,Icon,enabled])=><button key={key} type="button" className="cp-menu-row" disabled={blocked||!ready||!enabled} onClick={()=>key==='projects'?onProjects():onOpen(key)}><span className="cp-icon"><Icon size={20}/></span><span className="cp-menu-copy"><b>{label}</b><small>{key==='availability'?<AvailabilityBadge status={availability.status}/>:enabled?desc:'En integración'}</small></span><ChevronRight size={17}/></button>)}</div></section>)}
