@@ -1,25 +1,19 @@
-import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {Play,BriefcaseBusiness,MessagesSquare,UserRound,ChevronRight,FileText} from 'lucide-react'
 import {Chat,Overlay} from '../../approved/visual.js'
 import {messagesRequest} from './messagesApi.js'
 import {ChatEditingScope} from './SwipeMedia.jsx'
 import {projectChatMilestones} from './chatMilestoneModel.mjs'
+import {ProjectFunctionScreen} from './ProjectFunctionScreen.jsx'
+import {projectScreen,projectContext} from './projectScreenModel.mjs'
 import '../projects/myProjects.css'
 import './walletApproved.css'
 import './messageSources.css'
-import {RealProjectAgreement,AgreementNext} from './RealProjectAgreement.jsx'
-import {RealContractDemo} from './RealContractDemo.jsx'
-import {ProjectConsultationIntro} from './ProjectConsultationIntro.jsx'
-import {DocumentLinkIcon} from './DocumentLinkIcon.jsx'
-import {RealProjectReview} from './RealProjectReview.jsx'
-import {StageClaimsPanel} from './StageClaimsPanel.jsx'
-import {RealStageDemo} from './RealStageDemo.jsx'
 const merge=(a,b)=>[...new Map([...a,...b].map(m=>[m.id,m])).values()].sort((x,y)=>String(x.createdAt).localeCompare(String(y.createdAt))||x.id.localeCompare(y.id))
 const display=m=>({...m,t:m.stageNo?'Etapa '+m.stageNo+' · '+m.body:m.body})
-export function Thread({client,role,thread,onBack}){
+export function Thread({client,role,thread,onBack,initialTarget}){
  const [items,setItems]=useState([]),[hasMore,setHasMore]=useState(false),[busy,setBusy]=useState(true),[error,setError]=useState('')
- const [workflow,setWorkflow]=useState(null),[workflowError,setWorkflowError]=useState(''),[screen,setScreen]=useState(null)
+ const [workflow,setWorkflow]=useState(null),[workflowError,setWorkflowError]=useState(''),[screen,setScreen]=useState(initialTarget?projectScreen(initialTarget):null)
  const [claimStage,setClaimStage]=useState(null)
  const [privacy,setPrivacy]=useState(null)
  const [freshMilestones,setFreshMilestones]=useState([]),[milestoneNavigationError,setMilestoneNavigationError]=useState('')
@@ -80,8 +74,8 @@ export function Thread({client,role,thread,onBack}){
   try{const data=await messagesRequest(client,'media',role,{requestId:thread.id,clientMessageId:key,file,caption});if(!data.message?.id||data.message.kind!=='media')throw Error('El servidor no confirmó el adjunto');retry.current=null;if(alive.current){setItems(prev=>merge(prev,[data.message]));setError('')}}finally{sending.current=false}
  }
  const p={id:thread.id,name:thread.peerName,e:'👤',c:'#e6e9ef'}
- const context={client,role,requestId:thread.id,dossierEnabled:workflow?.dossierAccess!==undefined,stageMessagesAvailable:workflow?.stageMessagesAvailable===true,stageEvidenceAvailable:workflow?.stageEvidenceAvailable===true,onClaim:workflow?.claimsAvailable?stage=>{setClaimStage(stage);setScreen('claims')}:undefined,providerLabel:workflow?.providerLabel||({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role==='Cliente'?thread.peerRole:role]||'Contraparte')}
- const openWorkflow=target=>{setScreen(target);refreshWorkflow()}
+ const context=projectContext({client,role,thread,workflow,onClaim:stage=>{setClaimStage(stage);setScreen('claims')}})
+ const openWorkflow=target=>{setScreen(projectScreen(target));refreshWorkflow()}
  async function reportChat(messageId,reason,details,requestedAction){const r=await messagesRequest(client,'report',role,{requestId:thread.id,messageId,reason,details,requestedAction});if(!r.report?.id)throw Error('No se confirmó la denuncia');return r.report}
  const projection=projectChatMilestones(items,workflow,coordination,freshMilestones)
  async function jumpToMilestone(id){
@@ -102,16 +96,11 @@ export function Thread({client,role,thread,onBack}){
  }
  const job={milestones:projection.index,milestoneMap:projection.visible,jumpToMilestone,milestoneNavigationError,id:thread.id,project:thread.project,sendMedia,markRead,privacy,changePrivacy,editMessage,reportChat,agreementRequired:true,clientId:'client',providerId:'provider',agreementContext:context,workflow,workflowError,openWorkflow,refreshWorkflow,coordination,changeCoordination}
  const actor={id:role==='Cliente'?'client':'provider'}
- const documents=[['agreement','Acuerdo previo',true],['contract','Contrato escrito',!!workflow?.contract||!!(workflow?.agreement?.confirmed?.client&&workflow?.agreement?.confirmed?.provider)],['notary','Trámite notarial',workflow?.notaryAvailable],['stages',workflow?.complete?'Proyecto recibido conforme':'Etapas y pagos',workflow?.stagesAvailable],['claims','Reclamos y mediación',workflow?.claimsAvailable&&workflow?.stagesAvailable],['review','Calificación',workflow?.complete&&(role==='Cliente'||!!workflow?.review)],['dossier','Expediente integral de respaldo',workflow?.dossierAccess!==undefined]]
- if(screen)return <Overlay title={documents.find(d=>d[0]===screen)?.[1]||'Proyecto'} onBack={()=>{setScreen(null);refreshWorkflow();load(false,true)}}>
- {!['agreement','contract','notary','review'].includes(screen)&&<div className="card wf-chat"><b>{thread.project}</b><p className="mut">Siguiente paso: {workflow?.next?.title||'Comprobando estado…'}</p>{workflow?.next?.target&&workflow.next.target!==screen&&<button className="btn" onClick={()=>openWorkflow(workflow.next.target)}>{workflow.next.title} →</button>}<details><summary>Revisar documentación y avances</summary><div className="wf-documents">{documents.filter(d=>d[2]).map(([target,title])=><button key={target} className="btn out mt-doc-link" type="button" disabled={target===screen} onClick={()=>openWorkflow(target)}><DocumentLinkIcon target={target}/><span>{title}</span><ChevronRight size={15}/></button>)}</div></details></div>}
- {workflowError&&<p className="wf-error" role="alert">{workflowError}</p>}
- {screen==='dossier'?<ProjectDossierPanel key={thread.id} client={client} role={role} requestId={thread.id} access={workflow?.dossierAccess}/>:screen==='claims'&&workflow?.claimsAvailable?<StageClaimsPanel key={thread.id+':'+(claimStage||'')} client={client} role={role} thread={thread} initialStage={claimStage} onBack={()=>setScreen('stages')}/>:screen==='agreement'?<RealProjectAgreement key={thread.id} context={context} project={thread.project} standalone onAdvance={refreshWorkflow} footer={<AgreementNext workflow={workflow} documents={documents} onNavigate={openWorkflow}/>}/>:screen==='contract'||screen==='notary'?workflow?.agreement?<><ProjectConsultationIntro title={screen==='notary'?'Trámite notarial':'Contrato escrito'} description="Consulta la documentación contractual de tu proyecto." Icon={FileText} project={thread.project}/><RealContractDemo key={screen+workflow.agreement.version} context={context} agreement={workflow.agreement} standalone notaryOnly={screen==='notary'} onAdvance={refreshWorkflow} onActivated={()=>openWorkflow('stages')}/></>:<p className="mut">Primero confirma el acuerdo.</p>:screen==='stages'&&workflow?.contract&&workflow.stagesAvailable?<RealStageDemo key={workflow.contract.digest} context={context} contract={workflow.contract} onAdvance={refreshWorkflow} onComplete={()=>{if(role==='Cliente')setScreen('review')}}/>:screen==='review'&&workflow?.complete&&workflow?.contract?<RealProjectReview key={workflow.contract.digest} context={context} contract={workflow.contract} providerName={role==='Cliente'?thread.peerName:undefined} stageCount={workflow.agreement?.data?.stages?.length} onSaved={refreshWorkflow} onLater={()=>{setScreen(null);refreshWorkflow()}}/>:<p className="mut">Este paso aún no está habilitado.</p>}
- </Overlay>
+ if(screen)return <ProjectFunctionScreen client={client} role={role} thread={thread} target={screen} workflow={workflow} error={workflowError} claimStage={claimStage} onClaim={stage=>{setClaimStage(stage);setScreen('claims')}} onNavigate={openWorkflow} onRefresh={refreshWorkflow} onBack={()=>{if(initialTarget){onBack();return}setScreen(null);refreshWorkflow();load(false,true)}}/>
  const combined=projection.messages.map(display)
  return <>{error&&<p className="mt-real-chat-error" role="alert">{error} <button type="button" className="chip" onClick={()=>load(false)}>Reintentar</button></p>}{coordinationError&&<p className="mt-real-chat-error" role="alert">{coordinationError} <button className="chip" onClick={refreshCoordination}>Reintentar</button></p>}<div ref={threadRoot}><ChatEditingScope key={role+':'+thread.id}><Chat p={p} job={job} actor={actor} msgs={combined} send={send} onBack={onBack} real={true} onRefresh={()=>{load(false);refreshWorkflow();refreshCoordination()}} onOlder={()=>load(true)} hasMore={hasMore} loading={busy}/></ChatEditingScope></div></>
 }
-export function RealMessages({client,role,initialRequestId,onBack,embedded=false,onThreadChange}){
+export function RealMessages({client,role,initialRequestId,initialTarget,onBack,embedded=false,onThreadChange}){
  const [threads,setThreads]=useState([]),[active,setActive]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState('')
  const [source,setSource]=useState('all')
  const first=useRef(initialRequestId),alive=useRef(true),listInFlight=useRef(false)
@@ -119,7 +108,7 @@ export function RealMessages({client,role,initialRequestId,onBack,embedded=false
  useEffect(()=>{alive.current=true;load();return()=>{alive.current=false}},[client,role])
  useEffect(()=>{if(active)return;const refresh=()=>{if(document.visibilityState!=='hidden')load(true)};const timer=setInterval(refresh,8000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}},[client,role,active])
  useEffect(()=>{onThreadChange?.(!!active);return()=>onThreadChange?.(false)},[active,onThreadChange])
- if(active)return <Thread key={active.id} client={client} role={role} thread={active} onBack={()=>{if(!embedded&&initialRequestId){onBack();return}setActive(null);load()}}/>
+ if(active)return <Thread key={active.id} client={client} role={role} thread={active} initialTarget={initialTarget} onBack={()=>{if(!embedded&&initialRequestId){onBack();return}setActive(null);load()}}/>
  // The existing authenticated endpoint reads only accepted swipe_requests.
  // Never attribute a thread to Play or Works until their own authenticated services are integrated.
  const sources=[['matches','Swipe'],['play','Play'],['works','Works']]
