@@ -18,3 +18,9 @@
 .mr-plan .mr-check>span{font-size:14px;line-height:1.5}
 
 .mt-modality-v3{min-width:0}.mt-modality-v3 .mr-amount{display:grid;gap:4px}.mt-modality-v3 .mr-amount b{font-size:19px}.mt-modality-v3 .mr-plan-head:disabled{cursor:default}.mt-modality-v3 small,.mt-modality-v3 .mr-muted{color:#14265c}.mt-modality-v3 .mr-plan.premium .mr-price{font-size:23px}.mt-modality-v3 .mr-btn{background:#c54d00}.mt-modality-v3 .mr-btn.navy{background:#14265c}.mt-modality-v3 .mr-check em{max-width:35%;white-space:normal;text-align:right}.mt-modality-v3 .mr-payment-copy p{color:#14265c}
+
+/* Approved 4 December: retain original benefit cards and restore the approved order. */
+.mt-modality-v3{--navy:#142e50;color:var(--navy)}
+.mt-approved-modality-hero,.mt-future-modality{display:flex;gap:12px;align-items:flex-start;padding:15px;border-radius:14px;background:#e9eef4;color:#142e50}.mt-approved-modality-hero>svg,.mt-future-modality>svg{flex:none}.mt-approved-modality-hero h1{font-size:21px}.mt-approved-modality-hero p,.mt-future-modality p{margin-top:7px}
+.mt-direct-payment-note,.mt-contract-service .mr-amount{background:#f1f4f8;padding:14px;border-radius:12px}.mt-contract-service p,.mt-direct-payment-note p,.mt-future-modality p{color:#50627a;line-height:1.55}.mt-modality-v3 .mr-plan h2{display:flex;align-items:center;gap:7px;color:#142e50}.mt-modality-v3 .mr-plan.selected{border-color:#142e50}.mt-modality-v3 .mr-btn.mt-basic-continue{background:#c54d00;color:#fff}.mt-modality-v3 .mr-btn.navy{background:#142e50;color:white}
+[data-matchter-theme=dark] .mt-modality-v3{color:var(--tx)}[data-matchter-theme=dark] .mt-modality-v3 .mr-card,[data-matchter-theme=dark] .mt-approved-modality-hero,[data-matchter-theme=dark] .mt-modality-v3 .mr-amount{background:var(--card);color:var(--tx);border-color:var(--line)}[data-matchter-theme=dark] .mt-modality-v3 :is(h1,h2,small,p,.mr-muted,.mr-payment-copy b){color:var(--tx)}

@@ -1,0 +1,6 @@
+// Patch the preserved generated visual shell after legacy transforms, without changing its children or footer.
+const fs=require('node:fs'),assert=require('node:assert/strict');const p='client/src/approved/visual.js';let s=fs.readFileSync(p,'utf8');
+const lines=s.split('\n');const i=lines.findIndex(l=>l.startsWith('function Overlay('));assert.ok(i>=0,'Missing generated Overlay');
+const old=lines[i];assert.ok(old.includes('right')&&old.includes('children')&&old.includes('footer')&&old.includes('return html'),'Unexpected preserved Overlay shape');
+const header='function Overlay({title,onBack,children,right,footer}){return html`<div className="ov"><div className=${"hd mt-context-header"+(/acuerdo|contrato|firma|notarial|modalidad|tarifa/i.test(title||"")?" mt-contract-header":"")}><button className="chip" aria-label="Volver" onClick=${onBack}>←</button><span className="logo">Matchter<small>${title}</small></span><${GlobalHeaderActions} nested=${true} right=${right}/></div><div className="main" style=${footer?{minHeight:0}:undefined}>${children}</div>${footer||null}</div>`}'
+lines[i]=header;s=lines.join('\n');s="import {GlobalHeaderActions} from '../features/auth/GlobalHeader.jsx';\n"+s;fs.writeFileSync(p,s);console.log('MATCHTER_APPROVED_NESTED_HEADER_ACTIONS_OK');

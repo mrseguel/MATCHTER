@@ -1,0 +1,5 @@
+# Reconciliación de interfaces aprobadas — 5 diciembre 2026
+
+Base: 7b47d94142cf0c0d6c4927e66b86293b18031cdb. El candidato anterior compiló, pero varios diseños estaban solo documentados. Este bloque modifica el código de modalidad, lectura y firma, espera de activación, selector inline, bienvenida después de confirmación de tarifa, cabecera compartida y cabeceras de overlays autenticados, más la nota de cierre Básico. No se activan cobros reales ni notificaciones sin migración. El procedimiento de empaquetado funcional debe incluir todos los archivos nuevos y ejecutar patch-global-header.cjs después de las transformaciones antiguas. Revisar diseño y pruebas antes de sustituir alias. 
+
+Pendientes fuera de este bloque: logo original si falta recurso oficial, publicación de proyecto y solicitudes, reprogramación de fechas, seguimiento y continuidad documental, centro de notificaciones con migraciones, reputación QA, ofertas y retorno de expedientes PDF/ZIP. Los diseños aprobados en el maestro no son prueba de implementación. No publicar demo ni producción.
