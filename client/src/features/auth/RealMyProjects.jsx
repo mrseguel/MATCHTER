@@ -52,7 +52,7 @@ function ProjectDocument({client,role,project,target,onBack,onUpdated}){
  screen==='payments'?<PaymentsConsultation context={context} project={project} workflow={workflow}/>:
  screen==='inspection'?<InspectionConsultation context={context} project={project} workflow={workflow}/>:
  screen==='claims'?<ClaimsConsultation project={project} available={workflow.claimsAvailable&&workflow.stagesAvailable}><StageClaimsPanel client={client} role={role} thread={thread} initialStage={claimStage} onBack={onBack}/></ClaimsConsultation>:
- screen==='review'?<ClosingConsultation context={context} project={project} workflow={workflow}>{workflow.complete&&workflow.contract&&<RealProjectReview context={context} contract={workflow.contract} providerName={project.person} onSaved={update} onLater={onBack}/>}</ClosingConsultation>:
+ screen==='review'?<ClosingConsultation context={context} project={project} workflow={workflow}>{workflow.complete&&workflow.contract&&<RealProjectReview context={context} contract={workflow.contract} providerName={project.person} stageCount={workflow.agreement?.data?.stages?.length} onSaved={update} onLater={onBack}/>}</ClosingConsultation>:
  screen==='dossier'?<><ProjectConsultationIntro title="Expediente integral de respaldo" description="Consulta los antecedentes y las opciones de acceso a tu expediente." Icon={FolderOpen} project={project.title}/><ProjectDossierPanel client={client} role={role} requestId={project.id} access={workflow.dossierAccess}/></>:
  <p className="mut">Esta sección todavía no está disponible para el estado actual del proyecto.</p>}
  </Overlay>
