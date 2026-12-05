@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 import {buildProjectPdfWithPhotos,buildProjectArchive} from './features/auth/projectDossier.js'
-const base64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG9sAAAAASUVORK5CYII='
+const base64='iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAFElEQVR4nGOUcMxjIASYCKoY9ooA7pwA19lF4i4AAAAASUVORK5CYII='
 const bytes=Buffer.from(base64,'base64')
 const digest=async b=>createHash('sha256').update(b).digest('hex')
 const getFile=async()=>({base64})
