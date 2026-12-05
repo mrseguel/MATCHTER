@@ -1,0 +1,25 @@
+name: QA01 continuity and notifications
+on:
+  push:
+    branches: [feat/qa01-stage-continuity-implementation]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qa01-continuity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npm test -w server
+      - run: node --test client/src/*.test.js client/src/features/auth/*.test.js client/src/features/auth/*.test.mjs
