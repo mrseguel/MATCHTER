@@ -1,7 +1,7 @@
 // Physical execution only. No payment or custody status is inferred from these events.
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})}
 export const DIRECT_STAGE_ACTIONS=Object.freeze(['start','progress','deliver','accept'])
-const roles={start:'provider',progress:'provider',deliver:'provider',accept:'client'}
+const roles={start:['client','provider'],progress:['provider'],deliver:['provider'],accept:['client']}
 
 export function directStageState(agreement,events=[]){
  const stages=agreement.data.stages.map(([title,date,amount,physicalPercent],i)=>{
@@ -21,7 +21,7 @@ export function directStageState(agreement,events=[]){
 // under the contract lock after checking participant and exact signed contract digest.
 export function nextDirectStageEvent({agreement,events=[],side,action,stageNo,progressPercent,now=new Date()}){
  if(!DIRECT_STAGE_ACTIONS.includes(action)||!Number.isSafeInteger(stageNo)||stageNo<1)fail(400,'Acción de seguimiento no válida')
- if(roles[action]!==side)fail(403,'Acción reservada al perfil correspondiente')
+ if(!roles[action].includes(side))fail(403,'Acción reservada al perfil correspondiente')
  if(action==='progress'&&(!Number.isFinite(progressPercent)||progressPercent<0||progressPercent>100||Math.abs(progressPercent*100-Math.round(progressPercent*100))>1e-7))fail(400,'Porcentaje de avance no válido')
  if(action!=='progress'&&progressPercent!==undefined)fail(400,'Porcentaje no corresponde a esta acción')
  const state=directStageState(agreement,events),s=state.stages[stageNo-1]

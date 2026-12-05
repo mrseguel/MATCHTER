@@ -61,7 +61,7 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  else if(complete)next=side==='client'&&!review?step('review',rateTitle(providerRole)):review?step('review',side==='client'&&review.editable?'Modificar calificación':'Calificación registrada'):step('stages','Proyecto recibido conforme')
  else if(ready&&current&&direct){
   const milestone=tracking.stages[current-1]
-  if(!milestone.startedAt)next=step('stages',side==='provider'?'Registrar inicio de etapa '+current:'Esperando inicio de etapa '+current,side!=='provider')
+  if(!milestone.startedAt)next=step('stages','Ir al inicio de la etapa '+current)
   else if(!milestone.deliveredAt)next=step('stages',side==='provider'?'Informar avance o entrega de etapa '+current:'Consultar avance de etapa '+current)
   else next=step('stages',side==='client'?'Confirmar recepción de etapa '+current:'Esperando recepción conforme de etapa '+current,side!=='client')
  }

@@ -26,7 +26,9 @@ test('two physical stages can complete in order without deposits or releases',()
 })
 test('roles, prerequisites, ordering and financial action rejection',()=>{
  const events=[]
- assert.throws(()=>make(events,'start','client'),{status:403})
+ assert.throws(()=>make(events,'start','outsider'),{status:403})
+ assert.equal(make(events,'start','client').side,'client')
+ assert.throws(()=>make(events,'start','client',2),{status:409})
  assert.throws(()=>make(events,'start','provider',2),{status:409})
  assert.throws(()=>make(events,'deliver','provider'),{status:409})
  assert.throws(()=>make(events,'fund','client'),{status:400})
@@ -52,4 +54,19 @@ test('idempotent retries do not produce duplicate milestone events',()=>{
  events.push(make(events,'accept','client'))
  assert.equal(make(events,'accept','client'),null)
  assert.equal(directStageState(agreement,events).currentStage,2)
+})
+
+test('both participants may start every eligible stage, without duplicate starts or automatic acceptance',()=>{
+ const agreement={data:{stages:Array.from({length:50},(_,i)=>['Etapa '+(i+1),'2027-01-01',1000,2])}}
+ const events=[]
+ const act=(action,side,stageNo)=>nextDirectStageEvent({agreement,events,action,side,stageNo,now})
+ for(let n=1;n<=50;n++){
+  const side=n%2?'client':'provider',other=side==='client'?'provider':'client'
+  if(n<50)assert.throws(()=>act('start',side,n+1),{status:409})
+  events.push(act('start',side,n));assert.equal(act('start',other,n),null)
+  assert.equal(directStageState(agreement,events).stages[n-1].acceptedAt,null)
+  assert.throws(()=>act('accept','client',n),{status:409})
+  events.push(act('deliver','provider',n));events.push(act('accept','client',n))
+ }
+ assert.equal(events.length,150);assert.equal(directStageState(agreement,events).complete,true)
 })

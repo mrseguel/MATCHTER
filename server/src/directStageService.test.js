@@ -20,9 +20,9 @@ function fake(){
 test('direct stage persistence records only physical events and rejects financial actions',async()=>{
  const tx=fake(),p={id:'provider'},u={id:'client'}
  await assert.rejects(recordDirectStage(tx,u,'id',a,c,'client',action('fund')),{status:400})
- await assert.rejects(recordDirectStage(tx,u,'id',a,c,'client',action('start')),{status:403})
+ await assert.rejects(recordDirectStage(tx,u,'id',a,c,'outsider',action('start')),{status:403})
  await assert.rejects(recordDirectStage(tx,p,'id',a,c,'provider',{...action('start'),digest:'b'.repeat(64)}),{status:409})
- await recordDirectStage(tx,p,'id',a,c,'provider',action('start'))
+ await recordDirectStage(tx,u,'id',a,c,'client',action('start'))
  await recordDirectStage(tx,p,'id',a,c,'provider',action('start'))
  await recordDirectStage(tx,p,'id',a,c,'provider',action('progress',50))
  await recordDirectStage(tx,p,'id',a,c,'provider',action('deliver'))
@@ -39,7 +39,9 @@ test('direct contracts require both paid fees, not deduction authorization',()=>
 test('chat and review follow physical acceptance, without protected payment events',()=>{
  const base={agreements:[a],contracts:[c],providerRole:'Maestro o contratista',side:'client'}
  let snapshot=workflowSnapshot(base)
- assert.equal(snapshot.next.title,'Esperando inicio de etapa 1')
+ assert.equal(snapshot.next.title,'Ir al inicio de la etapa 1')
+ assert.equal(snapshot.next.waiting,false)
+ assert.equal(workflowSnapshot({...base,side:'provider'}).next.title,'Ir al inicio de la etapa 1')
  const directEvents=['start','deliver','accept'].map(action=>({action,stageNo:1,at:'2026-11-26T23:00:00Z'}))
  snapshot=workflowSnapshot({...base,directEvents})
  assert.equal(snapshot.complete,true);assert.equal(snapshot.next.target,'review')
