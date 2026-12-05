@@ -1,5 +1,5 @@
 import test from 'node:test'
-import {compactDossierBenefits,compactStageDossierBenefits,dossierDownloadNotice,dossierStageChoices,matchesReservedDossier,dossierSelection,dossierDownloadAction,fullDossierBenefits} from './dossierDownloadPolicy.js'
+import {compactDossierBenefits,compactStageDossierBenefits,dossierDownloadNotice,dossierStageChoices,matchesReservedDossier,dossierSelection,dossierDownloadAction,fullDossierBenefits,dossierEntrySelection} from './dossierDownloadPolicy.js'
 const q={available:true,agreementVersion:2,contractRevision:3,full:{download:true,zipEnabled:true,edition:'provisional'},stages:[{stageNo:1,download:true,stageExportEnabled:true,zipEnabled:true,edition:'provisional',stageStatus:'not_started',progressPercent:0},{stageNo:2,download:true,stageExportEnabled:true,zipEnabled:true,edition:'definitive',progressPercent:100},{stageNo:3,download:false,stageExportEnabled:true,edition:'provisional'}]};
 const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('Expected '+JSON.stringify(b)+' got '+JSON.stringify(a))};
 test('download exists at zero progress and after reception',()=>{eq(dossierDownloadAction(q,1).label,'Descargar antecedentes de la etapa');eq(dossierDownloadAction(q,2).label,'Descargar expediente definitivo')});
@@ -18,3 +18,13 @@ test('checkout resumes only an exact sandbox reservation and never treats it as 
 
 test('stage offer repeats contents and distinguishes progressive and final access',()=>{eq(compactStageDossierBenefits.slice(0,2),compactDossierBenefits.slice(0,2));eq(compactStageDossierBenefits.length,5);eq(compactDossierBenefits.length,6);eq(compactStageDossierBenefits[4],'Acceso permanente y descargas ilimitadas.');});
 test('provisional download notice only for authorized unfinished scope and format',()=>{eq(dossierDownloadNotice(q,1).subtitle,'Etapa 1 · Etapa del proyecto');eq(dossierDownloadNotice(q,1).description.includes('fecha y hora de esta descarga'),true);eq(dossierDownloadNotice(q,1).updates.includes('al finalizar la etapa'),true);eq(dossierDownloadNotice(q,2),null);eq(dossierDownloadNotice(q,3),null);eq(dossierDownloadNotice({...q,agreementVersion:undefined},1),null);eq(dossierDownloadNotice(q,'full').updates.includes('al finalizar el proyecto'),true);eq(dossierDownloadNotice(q,1,'zip').format,'zip');eq(dossierDownloadNotice({...q,full:{download:true,zipEnabled:false,edition:'provisional'}},'full','zip'),null);});
+
+test('contextual dossier route preserves exact stage and revision; invalid contexts fail closed',()=>{
+ const base={available:true,stageCount:3,agreementVersion:2,contractRevision:3,full:{kind:'dossier',amountCLP:7990,currency:'CLP',stageCount:3},stages:[1,2,3].map(stageNo=>({kind:'stage-dossier',stageNo,amountCLP:4990,currency:'CLP',stageCount:3}))};
+ eq(dossierEntrySelection(base,2,2,3),{stage:'2',error:''});
+ eq(dossierEntrySelection(base,'full',2,3),{stage:'1',error:''});
+ eq(dossierEntrySelection(base,4,2,3).stage,'');eq(!!dossierEntrySelection(base,4,2,3).error,true);
+ eq(!!dossierEntrySelection(base,2,2,4).error,true);eq(!!dossierEntrySelection(base,2,3,3).error,true);
+ eq(!!dossierEntrySelection({...base,stages:base.stages.filter(s=>s.stageNo!==2)},2,2,3).error,true);
+ eq(dossierEntrySelection({...base,stageCount:1,full:{...base.full,stageCount:1,amountCLP:4990}},1,2,3),{stage:'',error:''});
+});
