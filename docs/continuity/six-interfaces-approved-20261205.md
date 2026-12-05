@@ -1,0 +1,3 @@
+# Seis interfaces aprobadas · 5 diciembre
+
+Aprobación completa de notificaciones (regreso compacto), detalle del proyecto (hero y métricas), seguimiento (encabezados blancos, numeración navy, recepción verde), chat (CTA naranja blanco preservado, documentación en filas), contrato (módulos gris azulado, lector desplazable, botones compactos, cláusulas intactas) y calificación (celebración con estrellas/confeti, CTA navy blanco centrado, sin regreso redundante cuando ya existe calificación). Compartir componentes y conservar controles, datos, permisos y documentos existentes. No activar cobros ni cambiar producción. Validar compilación y dominio oficial.

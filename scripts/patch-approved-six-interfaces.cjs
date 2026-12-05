@@ -1,0 +1,8 @@
+// Apply only to generated archive components after legacy transformations; do not replace clauses or callbacks.
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const wp='client/src/features/lifecycle/Workflow.jsx';let w=fs.readFileSync(wp,'utf8');
+let count=0;w=w.replace(/<div className="wf-documents">([\s\S]*?)<\/div>/g,(all,body)=>{if(!body.includes('>{title}</button>'))return all;count++;return '<div className="wf-documents">'+body.replace('className="btn out"','className="btn out mt-doc-link"').replace('>{title}</button>','><DocumentLinkIcon target={target}/><span>{title}</span><ChevronRight size={15}/></button>')+'</div>'});
+assert.ok(count>0,'Missing generated chat documentation links');w="import {DocumentLinkIcon} from '../auth/DocumentLinkIcon.jsx';\n"+w;fs.writeFileSync(wp,w);
+const cp='client/src/features/contracts/ContractFormal.jsx';let c=fs.readFileSync(cp,'utf8');const start=c.indexOf('export function ContractDocument('),end=c.indexOf('export function ',start+1);assert.ok(start>=0,'Missing ContractDocument');const stop=end<0?c.length:end;let body=c.slice(start,stop);const open='<div className="card ct-document">',actions='<div className="ct-actions">';assert.equal(body.split(open).length,2,'Contract reader opening');assert.equal(body.split(actions).length,2,'Contract reader actions');
+body=body.replace(open,open+'<div className="mt-contract-document-label">Documento contractual</div><div className="mt-contract-scroll" tabIndex={0} aria-label="Texto contractual desplazable">').replace(actions,'</div><div className="mt-contract-scrollhint">↕ Desliza para consultar el documento</div>'+actions);
+fs.writeFileSync(cp,c.slice(0,start)+body+c.slice(stop));console.log('MATCHTER_SHARED_CONTRACT_READER_AND_CHAT_LINKS_OK');

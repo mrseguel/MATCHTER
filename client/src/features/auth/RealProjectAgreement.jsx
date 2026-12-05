@@ -1,3 +1,4 @@
+import {DocumentLinkIcon} from './DocumentLinkIcon.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {messagesRequest} from './messagesApi.js'
 import {CheckCircle2,FileCheck,FolderOpen,CalendarDays,CalendarCheck,Layers,Wallet,ClipboardList,Handshake,UserRound,Clock3,ChevronDown,ArrowRight} from 'lucide-react'
@@ -32,7 +33,7 @@ export function AgreementNext({workflow,onNavigate,documents=[]}){
  {next?.target&&next.target!=='agreement'&&!next.waiting&&<button type="button" className="btn mt-ag-primary" onClick={()=>onNavigate(next.target)}>{next.title}<ArrowRight size={17}/></button>}
  {workTotal&&<small className="mt-ag-payment-note">Tu proyecto tiene una sola etapa. Este pago de prueba corresponde al monto total de los trabajos, no a la tarifa contractual.</small>}
  {contractFee&&<small className="mt-ag-payment-note">La tarifa corresponde a la gestión contractual. El seguimiento y respaldo son gratuitos. Beta: no se realizan cobros reales.</small>}
- <details className="mt-ag-docs"><summary><FolderOpen size={19}/><b>Revisar documentación y avances</b><ChevronDown size={17}/></summary><div className="mt-ag-doc-buttons">{documents.filter(d=>d[2]&&d[0]!=='agreement').map(([target,title])=><button key={target} type="button" className="btn out" onClick={()=>onNavigate(target)}>{title}</button>)}</div></details></section>
+ <details className="mt-ag-docs"><summary><FolderOpen size={19}/><b>Revisar documentación y avances</b><ChevronDown size={17}/></summary><div className="mt-ag-doc-buttons">{documents.filter(d=>d[2]&&d[0]!=='agreement').map(([target,title])=><button key={target} type="button" className="btn out mt-doc-link" onClick={()=>onNavigate(target)}><DocumentLinkIcon target={target}/><span>{title}</span><ChevronDown className="mt-doc-chevron" size={15}/></button>)}</div></details></section>
 }
 export function RealProjectAgreement({context,project,onAdvance,standalone=false,footer=null}){
  const {client,role,requestId}=context

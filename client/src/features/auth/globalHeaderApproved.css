@@ -11,3 +11,8 @@
 [data-matchter-theme=dark] #root .mt-context-header.mt-contract-header>.logo{color:#dce8f5!important}
 [data-matchter-theme=dark] #root .mt-context-header.mt-contract-header>.logo small{color:#90b4d7!important}
 @media(max-width:365px){#root :is(.mt-shared-header,.mt-context-header) .mt-global-header-actions>button.mn-gear,.mt-global-dialog .mt-context-header .mt-global-header-actions>button.mn-gear{width:27px!important;min-width:27px!important;flex-basis:27px!important}}
+
+/* Shared compact back control: never stretch to the left grid track. */
+#root .mt-context-header>button[aria-label="Volver"],#root .mt-shared-header button.mt-header-back,.mt-global-dialog .mt-context-header>button[aria-label="Volver"]{display:grid!important;place-items:center!important;justify-self:start!important;align-self:center!important;width:33px!important;min-width:33px!important;max-width:33px!important;height:33px!important;min-height:33px!important;max-height:33px!important;flex:0 0 33px!important;padding:0!important;margin:0!important;background:var(--card,#fff)!important;color:var(--tx,#142e50)!important;border:1px solid #cbd7e4!important;border-radius:9px!important;box-shadow:none!important;line-height:1!important}
+#root .mt-context-header>button[aria-label="Volver"] svg,.mt-global-dialog .mt-context-header>button[aria-label="Volver"] svg{width:16px!important;height:16px!important}
+#root .mt-context-header>button[aria-label="Volver"]:focus-visible,.mt-global-dialog .mt-context-header>button[aria-label="Volver"]:focus-visible{outline:2px solid #4979ac!important;outline-offset:2px}
