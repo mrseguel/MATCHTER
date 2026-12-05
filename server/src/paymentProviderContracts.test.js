@@ -34,3 +34,20 @@ test('Mercado Pago rejects live and mismatched responses; only confirmed test ca
  for(const change of [{payment_type_id:'account_money'},{transaction_amount_refunded:1},{status:'refunded'}])assert.equal(verify({...mresult,...change}).status,'review')
  assert.equal(verify({...mresult,status:'rejected'}).status,'declined')
 })
+
+test('CLP 7990 integral dossier sandbox checkout preserves purpose and validates payment without granting access',()=>{
+ const order={...mp,reference:'qa-dossier-3-stages',purpose:'dossier',amountCLP:7990};
+ const spec=buildCheckoutRequest(order,'https://qa.example.invalid');
+ assert.deepEqual(spec.body.items,[{id:'matchter-dossier-test',title:'MATCHTER - expediente integral de prueba',quantity:1,currency_id:'CLP',unit_price:7990}]);
+ const pref=readCheckoutResponse(order,{id:'qa-dossier-pref',collector_id:9876,external_reference:order.reference,sandbox_init_point:'https://sandbox.mercadopago.cl/checkout/pay'});
+ const payment={...mresult,external_reference:order.reference,transaction_amount:7990};
+ const verify=b=>verifyProviderPayment(order,pref.checkoutId,b,{paymentId:mid});
+ assert.equal(verify(payment).status,'verified_test');
+ assert.equal(verify(payment).realPayment,false);
+ assert.equal(verify({...payment,status:'pending',status_detail:'pending'}).status,'pending');
+ assert.equal(verify({...payment,status:'rejected'}).status,'declined');
+ assert.throws(()=>verify({...payment,transaction_amount:4990}));
+ assert.throws(()=>verify({...payment,external_reference:'another-order'}));
+ assert.throws(()=>verify({...payment,live_mode:true}));
+ assert.equal(verify({...payment,transaction_amount_refunded:7990}).status,'review');
+})
