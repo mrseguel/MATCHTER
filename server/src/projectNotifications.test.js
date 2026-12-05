@@ -16,3 +16,5 @@ test('read receipts can only mark visible notifications for active profile',asyn
  await markProjectNotifications(db,{id:'a'},[row.id,row.id]);
  assert.deepEqual(calls.find(([s])=>s.startsWith('INSERT'))[1],['a',[row.id]]);
 });
+
+test('stage notices are based on persisted events from the other participant',()=>{assert.match(projectNotificationSql,/e.actor_profile_id<>\$1/);assert.match(projectNotificationSql,/project_stage_progress_entries/);const n=notificationView({...row,kind:'stage-deliver'});assert.equal(n.title,'Entrega notificada');assert.match(n.body,/Etapa 2/);assert.equal(n.target,'chat')});
