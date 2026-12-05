@@ -15,7 +15,7 @@ import {readCoordination,changeCoordination,coordinationContext,coordinationView
 import {readReviewDemo,changeReviewDemo} from './projectReviewDemo.js'
 import {readWorkflow} from './projectWorkflow.js'
 import {listStageClaims,submitStageClaim} from './stageClaimsService.js'
-import {readStageDemo,changeStageDemo} from './projectStageDemo.js'
+import {readStageDemo,changeStageDemo,refreshDueProjectContinuity} from './projectStageDemo.js'
 import {readContractDemo,changeContractDemo} from './projectContractDemo.js'
 import {readProjectAgreement,changeProjectAgreement} from './projectAgreement.js'
 import {AuthError,PROFILE_ROLES} from './identityAccounts.js'
@@ -74,7 +74,7 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   return rid
  }
  return Object.freeze({
-  async projectNotifications(header,query){if(!projectNotificationsEnabled())throw new AuthError(404,'Notificaciones aún no disponibles');return listProjectNotifications(db,await actor(header,query.role))},
+  async projectNotifications(header,query){if(!projectNotificationsEnabled())throw new AuthError(404,'Notificaciones aún no disponibles');const a=await actor(header,query.role);await refreshDueProjectContinuity(db,a,{t11GuardsEnabled});return listProjectNotifications(db,a)},
   async readProjectNotifications(header,body){if(!projectNotificationsEnabled())throw new AuthError(404,'Notificaciones aún no disponibles');return markProjectNotifications(db,await actor(header,body?.role),body?.ids)},
   async myProjects(header,query){if(!myProjectsEnabled)throw new AuthError(404,'Mis proyectos aún no disponible');const a=await actor(header,query.role);return readMyProjects(db,a,query,{dossierEnabled,zipEnabled,modalityV3Enabled})},
   async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId)},

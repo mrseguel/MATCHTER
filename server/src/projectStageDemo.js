@@ -91,3 +91,31 @@ export async function changeStageDemo(db,actor,id,b,{t11GuardsEnabled=false}={})
   await tx.query('COMMIT');return state(agreement,current,rows)
  }catch(e){try{await tx.query('ROLLBACK')}catch{}throw e}finally{tx.release()}
 }
+
+ // Materialize expired notices when either participant consults their notification inbox.
+ // Same contract lock and controversy guard as stage writes; no payment or acceptance event.
+ export async function refreshDueProjectContinuity(db,actor,{t11GuardsEnabled=false}={}){
+  if(!t11GuardsEnabled||process.env.MATCHTER_DOCUMENTARY_CONTINUITY_QA_ENABLED!=='true'||process.env.MATCHTER_T11_QA_GUARDS!=='true')return;
+  const candidates=(await db.query(`SELECT DISTINCT n.request_id AS id FROM matchter.project_continuity_notices n
+   JOIN matchter.swipe_requests r ON r.id=n.request_id
+   WHERE r.status='accepted' AND $1 IN(r.sender_profile_id,r.recipient_profile_id)
+   AND n.notified_at<=clock_timestamp()-interval '72 hours'
+   AND NOT EXISTS(SELECT 1 FROM matchter.project_continuity_responses e WHERE e.notice_id=n.id)
+   AND NOT EXISTS(SELECT 1 FROM matchter.project_documentary_closures c WHERE c.request_id=n.request_id AND c.agreement_version=n.agreement_version AND c.contract_revision=n.contract_revision AND c.stage_no=n.stage_no)
+   AND NOT EXISTS(SELECT 1 FROM matchter.t11_project_pauses p WHERE p.request_id=n.request_id AND (p.ended_at IS NULL OR p.disposition='closed_by_controversy' OR p.ended_at>=n.notified_at))
+   AND NOT EXISTS(SELECT 1 FROM matchter.project_direct_stage_events e WHERE e.request_id=n.request_id AND e.agreement_version=n.agreement_version AND e.contract_revision=n.contract_revision AND e.stage_no=n.stage_no AND e.action='accept')
+   ORDER BY id LIMIT 20`,[actor.id])).rows;
+  for(const {id} of candidates){
+   const tx=await db.connect();
+   try{
+    await tx.query('BEGIN');
+    await guardT11Write(tx,actor,id,true,{tracking:true});
+    const {agreement,current}=await readyContext(tx,actor,id,true);
+    if(continuityEnabled(current)){
+     const events=await readDirectStageEvents(tx,id,agreement,current);
+     await persistDueContinuity(tx,id,agreement,current,directStageView(agreement,current,events));
+    }
+    await tx.query('COMMIT');
+   }catch(e){try{await tx.query('ROLLBACK')}catch{}if(![404,409].includes(e.status))throw e}finally{tx.release()}
+  }
+ }
