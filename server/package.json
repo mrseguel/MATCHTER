@@ -7,7 +7,7 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "test": "node --test src/*.test.js",
-    "test:beta": "node --test src/walletHistory.test.js src/dossierCatalog.test.js src/betaOrdersRegression.test.js src/unifiedSandboxFees.test.js src/dossierSandboxCheckout.test.js src/sandboxProviderTransport.test.js && node --input-type=module -e \"await import('./src/app.js'); console.log('MATCHTER_API_IMPORT_OK')\""
+    "test:beta": "node --test src/walletHistory.test.js src/dossierCatalog.test.js src/betaOrdersRegression.test.js src/unifiedSandboxFees.test.js src/dossierSandboxCheckout.test.js src/sandboxProviderTransport.test.js && node --input-type=module -e \"await import('./src/app.js'); console.log('MATCHTER_API_IMPORT_OK')\" && node scripts/create-dossier-mp-qa.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
