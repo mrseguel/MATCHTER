@@ -1,7 +1,7 @@
 name: QA01 continuity and notifications
 on:
   push:
-    branches: [feat/qa01-stage-continuity-implementation]
+    branches: [feat/qa01-stage-continuity-implementation, feat/qa01-dossier-photo-export]
   workflow_dispatch:
 permissions:
   contents: read
