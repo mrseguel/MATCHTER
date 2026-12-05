@@ -1,3 +1,4 @@
+import {readQaReputations} from './qaReputation.js'
 import {projectNotificationsEnabled,listProjectNotifications,markProjectNotifications} from './projectNotifications.js'
 import {guardT11Write,withT11GuardedWrite} from './t11WriteGuards.js'
 import {reserveDossierTestOrder,cancelDossierTestOrder,listDossierTestOrders,selectDossierTestMethod} from './dossierTestOrders.js'
@@ -74,6 +75,7 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   return rid
  }
  return Object.freeze({
+  async qaReputation(header,query){const a=await actor(header,query.role);const result=await readQaReputations(db,a,[a.id]);return {reputation:result.get(a.id)||null}},
   async projectNotifications(header,query){if(!projectNotificationsEnabled())throw new AuthError(404,'Notificaciones aún no disponibles');const a=await actor(header,query.role);await refreshDueProjectContinuity(db,a,{t11GuardsEnabled});return listProjectNotifications(db,a)},
   async readProjectNotifications(header,body){if(!projectNotificationsEnabled())throw new AuthError(404,'Notificaciones aún no disponibles');return markProjectNotifications(db,await actor(header,body?.role),body?.ids)},
   async myProjects(header,query){if(!myProjectsEnabled)throw new AuthError(404,'Mis proyectos aún no disponible');const a=await actor(header,query.role);return readMyProjects(db,a,query,{dossierEnabled,zipEnabled,modalityV3Enabled})},

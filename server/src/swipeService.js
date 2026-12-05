@@ -1,3 +1,4 @@
+import {attachQaReputations} from './qaReputation.js'
 import {createHash} from 'node:crypto'
 import {AuthError,PROFILE_ROLES} from './identityAccounts.js'
 import {validateDetails} from './profileDetails.js'
@@ -101,7 +102,7 @@ export function createSwipeService({db,verifyIdentity}){
    if(!['','available','available_limited'].includes(availability))throw new AuthError(400,'Filtro de disponibilidad no válido')
    if(kind&&!isProvider(kind))throw new AuthError(400,'Categoría no válida')
    const rows=(await db.query('SELECT '+cardColumns+',COALESCE(f.saved,false) AS saved FROM matchter.swipe_cards c JOIN matchter.account_profiles p ON p.id=c.profile_id LEFT JOIN matchter.provider_availability av ON av.profile_id=c.profile_id LEFT JOIN matchter.provider_coverage cv ON cv.profile_id=c.profile_id LEFT JOIN matchter.swipe_favorites f ON f.target_profile_id=c.profile_id AND f.owner_profile_id=$1 WHERE c.published=true AND p.account_id<>$2 AND p.role<>\'Cliente\' AND ($3=\'\' OR strpos(lower(c.specialty||\' \'||c.display_name),lower($3))>0) AND ($4=\'\' OR c.city=$4) AND ($5=\'\' OR p.role=$5) AND ($6=\'\' OR av.status=\'available\' OR ($6=\'available_limited\' AND av.status=\'limited\')) AND ($7=\'\' OR translate(lower(c.specialty),\'áéíóúüñ\',\'aeiouun\') ~ $7) AND ($8=\'\' OR c.work_mode=$8) ORDER BY c.updated_at DESC,c.profile_id LIMIT 100',[a.id,a.accountId,search,city,kind,availability,specialtyPattern,workMode])).rows
-   return {cards:rows}
+   return {cards:await attachQaReputations(db,a,rows)}
   },
   async availability(header,role){const a=await actor(header,role);if(!isProvider(a.role))throw new AuthError(403,'Solo proveedores')
    const row=(await db.query('SELECT status FROM matchter.provider_availability WHERE profile_id=$1',[a.id])).rows[0]
@@ -143,7 +144,7 @@ export function createSwipeService({db,verifyIdentity}){
   },
   async favorites(header,role){const a=await actor(header,role);customer(a)
    const rows=(await db.query('SELECT '+cardColumns+',true AS saved FROM matchter.swipe_favorites f JOIN matchter.swipe_cards c ON c.profile_id=f.target_profile_id JOIN matchter.account_profiles p ON p.id=c.profile_id LEFT JOIN matchter.provider_availability av ON av.profile_id=c.profile_id LEFT JOIN matchter.provider_coverage cv ON cv.profile_id=c.profile_id WHERE f.owner_profile_id=$1 AND f.saved=true AND c.published=true AND p.account_id<>$2 ORDER BY c.display_name LIMIT 100',[a.id,a.accountId])).rows
-   return {cards:rows}
+   return {cards:await attachQaReputations(db,a,rows)}
   },
   async invite(header,body){shape(body,['role','targetId','details']);const a=await actor(header,body.role);customer(a);const t=await target(a,body.targetId),{d,dedupe}=validateInvitation(body.details)
    const r=(await db.query('INSERT INTO matchter.swipe_requests(sender_profile_id,recipient_profile_id,dedupe_key,details) SELECT $1,c.profile_id,$3,$4::jsonb FROM matchter.swipe_cards c JOIN matchter.account_profiles p ON p.id=c.profile_id WHERE c.profile_id=$2 AND c.published=true AND p.account_id<>$5 AND p.role<>\'Cliente\' ON CONFLICT(sender_profile_id,recipient_profile_id,dedupe_key) DO NOTHING RETURNING id,status',[a.id,t,dedupe,JSON.stringify(d),a.accountId])).rows[0]

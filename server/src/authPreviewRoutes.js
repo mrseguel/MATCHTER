@@ -157,6 +157,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.post('/messages/project-notifications/read',handle((s,r)=>s.messages.readProjectNotifications(r.get('authorization'),r.body)))
   router.get('/messages/stages',handle((s,r)=>s.messages.stages(r.get('authorization'),r.query)))
   router.post('/messages/stages',handle((s,r)=>s.messages.changeStage(r.get('authorization'),r.body)))
+  router.get('/messages/qa-reputation',handle((s,r)=>s.messages.qaReputation(r.get('authorization'),r.query)))
   router.get('/messages/review',handle((s,r)=>s.messages.review(r.get('authorization'),r.query)))
   router.post('/messages/review',handle((s,r)=>s.messages.changeReview(r.get('authorization'),r.body)))
   router.get('/messages/workflow',handle((s,r)=>s.messages.workflow(r.get('authorization'),r.query)))
