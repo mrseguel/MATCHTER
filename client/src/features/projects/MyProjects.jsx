@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import {FolderOpen,Folder,ShieldCheck,FileText,CalendarDays,ClipboardCheck,Wallet,Scale,HardHat,MessagesSquare,CheckCircle,Clock,ChevronRight,ChevronDown,ArrowLeft,Download,Lock,Circle,Files,MessageCircle} from 'lucide-react'
 import {demoProjectSummary} from './myProjectsModel.js'
-import {SwipeNavIcon} from '../settings/SwipeNavIcon.jsx'
+import {SwipePublicationCard} from './SwipePublicationCard.jsx'
 import {projectDashboard} from './projectDashboard.mjs'
 import {ProjectProgressRings} from '../auth/DualStageProgress.jsx'
 import './myProjects.css'
@@ -58,13 +58,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  {publicationLoading&&<small role="status">Consultando tus publicaciones…</small>}
  <div className="mp-filter" role="group" aria-label="Filtrar proyectos">{filters.map(v=><button key={v} type="button" aria-pressed={filter===v} className={filter===v?'active':''} onClick={()=>setFilter(v)}>{v==='Finalizado'?'Finalizados':v}</button>)}</div>
  {real&&error&&<div role="alert"><p>{error}</p><button className="btn out" onClick={onRetry}>Reintentar</button></div>}{real&&busy&&<p role="status" className="mut">Cargando proyectos…</p>}{!list.length&&!busy&&!error&&!publicationLoading&&!publicationError&&<div className="card"><p className="mut">No hay proyectos cargados en esta categoría.</p></div>}
- {list.map(({kind,project:x,key})=>kind==='swipe'?<article key={key} className="mp-card mp-swipe-project">
- <div className="mp-row"><Folder size={24} color="var(--o,#f58220)"/>{filter==='Todos'&&<span className="mp-swipe-lockup"><SwipeNavIcon size={26}/><b>Swipe</b></span>}</div>
- <div><h3>{x.details.projectTitle}</h3><small>{x.details.location}{x.details.area?' · '+x.details.area:''}</small></div>
- <div className="mp-row"><span className="mp-swipe-status">{x.published?'Proyecto activo en Swipe':'Retirado de Swipe'}</span><b>{clp(x.details.budget)}</b></div>
- <button type="button" className="mp-primary mp-primary-swipe" onClick={()=>onPublicationOpen(x.id,'view')}>Ver proyecto <ChevronRight size={17}/></button>
- {x.published&&<><div className="mp-actions"><button type="button" disabled={publicationBusy} onClick={()=>onPublicationOpen(x.id,'edit')}>Modificar proyecto</button><button type="button" disabled={publicationBusy} onClick={()=>onPublicationUse(x.id)}>Explorar en Swipe</button></div><button type="button" className="mp-withdraw" disabled={publicationBusy} onClick={()=>{if(window.confirm('¿Retirar este proyecto de Swipe? Dejará de aparecer como activo.'))onPublicationClose(x.id)}}>Retirar de Swipe</button></>}
- </article>:<article key={key} className="mp-card">
+ {list.map(({kind,project:x,key})=>kind==='swipe'?<SwipePublicationCard key={key} publication={x} busy={publicationBusy} showSwipeLabel={filter==='Todos'} onOpen={onPublicationOpen} onUse={onPublicationUse} onClose={onPublicationClose}/>:<article key={key} className="mp-card">
  <div className="mp-row"><Folder size={24} color={premiumDisplay(x)?'#e88821':'var(--mp-navy-ink)'}/><Plan p={x}/></div>
  <div><h3>{x.title}</h3><small>{peer}: {x.person}</small><small>{date(x.date)}</small></div>
  <div className="mp-row"><State p={x}/><b>{clp(x.amount)}</b></div><Progress p={x}/>

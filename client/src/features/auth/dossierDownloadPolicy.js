@@ -38,3 +38,13 @@ export function dossierDownloadNotice(offers,selection='full',format='pdf'){
  const full=selection==='full',item=full?offers.full:offers.stages.find(s=>s.stageNo===selection),pending=!full&&item.stageStatus==='not_started';
  return {subtitle:full?'Proyecto completo':('Etapa '+selection+' · '+(item.title||'Etapa del proyecto')),description:full?'Tu proyecto aún no ha finalizado. Tu expediente incluirá los antecedentes y avances registrados hasta la fecha y hora de esta descarga.':pending?'Esta etapa aún no registra inicio. Tu expediente incluirá los antecedentes pactados y registrados hasta la fecha y hora de esta descarga.':'Esta etapa aún se encuentra en ejecución. Tu expediente incluirá los antecedentes y avances registrados hasta la fecha y hora de esta descarga.',updates:full?'Podrás volver a descargarlo cuando quieras y obtener su versión definitiva al finalizar el proyecto.':'Podrás volver a descargarlo cuando quieras y obtener su versión definitiva al finalizar la etapa.',format};
 }
+
+ // Contextual links must never silently redirect to another stage or contract revision.
+export function dossierEntrySelection(offers,selection='full',agreementVersion,contractRevision){
+ if(offers?.available!==true)return {stage:'',error:''};
+ if((agreementVersion!==undefined&&offers.agreementVersion!==agreementVersion)||(contractRevision!==undefined&&offers.contractRevision!==contractRevision))return {stage:'',error:'La revisión contractual cambió. Vuelve al proyecto y abre nuevamente el expediente.'};
+ const choices=dossierStageChoices(offers);
+ if(selection==='full'||offers.stageCount===1&&String(selection)==='1')return {stage:choices[0]?.selection||'',error:''};
+ const selected=choices.find(x=>x.selection===String(selection));
+ return selected?{stage:selected.selection,error:''}:{stage:'',error:'La etapa solicitada no está disponible en esta revisión. Vuelve al proyecto y consulta sus antecedentes.'};
+}

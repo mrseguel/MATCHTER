@@ -8,9 +8,9 @@ import {messagesRequest} from './messagesApi.js'
 import {Thread} from './RealMessages.jsx'
 import {ProjectFunctionScreen} from './ProjectFunctionScreen.jsx'
 import {projectScreen} from './projectScreenModel.mjs'
-import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
+import {DossierEntryCard} from './ProjectDossierScreen.jsx'
 import './realMyProjects.css'
-import {ProjectsIntro,PublicProjectForm,ProjectSummary,projectCard,useMySwipePublications} from './PublicSwipeProjects.jsx'
+import {ProjectsIntro,OwnedPublicationScreen,useMySwipePublications} from './PublicSwipeProjects.jsx'
 
 const threadOf=p=>({id:p.id,project:p.title,peerName:p.person,peerRole:p.peerRole})
 function ProjectDocument({client,role,project,target,onBack,onUpdated}){
@@ -51,12 +51,8 @@ export function RealMyProjects({client,role,onPublic,onHeaderChange}){
  publicProjects={role==='Cliente'?publicItems:null} publicationActiveId={publications.data?.selectedProjectId} publicationLoading={publications.loading} publicationError={role==='Cliente'?publications.error:''} onPublicationRetry={publications.retry} publicationBusy={publications.busy}
  onPublicationOpen={(id,mode)=>setPublicationScreen({id,mode})} onPublicationUse={publications.use} onPublicationClose={publications.close}
  onOpen={v=>setDocument({project:v.project,target:v.t})}
- renderStageDownloads={p=><ProjectStageDownloads key={p.id} client={client} role={role} requestId={p.id} enabled={p.formal&&p.documentAccessAvailable}/>} renderDossier={p=><ProjectDossierPanel key={p.id} compact client={client} role={role} requestId={p.id} access={{download:p.canDossier===true,zipEnabled:p.canZip===true}}/>}/>
- {role==='Cliente'&&publicationScreen&&<Overlay title={publicationScreen.mode==='create'?'Agregar proyecto':publicationScreen.mode==='edit'?'Modificar mi proyecto':'Detalle del proyecto'} onBack={()=>setPublicationScreen(null)}>
- <section className="mp-public-detail">
- {publications.error&&<p role="alert">{publications.error}</p>}
- {publicationScreen.mode==='create'||publicationScreen.mode==='edit'&&currentPublication?<PublicProjectForm key={publicationScreen.mode+':'+(currentPublication?.id||'new')} client={client} role={role} project={publicationScreen.mode==='edit'?currentPublication:null} busy={publications.busy} onBack={()=>setPublicationScreen(null)} onSubmit={async values=>{const ok=publicationScreen.mode==='edit'?await publications.edit(currentPublication.id,values):await publications.create(values);if(ok)setPublicationScreen(null)}}/>:currentPublication?<><ProjectSummary client={client} role={role} project={projectCard(currentPublication).project}/>{currentPublication.published&&<button type="button" className="sw-project-navy mt-detail-edit" onClick={()=>setPublicationScreen({id:currentPublication.id,mode:'edit'})}><Pencil size={17}/> Modificar mi proyecto</button>}</>:<p>Proyecto no disponible.</p>}
- </section></Overlay>}
+ renderStageDownloads={p=><ProjectStageDownloads key={p.id} client={client} role={role} requestId={p.id} enabled={p.formal&&p.documentAccessAvailable}/>} renderDossier={p=><DossierEntryCard key={p.id} onOpen={()=>setDocument({project:p,target:'dossier'})}/>}/>
+ {role==='Cliente'&&publicationScreen&&<OwnedPublicationScreen key={publicationScreen.id||'new'} client={client} role={role} mode={publicationScreen.mode} publication={currentPublication} busy={publications.busy} error={publications.error} onBack={()=>setPublicationScreen(null)} onEdit={id=>setPublicationScreen({id,mode:'edit'})} onSubmit={async values=>{const ok=publicationScreen.mode==='edit'&&currentPublication?await publications.edit(currentPublication.id,values):publicationScreen.mode==='create'?await publications.create(values):false;if(ok)setPublicationScreen(null)}}/>}
  {document&&<ProjectDocument key={document.project.id+':'+document.target} client={client} role={role} project={document.project} target={document.target} onUpdated={refresh} onBack={()=>{setDocument(null);refresh()}}/>}
  </div>
 }

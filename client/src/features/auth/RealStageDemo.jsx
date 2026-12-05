@@ -2,7 +2,7 @@ import {useDossierAccess,DossierDownloadButtons} from './DossierPermanentAccess.
 import {StageEvidencePanel} from './StageEvidencePanel.jsx'
 import {StageMessageEntry} from './StageMessageEntry.jsx'
 import {DossierCompletionOffer} from './DossierOfferCards.jsx'
-import {ProjectDossierPanel} from './ProjectDossierPanel.jsx'
+import {ProjectDossierScreen} from './ProjectDossierScreen.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {CheckCircle2,Lock,Clock3} from 'lucide-react'
 import {messagesRequest} from './messagesApi.js'
@@ -36,7 +36,7 @@ function ExecutionProgress({stages}){
  <text x="9" y="9" dy=".35em" textAnchor="middle" fontSize="9" fontWeight="700" fill={started>0?ring:gray}>{started}</text>
  </svg>}<span>{label}</span></div>
 }
-export function RealStageDemo({context,contract,onAdvance,onComplete}){
+export function RealStageDemo({context,contract,onAdvance,onComplete,projectTitle,onOpenDossier}){
  const {client,role,requestId}=context,side=role==='Cliente'?'client':'provider'
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[accepted,setAccepted]=useState(false)
  const [celebration,setCelebration]=useState(null),[offers,setOffers]=useState(null),[offerError,setOfferError]=useState(''),[offerBusy,setOfferBusy]=useState(false),[showDossier,setShowDossier]=useState(null)
@@ -70,6 +70,7 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
   }catch(e){if(alive.current)setError(e.message);return false}finally{saving.current=false;if(alive.current)setBusy(false)}
  }
  const s=state?.stages.find(x=>x.stageNo===state.currentStage)
+ if(showDossier)return <ProjectDossierScreen client={client} role={role} requestId={requestId} project={projectTitle||contract.terms?.projectTitle||contract.terms?.title} selection={showDossier.selection} agreementVersion={showDossier.agreementVersion} contractRevision={showDossier.contractRevision} onBack={()=>{setShowDossier(null);access.refresh()}}/>
  return <section className="card wf-execution" aria-label="Seguimiento del proyecto"><div className="row sp"><h3>Seguimiento del proyecto</h3></div>
  {access.error&&<small role="alert">{access.error}</small>}
  {state&&state.paymentMode!=='direct'&&<p className="mut"><b>MATCHTER Premium · ejemplo anterior.</b> Simulación histórica de pago protegido. No existe custodia ni transferencia de fondos reales. Premium aún no está disponible para contratación.</p>}
@@ -87,7 +88,6 @@ export function RealStageDemo({context,contract,onAdvance,onComplete}){
  {state&&!state.dualProgress&&context.stageEvidenceAvailable&&<StageEvidencePanel key={state.digest} context={context} state={state}/>}
  {state&&context.stageMessagesAvailable&&<StageMessageEntry key={state.digest} context={context} state={state} onSaved={onAdvance}/>}
  {state&&context.onClaim&&<div style={{marginTop:12}}><button type="button" className="btn out" onClick={()=>context.onClaim(state.currentStage)}> {state.complete?'Consultar reclamos':'Presentar un reclamo'}</button></div>}
- {celebration&&<DossierCompletionOffer {...celebration} offer={celebration.finished?offers?.full:offers?.stages?.find(t=>t.stageNo===celebration.stageNo)} full={offers?.full} premium={offers?.premium===true} loading={offerBusy} error={offerError} onClose={dismissOffer} onObtain={o=>{setCelebration(null);setShowDossier(o.kind==='stage-dossier'?o.stageNo:'full')}}/>}
- {showDossier!==null&&<><ProjectDossierPanel client={client} role={role} requestId={requestId} initialSelection={showDossier} access={offers?.full}/><button className="btn out" onClick={()=>{setShowDossier(null);access.refresh();if(state?.complete)onComplete?.()}}>Continuar</button></>}
+ {celebration&&<DossierCompletionOffer {...celebration} offer={celebration.finished?offers?.full:offers?.stages?.find(t=>t.stageNo===celebration.stageNo)} full={offers?.full} premium={offers?.premium===true} loading={offerBusy} error={offerError} onClose={dismissOffer} onObtain={o=>{if(!offers||!state||offers.agreementVersion!==state.agreementVersion||offers.contractRevision!==state.contractRevision)return;const entry={selection:o.kind==='stage-dossier'?o.stageNo:'full',agreementVersion:state.agreementVersion,contractRevision:state.contractRevision};setCelebration(null);if(onOpenDossier)onOpenDossier(entry);else setShowDossier(entry)}}/>}
  {error&&<p className="wf-error" role="alert">{error}</p>}</section>
 }
