@@ -22,10 +22,13 @@ export function projectContinuity(rows,stages,now){
 }
 export async function readContinuity(db,id,a,c,stages){
  const args=scope(id,a,c);
+ const legacy=(await db.query("SELECT to_regclass('matchter.stage_claims') IS NOT NULL AS present")).rows[0];
+ if(typeof legacy?.present!=='boolean')fail(503,'No se pudo verificar reclamos');
+ const legacyCheck=legacy.present?' OR EXISTS(SELECT 1 FROM matchter.stage_claims p WHERE p.request_id=n.request_id)':'';
  const rows=(await db.query(`SELECT n.id,n.stage_no AS "stageNo",n.requested_by AS "requestedBy",n.notified_at AS "notifiedAt",
  r.side AS "responseSide",r.action AS "responseAction",r.recorded_at AS "responseAt",
  EXISTS(SELECT 1 FROM matchter.t11_project_pauses p WHERE p.request_id=n.request_id AND (p.ended_at IS NULL OR p.disposition='closed_by_controversy' OR p.ended_at>=n.notified_at))
- OR EXISTS(SELECT 1 FROM matchter.stage_claims p WHERE p.request_id=n.request_id) AS disputed
+ ${legacyCheck} AS disputed
  FROM matchter.project_continuity_notices n LEFT JOIN matchter.project_continuity_responses r ON r.notice_id=n.id
  WHERE n.request_id=$1 AND n.agreement_version=$2 AND n.contract_revision=$3 ORDER BY n.notified_at,n.id`,args)).rows;
  const closures=(await db.query(`SELECT stage_no AS "stageNo",notice_id::text AS "noticeId",active_side AS "activeSide",closed_at AS "closedAt"

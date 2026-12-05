@@ -14,7 +14,8 @@ function ProgressEntry({stage,busy,save}){
  </div>
 }
 export function DirectStagePanel({state,side,context,busy,save,accepted,setAccepted,renderDownload}){
- const s=state.stages.find(t=>t.stageNo===state.currentStage)
+ const current=state.continuity?state.documentaryCurrentStage:state.currentStage
+ const s=state.stages.find(t=>t.stageNo===current)
  const allWeighted=!state.dualProgress&&state.stages.every(t=>Number.isFinite(t.physicalPercent))
  const physical=allWeighted?state.stages.reduce((n,t)=>n+t.physicalPercent*t.progressPercent/100,0):null
  return <>
@@ -23,6 +24,7 @@ export function DirectStagePanel({state,side,context,busy,save,accepted,setAccep
  {physical!==null&&<div className="mut">Avance físico global informado: {physical.toLocaleString('es-CL',{maximumFractionDigits:2})} %</div>}
  {state.dualProgress?<DualStageProgress state={state} side={side} context={context} busy={busy} save={save} renderDownload={renderDownload}/>:state.stages.map(t=>{const done=!!t.acceptedAt,locked=!state.complete&&t.stageNo>state.currentStage,Icon=done?CheckCircle2:locked?Lock:Clock3,color=done?'#16934a':t.startedAt?'#b77908':'#9299a4';return <React.Fragment key={t.stageNo}><div className="wf-stage" style={{borderLeft:'3px solid '+color,padding:'10px 9px',margin:'6px 0'}}><div style={{display:'flex',gap:8,minWidth:0}}><Icon size={21} color={color} style={{flexShrink:0}}/><div><b>Etapa {t.stageNo} · {t.title}</b><small>Entrega prevista: {dateCL(t.date)}{t.physicalPercent!=null?' · Peso físico: '+t.physicalPercent+' %':''}</small><small style={{fontWeight:600,color}}>{locked?'Pendiente de etapa anterior':labels[t.status]}</small><small>Avance informado: {t.progressPercent} %</small>{t.startedAt&&<small>Inicio: {stamp(t.startedAt)}</small>}{t.deliveredAt&&<small>Entrega: {stamp(t.deliveredAt)}</small>}{t.acceptedAt&&<small>Recepción: {stamp(t.acceptedAt)}</small>}</div></div><b style={{whiteSpace:'nowrap'}}>{money(t.amount)}</b></div>{renderDownload?.(t)}</React.Fragment>})}
  <div className="row sp"><span>Total contractual · informativo</span><b>{money(state.stages.reduce((n,t)=>n+t.amount,0))}</b></div>
+ {state.continuity&&state.documentaryComplete&&!state.complete&&<p className="mut" role="status">Seguimiento documental completado. Existen recepciones conformes pendientes.</p>}
  {state.complete?<div className="wf-done"><CheckCircle2 size={21}/> Proyecto recibido conforme.</div>:s&&<>
  {!s.startedAt&&['client','provider'].includes(side)&&<button type="button" className="mt-dual-btn navy" disabled={busy} onClick={()=>save('start',s)}>Registrar inicio de etapa {s.stageNo}</button>}
  {s.startedAt&&!s.deliveredAt&&(side==='provider'?<>{!state.dualProgress&&<ProgressEntry key={s.stageNo+':'+s.progressPercent} stage={s} busy={busy} save={save}/>}<button type="button" className="btn" disabled={busy} onClick={()=>{if(window.confirm('¿Notificar la entrega completa de esta etapa?'))save('deliver',s)}}>Notificar entrega de etapa {s.stageNo}</button></>:<p className="mut">Trabajos en ejecución. Esperando la entrega de esta etapa.</p>)}
