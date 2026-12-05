@@ -1,5 +1,6 @@
 export function projectDashboard(contracts,publications,requestedFilter='Todos'){
- const hasSwipe=Array.isArray(publications),pubs=hasSwipe?publications:[];
+ const finishedIds=new Set(contracts.filter(x=>x.final&&x.publicProjectId).map(x=>x.publicProjectId));
+ const hasSwipe=Array.isArray(publications),pubs=hasSwipe?publications.filter(x=>!finishedIds.has(x.id)):[];
  const filters=hasSwipe?['Todos','Swipe','En ejecución','Finalizado']:['Todos','En ejecución','Finalizado'];
  const filter=filters.includes(requestedFilter)?requestedFilter:'Todos';
  const rows=[...contracts.map(project=>({kind:'contract',project,key:'contract:'+project.id})),...pubs.map(project=>({kind:'swipe',project,key:'swipe:'+project.id}))];

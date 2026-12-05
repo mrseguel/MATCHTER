@@ -24,3 +24,10 @@
 .mp-detail-head{padding:16px;gap:13px}.mp-detail-status{flex-wrap:wrap}.mp-detail-head h2{overflow-wrap:anywhere;font-size:22px}.mp-detail-peer{border-top:1px solid var(--line,#dce3eb);padding-top:13px;display:flex;gap:12px;align-items:center;min-width:0}.mp-detail-peer>div{min-width:0;display:grid;gap:3px}.mp-detail-peer b{font-size:15px;overflow-wrap:anywhere}.mp-detail-avatar{width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:#e9eef4;color:#142e50;font-size:18px;font-weight:700;flex:none}[data-matchter-theme=dark] .mp-detail-avatar{background:var(--soft,#263950);color:var(--tx,#e9eff8)}
 
 .mp-detail-portrait{width:52px;height:52px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center}.mp-detail-portrait img{width:100%;height:100%;object-fit:cover;border-radius:50%}.mp-root .mt-dual-global{width:100%;margin:6px 0}.mp-root .mt-dual-note,.mp-root .mt-dual-warning{font-size:11px}
+
+/* Approved 5 December: compact secondary withdrawal and consistent action hierarchy. */
+#root .mp-root .mp-primary,#root .mp-root .mp-primary-swipe{background:#142e50!important;color:#fff!important}
+#root .mp-card .mp-actions>button{background:#edf1f6!important;color:#142e50!important;border:1px solid #dce3eb!important;min-height:36px;box-shadow:0 2px 4px #142e5009}
+#root .mp-card .mp-withdraw{align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;width:auto!important;min-width:0!important;min-height:32px!important;padding:8px 12px!important;border:0!important;border-radius:8px!important;background:#edf1f6!important;color:#c54d00!important;font:650 11.5px/1.3 system-ui,sans-serif!important;box-shadow:0 2px 4px #142e5010!important}
+[data-matchter-theme=dark] #root .mp-card .mp-actions>button{background:var(--card)!important;color:var(--tx)!important;border-color:var(--line)!important}
+[data-matchter-theme=dark] #root .mp-card .mp-withdraw{background:var(--card)!important;color:#ff9b48!important}

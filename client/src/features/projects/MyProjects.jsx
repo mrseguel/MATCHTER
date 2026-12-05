@@ -61,9 +61,9 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  {list.map(({kind,project:x,key})=>kind==='swipe'?<article key={key} className="mp-card mp-swipe-project">
  <div className="mp-row"><Folder size={24} color="var(--o,#f58220)"/>{filter==='Todos'&&<span className="mp-swipe-lockup"><SwipeNavIcon size={26}/><b>Swipe</b></span>}</div>
  <div><h3>{x.details.projectTitle}</h3><small>{x.details.location}{x.details.area?' · '+x.details.area:''}</small></div>
- <div className="mp-row"><span className="mp-swipe-status">{x.published?(publicationActiveId===x.id?'Proyecto activo en Swipe':'Publicado en Swipe'):'Retirado de Swipe'}</span><b>{clp(x.details.budget)}</b></div>
+ <div className="mp-row"><span className="mp-swipe-status">{x.published?'Proyecto activo en Swipe':'Retirado de Swipe'}</span><b>{clp(x.details.budget)}</b></div>
  <button type="button" className="mp-primary mp-primary-swipe" onClick={()=>onPublicationOpen(x.id,'view')}>Ver proyecto <ChevronRight size={17}/></button>
- {x.published&&<><div className="mp-actions"><button type="button" disabled={publicationBusy} onClick={()=>onPublicationOpen(x.id,'edit')}>Modificar proyecto</button><button type="button" disabled={publicationBusy} onClick={()=>onPublicationUse(x.id)}>Explorar en Swipe</button></div><button type="button" className="chip" disabled={publicationBusy} onClick={()=>onPublicationClose(x.id)}>Retirar de Swipe</button></>}
+ {x.published&&<><div className="mp-actions"><button type="button" disabled={publicationBusy} onClick={()=>onPublicationOpen(x.id,'edit')}>Modificar proyecto</button><button type="button" disabled={publicationBusy} onClick={()=>onPublicationUse(x.id)}>Explorar en Swipe</button></div><button type="button" className="mp-withdraw" disabled={publicationBusy} onClick={()=>{if(window.confirm('¿Retirar este proyecto de Swipe? Dejará de aparecer como activo.'))onPublicationClose(x.id)}}>Retirar de Swipe</button></>}
  </article>:<article key={key} className="mp-card">
  <div className="mp-row"><Folder size={24} color={premiumDisplay(x)?'#e88821':'var(--mp-navy-ink)'}/><Plan p={x}/></div>
  <div><h3>{x.title}</h3><small>{peer}: {x.person}</small><small>{date(x.date)}</small></div>
@@ -71,7 +71,7 @@ export function MyProjects({jobs=[],contacts=[],role,chats={},onOpen,onPublic,on
  <button className="mp-primary" onClick={()=>open(x.id)}>Ver proyecto <ChevronRight size={17}/></button>
  <div className="mp-actions"><button onClick={()=>onOpen({t:real?'contractDocument':'contract',id:x.id,project:x})}><FileText size={16}/> Contrato</button><button onClick={()=>real?onOpen({t:'progress',id:x.id,project:x}):open(x.id,'stages')}><ClipboardCheck size={16}/> Ver avances</button></div>
  </article>)}
- {publicationActiveId&&<button type="button" className="sw-project-navy" disabled={publicationBusy} onClick={()=>onPublicationUse(null)}>Explorar sin utilizar este proyecto</button>}
+ {publicationActiveId&&publicProjects?.some(x=>x.id===publicationActiveId&&x.published)&&!projects.some(x=>x.final&&x.publicProjectId===publicationActiveId)&&<button type="button" className="sw-project-navy" disabled={publicationBusy} onClick={()=>onPublicationUse(null)}>Explorar sin utilizar este proyecto</button>}
  {real&&hasMore&&<button className="btn out" disabled={busy} onClick={onMore}>Cargar más proyectos</button>}{onPublic&&<button className="btn out" onClick={onPublic}>{role==='Cliente'?'Publicar o gestionar encargos públicos':'Explorar proyectos públicos'}</button>}
  </>:<>
  {!onHeaderChange&&<div className="mp-back"><button type="button" onClick={close} aria-label="Volver a mis proyectos"><ArrowLeft size={20}/></button><b>Detalle del proyecto</b></div>}

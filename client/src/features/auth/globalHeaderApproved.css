@@ -1,0 +1,13 @@
+/* Same icon components and dimensions in the main Swipe header and every nested authenticated header. */
+#root .mt-shared-header .mt-global-header-actions,#root .mt-context-header .mt-global-header-actions,.mt-global-dialog .mt-context-header .mt-global-header-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:3px!important;justify-self:end!important}
+#root .mt-shared-header .mt-global-header-actions>button.mn-gear,#root .mt-context-header .mt-global-header-actions>button.mn-gear,.mt-global-dialog .mt-context-header .mt-global-header-actions>button.mn-gear{position:relative!important;display:grid!important;place-items:center!important;width:31px!important;min-width:31px!important;height:34px!important;min-height:34px!important;flex:0 0 31px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;color:#142e50!important}
+#root .mt-shared-header .mt-global-header-actions>button.mn-gear>svg,#root .mt-context-header .mt-global-header-actions>button.mn-gear>svg,.mt-global-dialog .mt-context-header .mt-global-header-actions>button.mn-gear>svg{width:21px!important;height:21px!important;stroke-width:1.8!important;color:inherit!important}
+#root .mt-context-header.mt-contract-header>.logo,#root .mt-context-header.mt-contract-header>.logo small{color:#142e50!important}
+#root .mt-context-header.mt-contract-header>.logo small{color:#4979ac!important}
+#root .mt-context-header>.logo,#root .mt-shared-header>.logo{display:flex;align-items:center;justify-content:center}
+#root .mt-context-header>.logo small,#root .mt-shared-header>.logo small{border-left:1px solid #dce3eb;align-self:center}
+#root .mt-context-header.mt-contract-header>.logo small{border-left-color:#dce3eb}
+[data-matchter-theme=dark] #root :is(.mt-shared-header,.mt-context-header) .mt-global-header-actions>button.mn-gear,[data-matchter-theme=dark] .mt-global-dialog .mt-context-header .mt-global-header-actions>button.mn-gear{color:var(--tx)!important}
+[data-matchter-theme=dark] #root .mt-context-header.mt-contract-header>.logo{color:#dce8f5!important}
+[data-matchter-theme=dark] #root .mt-context-header.mt-contract-header>.logo small{color:#90b4d7!important}
+@media(max-width:365px){#root :is(.mt-shared-header,.mt-context-header) .mt-global-header-actions>button.mn-gear,.mt-global-dialog .mt-context-header .mt-global-header-actions>button.mn-gear{width:27px!important;min-width:27px!important;flex-basis:27px!important}}

@@ -11,7 +11,7 @@ export async function readMyProjects(db,actor,query={},options={}){
   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
   const eligible="r.status='accepted' AND (r.sender_profile_id=$1 OR r.recipient_profile_id=$1) AND EXISTS (SELECT 1 FROM matchter.project_agreement_versions a WHERE a.request_id=r.id)"
   if(cursor&&!((await tx.query('SELECT r.id FROM matchter.swipe_requests r WHERE '+eligible+' AND r.id=$2',[actor.id,cursor])).rows[0]))throw new AuthError(404,'Proyecto no disponible')
-  const rows=(await tx.query(`SELECT r.id,r.details->>'projectTitle' AS title,r.created_at AS "createdAt",
+  const rows=(await tx.query(`SELECT r.id,r.details->>'publicProjectId' AS "publicProjectId",r.details->>'projectTitle' AS title,r.created_at AS "createdAt",
    CASE WHEN r.sender_profile_id=$1 THEN COALESCE(c.display_name,'Prestador') ELSE 'Cliente' END AS "peerName",
    CASE WHEN r.sender_profile_id=$1 THEN p.role ELSE 'Cliente' END AS "peerRole",
    CASE WHEN r.sender_profile_id=$1 THEN r.recipient_profile_id ELSE NULL END AS "peerProfileId"
