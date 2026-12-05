@@ -16,7 +16,7 @@ function checkedOrder(o) {
 function checkedUrl(o) {
  try {
  const u=new URL(o.checkout_url)
- return u.origin==='https://www.mercadopago.cl'&&u.pathname==='/checkout/v1/redirect'&&u.searchParams.getAll('order_id').length===1&&u.searchParams.get('order_id')===o.id&&!u.username&&!u.password&&!u.hash&&[...u.searchParams.keys()].every(k=>k==='order_id')
+ return u.origin==='https://www.mercadopago.cl'&&u.pathname==='/checkout/v1/redirect'&&u.searchParams.getAll('order_id').length===1&&u.searchParams.get('order_id')===o.id&&!u.username&&!u.password&&!u.hash&&[...u.searchParams.keys()].every(k=>k==='order_id'||k==='sandbox')&&u.searchParams.getAll('sandbox').length<=1&&(!u.searchParams.has('sandbox')||u.searchParams.get('sandbox')==='true')
  }catch{return false}
 }
 export async function createTestOrder({env={},fetchImpl=globalThis.fetch}={}) {
@@ -33,7 +33,10 @@ export async function createTestOrder({env={},fetchImpl=globalThis.fetch}={}) {
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>262144){controller.abort();return outcome('invalid_response')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
  let o;try{o=JSON.parse(raw)}catch{return outcome('invalid_response')}
  if(!checkedOrder(o))return outcome('test_order_not_verified')
- if(o.status!=='created'||!exactAmount(o.total_paid_amount,'0')||!checkedUrl(o))return outcome('test_order_not_payable')
+ const payments=o.transactions?.payments;
+ if(o.status!=='created'||(o.status_detail!=null&&o.status_detail!=='created')||(o.total_paid_amount!==undefined&&!exactAmount(o.total_paid_amount,'0'))||(payments!==undefined&&(!Array.isArray(payments)||payments.length!==0)))return outcome('test_order_not_payable',{orderId:o.id,created:o.status==='created',zeroOrAbsent:o.total_paid_amount===undefined||exactAmount(o.total_paid_amount,'0'),noTransactions:payments===undefined||Array.isArray(payments)&&payments.length===0});
+ const created=Date.parse(o.created_date);if(!Number.isFinite(created)||Date.now()<created-300000||Date.now()>=created+86400000||(o.expiration_time!==undefined&&o.expiration_time!=='P1D'))return outcome('test_order_expiry_not_verified',{orderId:o.id});
+ if(!checkedUrl(o)||o.checkout_url.includes(token)||decodeURIComponent(o.checkout_url).includes(token))return outcome('test_order_redirect_not_verified',{orderId:o.id,hasRedirect:typeof o.checkout_url==='string'});
  return outcome('test_order_created',{orderId:o.id,checkoutUrl:o.checkout_url,sandboxOrderVerified:true,paid:false})
  }catch{return outcome('network_or_response_error')}finally{clearTimeout(timer)}
 }
