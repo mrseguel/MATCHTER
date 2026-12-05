@@ -5,12 +5,13 @@ import {reviewView} from './projectReviewDemo.js'
 import {stageReady} from './projectStageDemo.js'
 import {isDirectContract,readDirectStageEvents} from './directStageService.js'
 import {directStageState} from './directStageTracking.js'
+import {continuityEnabled,readContinuity} from './stageContinuityService.js'
 const stamp=v=>v?new Date(v).toISOString():null
 const providerLabel=role=>({'Maestro o contratista':'Maestro/contratista',Profesional:'Profesional',Empresa:'Empresa'}[role]||'Prestador')
 const rateTitle=role=>({'Maestro o contratista':'Calificar al maestro/contratista',Profesional:'Calificar al profesional',Empresa:'Calificar a la empresa'}[role]||'Calificar a la contraparte')
 const both=(a,b)=>a&&b?(new Date(a)>=new Date(b)?a:b):null
 const clp=n=>'$'+Number(n).toLocaleString('es-CL')+' CLP'
-export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEvents=[],reviews=[],providerRole,side,now=Date.now(),modalityV3Enabled=false}){
+export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEvents=[],documentaryClosures=[],reviews=[],providerRole,side,now=Date.now(),modalityV3Enabled=false}){
  const events=[]
  const add=(key,at,title,detail,target)=>{if(at)events.push({id:'workflow:'+key,createdAt:stamp(at),kind:'workflow',body:title,event:{title,detail,target,demo:true}})}
  const agreed=agreements.filter(a=>a.clientConfirmedAt&&a.providerConfirmedAt).at(-1)
@@ -41,11 +42,11 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  events.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))
  const a=agreements.at(-1)||null,c=contracts.filter(x=>x.agreementVersion===a?.version).at(-1)||null
  const ready=stageReady(c)
- const direct=isDirectContract(c),tracking=ready&&direct?directStageState(a,directEvents):null
- const current=tracking?(tracking.currentStage||0):ready?a.data.stages.findIndex((_,i)=>!stages.find(s=>s.agreementVersion===a.version&&s.contractRevision===c.revision&&s.stageNo===i+1)?.releasedAt)+1:null
+ const direct=isDirectContract(c),tracking=ready&&direct?directStageState(a,directEvents,documentaryClosures):null
+ const current=tracking?(tracking.documentaryCurrentStage||0):ready?a.data.stages.findIndex((_,i)=>!stages.find(s=>s.agreementVersion===a.version&&s.contractRevision===c.revision&&s.stageNo===i+1)?.releasedAt)+1:null
  const s=current?stages.find(s=>s.agreementVersion===a.version&&s.contractRevision===c.revision&&s.stageNo===current):null
  const review=c?reviewView(reviews.find(r=>r.agreementVersion===a.version&&r.contractRevision===c.revision)||null,side,now):null
- const complete=ready&&current===0
+ const complete=ready&&(tracking?tracking.complete:current===0)
  if(complete&&review){events.push({id:'workflow:review:'+a.version+':'+c.revision,createdAt:stamp(review.createdAt),kind:'workflow',body:'Calificación registrada',event:{title:'Calificación registrada',target:'review',demo:true,review,providerLabel:providerLabel(providerRole)}});events.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))}
  let next
  const step=(target,title,waiting=false)=>({target,title,waiting})
@@ -59,6 +60,7 @@ export function workflowSnapshot({agreements=[],contracts=[],stages=[],directEve
  else if(c.mode==='notary'&&!c.notaryDemoPaidAt)next=step('notary',c.payer===side?'Pagar trámite notarial':'Esperando pago notarial',c.payer!==side)
  else if(c.mode==='notary'&&!c.notaryDemoAuthorizedAt)next=step('notary','Simular autorización notarial')
  else if(complete)next=side==='client'&&!review?step('review',rateTitle(providerRole)):review?step('review',side==='client'&&review.editable?'Modificar calificación':'Calificación registrada'):step('stages','Proyecto recibido conforme')
+ else if(ready&&direct&&tracking.documentaryComplete&&!tracking.complete)next=step('stages','Consultar recepciones conformes pendientes')
  else if(ready&&current&&direct){
   const milestone=tracking.stages[current-1]
   if(!milestone.startedAt)next=step('stages','Ir al inicio de la etapa '+current)
@@ -87,5 +89,10 @@ export async function readWorkflow(db,actor,id,{modalityV3Enabled=false}={}){
  if((side==='client')!==(actor.role==='Cliente'))throw new AuthError(403,'Perfil no autorizado')
  const a=row.agreements.at(-1),c=row.contracts.filter(x=>x.agreementVersion===a?.version).at(-1)
  const directEvents=isDirectContract(c)?await readDirectStageEvents(db,id,a,c):[]
- return workflowSnapshot({...row,side,directEvents,modalityV3Enabled})
+ let documentaryClosures=[];
+ if(a&&stageReady(c)&&continuityEnabled(c)){
+  const ledger=await readContinuity(db,id,a,c,directStageState(a,directEvents).stages);
+  documentaryClosures=[...ledger.closures,...ledger.candidates];
+ }
+ return workflowSnapshot({...row,side,directEvents,documentaryClosures,modalityV3Enabled})
 }
