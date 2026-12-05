@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {CheckCircle2,ShieldCheck,Star} from 'lucide-react'
+import {CheckCircle2,ShieldCheck,Star,Pencil} from 'lucide-react'
 import {messagesRequest} from './messagesApi.js'
 import '../lifecycle/workflow.css'
 const dateCL=value=>new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value))
@@ -9,8 +9,16 @@ function ReviewDetails({review,customer}){
  return <><Stars score={review.score}/><b>{review.score} de 5</b>{review.comment&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{review.comment}</p>}<small className="mut">Registrada el {dateCL(review.createdAt)}</small>{review.revision>1&&<small className="mut" style={{display:'block'}}>Última modificación: {dateCL(review.updatedAt)}</small>}{customer&&<small className="mut" style={{display:'block'}}>{review.editable?'Puedes modificarla hasta el '+dateCL(review.expiresAt)+' (hora de Chile continental).':'Plazo de modificación finalizado.'}</small>}</>
 }
 export function ReviewChatCard({event,job}){
- const review=event.review,customer=job.agreementContext?.role==='Cliente'
- return <article className="wf-chat-request-card wf-workflow-event"><div className="wf-chat-request-heading"><CheckCircle2 size={18} color="#16934a"/><b>Calificación registrada</b></div><p className="mut">Evaluación · {event.providerLabel}</p><ReviewDetails review={review} customer={customer}/>{customer&&review.editable&&<button type="button" className="btn out" onClick={()=>job.openWorkflow('review')}>Modificar calificación</button>}<small className="wf-chat-request-status">Registro de prueba · no afecta reputación pública</small></article>
+ const context=job.agreementContext,customer=context?.role==='Cliente',contract=job.workflow?.contract;
+ const [updated,setUpdated]=useState(null),[editing,setEditing]=useState(false),[score,setScore]=useState(0),[comment,setComment]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const running=useRef(false),review=updated&&updated.revision>=event.review.revision?updated:event.review;
+ const editable=customer&&review.editable&&Date.now()<new Date(review.expiresAt).getTime()&&!!contract?.digest;
+ async function saveInline(){
+  if(running.current||!editable||!Number.isInteger(score)||score<1||score>5)return;
+  running.current=true;setBusy(true);setError('');
+  try{const r=await messagesRequest(context.client,'review',context.role,{requestId:context.requestId,agreementVersion:contract.agreementVersion,contractRevision:contract.revision,digest:contract.digest,score,comment,expectedRevision:review.revision});if(!r.review||r.review.revision<=review.revision)throw Error('No se pudo confirmar la modificación');setUpdated(r.review);setEditing(false);job.refreshWorkflow?.()}catch(e){setError(e.message)}finally{running.current=false;setBusy(false)}
+ }
+ return <article className="wf-chat-request-card wf-workflow-event mt-review-chat"><div className="mt-milestone-eyebrow">EVALUACIÓN DEL PRESTADOR</div><div className="mt-review-rating"><Stars score={review.score}/><strong className="mt-review-score">{review.score} de 5</strong></div>{review.comment&&<p className="mt-review-comment">{review.comment}</p>}<div className="mt-review-meta"><div><span>Registrada</span><strong>{dateCL(review.createdAt)}</strong></div>{review.revision>1&&<div><span>Última modificación</span><strong>{dateCL(review.updatedAt)}</strong></div>}{customer&&<div><span>{editable?'Editable hasta':'Plazo de edición'}</span><strong>{editable?dateCL(review.expiresAt):'Finalizado'}</strong></div>}</div>{editable&&!editing&&<div className="mt-review-actions"><button type="button" className="mt-secondary-action" onClick={()=>{setScore(review.score);setComment(review.comment||'');setError('');setEditing(true)}}><Pencil size={14}/> Modificar calificación</button></div>}{editing&&<div className="mt-review-editor"><b>Editar calificación</b><div className="wf-rating" role="group" aria-label="Estrellas">{stars.map(n=><button key={n} type="button" disabled={busy} aria-label={n+' estrellas'} aria-pressed={score===n} onClick={()=>setScore(n)}><Star size={27} color={score>=n?'#e6a126':'#b5bdc9'} fill={score>=n?'#f5b83d':'none'}/></button>)}</div><textarea rows={3} aria-label="Comentario" value={comment} maxLength={1500} disabled={busy} onChange={e=>setComment(e.target.value)}/><div className="mt-review-actions"><button type="button" className="mt-secondary-action" disabled={busy} onClick={()=>{setEditing(false);setError('')}}>Cancelar</button><button type="button" className="mt-secondary-action mt-review-save" disabled={busy||!editable||!score} onClick={saveInline}>{busy?'Guardando…':'Guardar'}</button></div></div>}{error&&<small role="alert">{error}</small>}<div className="mt-milestone-foot">Registro de prueba · Sin efecto en la reputación pública.</div></article>
 }
 export function RealProjectReview({context,contract,providerName,stageCount,onSaved,onLater}){
  const {client,role,requestId}=context

@@ -1,0 +1,3 @@
+# Rediseño de tarjetas de hitos — aprobado íntegramente 5 diciembre
+
+Tarjeta única desplegable desde el encabezado, sin Cerrar ni Detalle del hito. Historial cronológico de etapas, nota de modalidad Básica una sola vez, calificación con estrellas y nota, comentario, metadatos discretos y edición compacta en el mismo detalle. Guarda solo mediante API existente, con revisión esperada y plazo autorizado. Los registros originales permanecen intactos. Acciones secundarias compactas gris azulado, texto azul marino, botones primarios solo cuando corresponden. Prueba de apertura/cierre y edición con datos ficticios. Pendiente verificación de la beta publicada.
