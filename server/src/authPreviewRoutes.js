@@ -55,7 +55,7 @@ export function createAuthRouter(env=process.env, dependencies={}) {
       }catch{console.error('Matchter modality readiness check failed')}
     }
     if(!env.MATCHTER_NEON_AUTH_URL)return res.status(503).json({message:'Autenticación no configurada'})
-    return res.json({authUrl:env.MATCHTER_NEON_AUTH_URL,modalityV3Enabled,modalityV3Ready,dualStageProgressReady,myProjectsEnabled:env.MATCHTER_MY_PROJECTS_ENABLED==='true',walletHistoryEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true',stageClaimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',mediationEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true',inspectionsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true',caseCompletionEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true',inspectionAttachmentsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true'})
+    return res.json({authUrl:env.MATCHTER_NEON_AUTH_URL,projectNotificationsEnabled:env.MATCHTER_PROJECT_NOTIFICATIONS_QA_ENABLED==='true',modalityV3Enabled,modalityV3Ready,dualStageProgressReady,myProjectsEnabled:env.MATCHTER_MY_PROJECTS_ENABLED==='true',walletHistoryEnabled:env.MATCHTER_WALLET_HISTORY_ENABLED==='true',stageClaimsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true',mediationEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true',inspectionsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true',caseCompletionEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_CASE_COMPLETION_ENABLED==='true',inspectionAttachmentsEnabled:env.MATCHTER_STAGE_CLAIMS_ENABLED==='true'&&env.MATCHTER_MEDIATION_ENABLED==='true'&&env.MATCHTER_INSPECTIONS_ENABLED==='true'&&env.MATCHTER_INSPECTION_ATTACHMENTS_ENABLED==='true'})
   })
   const handle=fn=>async(req,res)=>{
     if(!/^Bearer [A-Za-z0-9._-]{20,8192}$/.test(req.get('authorization')||''))return res.status(401).json({message:'Identidad no autenticada'})
@@ -153,6 +153,8 @@ export function createAuthRouter(env=process.env, dependencies={}) {
   router.get('/messages/direct-stage-payments',handle((s,r)=>s.messages.directStagePayments(r.get('authorization'),r.query)))
   router.post('/messages/direct-stage-payments',handle((s,r)=>s.messages.changeDirectStagePayment(r.get('authorization'),r.body)))
   router.get('/messages/direct-stage-payments/receipt',handle((s,r)=>s.messages.directStageReceipt(r.get('authorization'),r.query)))
+  router.get('/messages/project-notifications',handle((s,r)=>s.messages.projectNotifications(r.get('authorization'),r.query)))
+  router.post('/messages/project-notifications/read',handle((s,r)=>s.messages.readProjectNotifications(r.get('authorization'),r.body)))
   router.get('/messages/stages',handle((s,r)=>s.messages.stages(r.get('authorization'),r.query)))
   router.post('/messages/stages',handle((s,r)=>s.messages.changeStage(r.get('authorization'),r.body)))
   router.get('/messages/review',handle((s,r)=>s.messages.review(r.get('authorization'),r.query)))

@@ -1,3 +1,4 @@
+import {projectNotificationsEnabled,listProjectNotifications,markProjectNotifications} from './projectNotifications.js'
 import {guardT11Write,withT11GuardedWrite} from './t11WriteGuards.js'
 import {reserveDossierTestOrder,cancelDossierTestOrder,listDossierTestOrders,selectDossierTestMethod} from './dossierTestOrders.js'
 import {listStageEvidence,addStageEvidence,readStageEvidenceFile} from './stageEvidenceService.js'
@@ -73,6 +74,8 @@ export function createMessagesService({db,verifyIdentity,paymentModeForNewContra
   return rid
  }
  return Object.freeze({
+  async projectNotifications(header,query){if(!projectNotificationsEnabled())throw new AuthError(404,'Notificaciones aún no disponibles');return listProjectNotifications(db,await actor(header,query.role))},
+  async readProjectNotifications(header,body){if(!projectNotificationsEnabled())throw new AuthError(404,'Notificaciones aún no disponibles');return markProjectNotifications(db,await actor(header,body?.role),body?.ids)},
   async myProjects(header,query){if(!myProjectsEnabled)throw new AuthError(404,'Mis proyectos aún no disponible');const a=await actor(header,query.role);return readMyProjects(db,a,query,{dossierEnabled,zipEnabled,modalityV3Enabled})},
   async walletReceipt(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletReceipt(db,await actor(header,query.role),query.movementId)},
   async wallet(header,query){if(!walletEnabled)throw new AuthError(404,'Wallet aún no disponible');return readWalletHistory(db,await actor(header,query.role))},
