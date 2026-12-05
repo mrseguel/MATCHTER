@@ -143,7 +143,7 @@ test('client welcome and project edits remain scoped to the authenticated owner 
   if(sql.startsWith('SELECT selected_project_id'))return {rows:prefs.has(p[0])?[{selectedProjectId:prefs.get(p[0])}]:[]}
   if(sql.startsWith('INSERT INTO matchter.swipe_customer_preferences')){assert.match(sql,/p.owner_profile_id=\$1/);if(p[1]!==null&&projects.get(p[1])?.owner!==p[0])return {rows:[]};prefs.set(p[0],p[1]);return {rows:[{selectedProjectId:p[1]}]}}
   if(sql.startsWith('WITH created AS')){assert.match(sql,/INSERT INTO matchter.swipe_customer_preferences/);const v={id:r,owner:p[0],category:p[1],targetRole:p[2],details:JSON.parse(p[3]),published:true};projects.set(r,v);prefs.set(p[0],r);return {rows:[v]}}
-  if(sql.startsWith('UPDATE matchter.swipe_public_projects SET category')){assert.match(sql,/owner_profile_id=\$2 AND published=true/);const v=projects.get(p[0]);if(!v||v.owner!==p[1]||!v.published)return {rows:[]};Object.assign(v,{category:p[2],targetRole:p[3],details:JSON.parse(p[4])});return {rows:[v]}}
+  if(sql.startsWith('UPDATE matchter.swipe_public_projects p SET category')){assert.match(sql,/owner_profile_id=\$2 AND published=true/);const v=projects.get(p[0]);if(!v||v.owner!==p[1]||!v.published)return {rows:[]};Object.assign(v,{category:p[2],targetRole:p[3],details:JSON.parse(p[4])});return {rows:[v]}}
   throw Error('Unexpected query '+sql)
  }}
  const s=createSwipeService({db,verifyIdentity:async h=>({issuer:'test',subject:h})})
@@ -160,5 +160,5 @@ test('client welcome and project edits remain scoped to the authenticated owner 
  assert.equal((await s.publicProjects('client','Cliente')).selectedProjectId,r)
  await s.selectProject('client',{role:'Cliente',projectId:null})
  assert.equal((await s.publicProjects('client','Cliente')).selectedProjectId,null)
- assert.ok(calls.every(sql=>!sql.includes('matchter.swipe_requests')))
+ assert.ok(calls.every(sql=>!/(?:UPDATE|INSERT INTO|DELETE FROM)\s+matchter\.swipe_requests/i.test(sql)));assert.ok(calls.some(sql=>sql.includes("r.details->>'publicProjectId'=p.id::text")))
 })
