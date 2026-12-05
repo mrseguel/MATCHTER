@@ -12,7 +12,8 @@
   "git": {
     "deploymentEnabled": {
       "integration/beta-chat-t11-20261203": false,
-      "archive/reclamos-t11-20261203": false
+      "archive/reclamos-t11-20261203": false,
+      "feat/qa01-dossier-photo-export": false
     }
   }
 }

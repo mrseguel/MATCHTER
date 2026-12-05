@@ -1,3 +1,4 @@
+import {validDossierMpRedirect} from '../src/dossierMpOrderRedirect.js';
 // One explicitly authorized test attempt. Stable idempotency across rebuilds.
 // No payment execution, card data, contract updates, or database access.
 const KEY='ecfe3114-a430-4320-86ce-8b28e1906db2'
@@ -13,12 +14,7 @@ function checkedOrder(o) {
  if(o.live_mode===true)return false
  return true
 }
-function checkedUrl(o) {
- try {
- const u=new URL(o.checkout_url)
- return u.origin==='https://www.mercadopago.cl'&&u.pathname==='/checkout/v1/redirect'&&u.searchParams.getAll('order_id').length===1&&u.searchParams.get('order_id')===o.id&&!u.username&&!u.password&&!u.hash&&[...u.searchParams.keys()].every(k=>k==='order_id'||k==='sandbox')&&u.searchParams.getAll('sandbox').length<=1&&(!u.searchParams.has('sandbox')||u.searchParams.get('sandbox')==='true')
- }catch{return false}
-}
+function checkedUrl(o){return validDossierMpRedirect(o.checkout_url,o.id)}
 export async function createTestOrder({env={},fetchImpl=globalThis.fetch}={}) {
  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!==BRANCH||env.MATCHTER_DOSSIER_ORDER_QA_CONFIRMED!=='yes')return outcome('refused_environment')
  const token=env.MERCADOPAGO_TEST_ACCESS_TOKEN??env.MERCADOPAGOTESTACCESSTOKEN
@@ -48,6 +44,7 @@ export async function createTestOrder({env={},fetchImpl=globalThis.fetch}={}) {
 if(process.env.MATCHTER_DOSSIER_ORDER_QA_CONFIRMED==='yes'){
  const r=await createTestOrder({env:process.env});
  // Never print provider credentials or raw responses. Only the validated test order and URL.
- console.log('MATCHTER_DOSSIER_QA_RESULT '+JSON.stringify(r));
+ const {checkoutUrl,...status}=r;
+ console.log('MATCHTER_DOSSIER_QA_RESULT '+JSON.stringify({...status,hasValidatedCheckout:typeof checkoutUrl==='string'}));
  // The read-only provider diagnostic does not decide whether the application compiles.
 }

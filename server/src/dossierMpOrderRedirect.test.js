@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {validDossierMpRedirect as valid} from './dossierMpOrderRedirect.js';
+const id='ORDTST01M921QDG78TQMQW6EK1P7S6SY',url='https://www.mercadopago.cl/checkout/v1/redirect?order_id='+id;
+test('accepts the exact Orders destination plus provider preference identifier',()=>{assert.equal(valid(url+'&pref_id=12345678-3fe214e7-8e12-4c35-b28a-911d4252e654',id),true);assert.equal(valid(url,id),true)});
+test('rejects duplicate parameters, foreign destinations, credential parameters and live IDs',()=>{for(const bad of [url+'&pref_id=a&pref_id=b',url+'&order_id='+id,url+'&access_token=secret',url.replace('www.mercadopago.cl','evil.example'),url.replace('/redirect','/pay'),url+'&sandbox=false',url+'&pref_id=https%3A%2F%2Fevil.example',url+'#fragment'])assert.equal(valid(bad,id),false);assert.equal(valid(url,'ORD01LIVE'),false)});
