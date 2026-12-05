@@ -2,8 +2,9 @@ import {guardT11Write} from './t11WriteGuards.js'
 import {serviceFeeReady,bilateral,deferredDeduction,clientFunded} from './serviceFeeDemo.js'
 import {AuthError} from './identityAccounts.js'
 import {contractContext,DEMO_NOTARY_FEE} from './projectContractDemo.js'
-import {isDirectContract,readDirectStageEvents,directStageView,recordDirectStage} from './directStageService.js'
+import {isDirectContract,readDirectStageEvents,directStageView,recordDirectStage,validateDirectStageAction} from './directStageService.js'
 import {withDualProgress,appendDualProgress} from './dualStageProgress.js'
+import {continuityEnabled,readContinuity,persistDueContinuity,openContinuityNotice,respondContinuityNotice} from './stageContinuityService.js'
 const cols='stage_no AS "stageNo",amount,funded_at AS "fundedAt",delivered_at AS "deliveredAt",released_at AS "releasedAt"'
 const fail=(status,msg)=>{throw new AuthError(status,msg)}
 export function stageReady(c){return !!(serviceFeeReady(c)&&c?.clientSignedAt&&c?.providerSignedAt&&(c.mode==='simple'||c.mode==='notary'&&c.notaryAcceptedAt&&c.notaryDemoPaidAt&&c.notaryDemoFee===DEMO_NOTARY_FEE&&c.notaryDemoAuthorizedAt))}
@@ -19,7 +20,17 @@ function state(a,c,rows){
  return {demo:true,serviceFee:fee?{amount:fee.amount,clientPaidAt:c.serviceFeePaidAt||null,providerMode:c.providerFeeMode,providerPaidAt:c.providerFeePaidAt||null,providerStageNo:c.providerFeeStageNo||null}:null,agreementVersion:a.version,contractRevision:c.revision,digest:c.digest,stages:stageViews,currentStage,complete:currentStage===null}
 }
 async function readyContext(db,actor,id,lock){const {side,agreement,current}=await contractContext(db,actor,id,lock);if(!stageReady(current))fail(409,'Primero formaliza el contrato de prueba');return {side,agreement,current}}
-export async function readStageDemo(db,actor,id){const {agreement,current}=await readyContext(db,actor,id,false);if(!isDirectContract(current))return state(agreement,current,await rowsFor(db,id,agreement,current));const direct=directStageView(agreement,current,await readDirectStageEvents(db,id,agreement,current));return clientFunded(current)?withDualProgress(db,id,agreement,current,direct):direct}
+export async function readStageDemo(db,actor,id){
+ const {agreement,current}=await readyContext(db,actor,id,false);
+ if(!isDirectContract(current))return state(agreement,current,await rowsFor(db,id,agreement,current));
+ const events=await readDirectStageEvents(db,id,agreement,current);
+ let direct=directStageView(agreement,current,events);
+ if(continuityEnabled(current)){
+  const ledger=await readContinuity(db,id,agreement,current,direct.stages);
+  direct={...directStageView(agreement,current,events,[...ledger.closures,...ledger.candidates]),continuity:{notices:ledger.notices,unpersistedClosures:ledger.candidates.map(x=>x.stageNo)}};
+ }
+ return clientFunded(current)?withDualProgress(db,id,agreement,current,direct):direct;
+}
 export async function changeStageDemo(db,actor,id,b,{t11GuardsEnabled=false}={}){
  const tx=await db.connect()
  try{
@@ -27,6 +38,34 @@ export async function changeStageDemo(db,actor,id,b,{t11GuardsEnabled=false}={})
   await guardT11Write(tx,actor,id,t11GuardsEnabled,{tracking:true})
   const {side,agreement,current}=await readyContext(tx,actor,id,true)
   if(isDirectContract(current)){
+   if(continuityEnabled(current)){
+    if(!t11GuardsEnabled)fail(503,'Continuidad documental no disponible');
+    const events=await readDirectStageEvents(tx,id,agreement,current);
+    let direct=directStageView(agreement,current,events);
+    const ledger=await persistDueContinuity(tx,id,agreement,current,direct);
+    direct=directStageView(agreement,current,events,ledger.closures);
+    const commands=['continuity-request','continuity-response','continuity-object'];
+    if(commands.includes(b.action)){
+     validateDirectStageAction({...b,action:'start'});
+     if(b.agreementVersion!==agreement.version||b.contractRevision!==current.revision||b.digest!==current.digest)fail(409,'El contrato no coincide');
+     if(!direct.stages.some(s=>s.stageNo===b.stageNo))fail(400,'La etapa no existe');
+     if(b.action==='continuity-request')await openContinuityNotice(tx,actor,id,agreement,current,side,b.stageNo,direct);
+     else await respondContinuityNotice(tx,actor,id,agreement,current,side,b.stageNo,b.action==='continuity-object'?'object':'respond');
+    }else if(b.action==='estimate'){
+     await appendDualProgress(tx,actor,id,agreement,current,side,b,{...direct,currentStage:direct.documentaryCurrentStage});
+     await respondContinuityNotice(tx,actor,id,agreement,current,side,b.stageNo,'update');
+    }else{
+     if(b.action==='progress')fail(409,'Usa el nuevo registro de avances de ambas partes');
+     const previous=direct.stages.find(s=>s.stageNo===b.stageNo);
+     const result=await recordDirectStage(tx,actor,id,agreement,current,side,b,ledger.closures);
+     if(b.action==='deliver'){
+      await respondContinuityNotice(tx,actor,id,agreement,current,side,b.stageNo,'respond');
+      if(!previous?.deliveredAt&&!previous?.documentaryClosedAt)await openContinuityNotice(tx,actor,id,agreement,current,side,b.stageNo,result);
+     }else if(b.action==='accept')await respondContinuityNotice(tx,actor,id,agreement,current,side,b.stageNo,'confirm');
+    }
+    const result=await readStageDemo(tx,actor,id);
+    await tx.query('COMMIT');return result;
+   }
    let result
    if(clientFunded(current)&&b.action==='estimate'){const direct=directStageView(agreement,current,await readDirectStageEvents(tx,id,agreement,current));result=await appendDualProgress(tx,actor,id,agreement,current,side,b,direct)}
    else{if(clientFunded(current)&&b.action==='progress')fail(409,'Usa el nuevo registro de avances de ambas partes');result=await recordDirectStage(tx,actor,id,agreement,current,side,b);if(clientFunded(current))result=await withDualProgress(tx,id,agreement,current,result)}
