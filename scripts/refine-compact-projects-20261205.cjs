@@ -94,6 +94,26 @@ fs.writeFileSync(base+'projects/compactProjects.css',[
 '[data-matchter-theme=dark] .mp-owned-actions .mp-owned-withdraw{background:var(--card);color:var(--tx)}',
 '@media(max-width:360px){.mp-compact-card{padding:9px;gap:6px}.mp-compact-card .mp-compact-icon{width:33px;height:33px}.mp-compact-public-status{width:89px}.mp-compact-card .mp-compact-copy strong{font-size:12px}.mp-compact-card .mp-compact-status small{font-size:9px}.mp-compact-card .mp-compact-chevron{width:13px}}'
 ].join('\n')+'\n');
+// Isolate color declarations to the project-list cards, never to shared buttons or other screens.
+const colors=[
+ '#root .real-my-projects .mp-root button.mp-compact-card{background:#fff!important;border-color:#dfe5ed!important;color:#142e50!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-copy strong{color:#142e50!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-copy small{color:#5b6785!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-status small,#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-chevron{color:#8495ab!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-status b,#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-swipe-brand b{color:#142e50!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card.mp-compact-finished .mp-compact-status b{color:#168447!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-swipe-brand svg rect:first-child{fill:#ffad66!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card .mp-compact-swipe-brand svg rect:last-child{fill:#ff5a00!important}',
+ '[data-matchter-theme=dark] #root .real-my-projects .mp-root button.mp-compact-card,#root [data-matchter-theme=dark] .real-my-projects .mp-root button.mp-compact-card,#root .real-my-projects[data-matchter-theme=dark] .mp-root button.mp-compact-card{background:var(--card,#20354a)!important;border-color:var(--line,#40536a)!important;color:var(--tx,#e9eff8)!important}'
+,
+ '#root .real-my-projects .mp-root button.mp-compact-card:where([data-matchter-theme=dark] *) .mp-compact-copy strong,#root .real-my-projects .mp-root button.mp-compact-card:where([data-matchter-theme=dark] *) .mp-compact-status b,#root .real-my-projects .mp-root button.mp-compact-card:where([data-matchter-theme=dark] *) .mp-compact-swipe-brand b{color:var(--tx,#e9eff8)!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card:where([data-matchter-theme=dark] *) .mp-compact-copy small,#root .real-my-projects .mp-root button.mp-compact-card:where([data-matchter-theme=dark] *) .mp-compact-status small{color:var(--mut,#b8c6d5)!important}',
+ '#root .real-my-projects .mp-root button.mp-compact-card.mp-compact-finished:where([data-matchter-theme=dark] *) .mp-compact-status b{color:#71d99c!important}'
+
+];
+assert.ok(colors.every(rule=>rule.split('{')[0].split(',').every(selector=>selector.includes('.real-my-projects .mp-root button.mp-compact-card')||selector.includes('.real-my-projects[data-matchter-theme=dark] .mp-root button.mp-compact-card'))),'Out-of-scope selector');
+fs.appendFileSync(base+'projects/compactProjects.css','\n'+colors.join('\n')+'\n');
+console.log('MATCHTER_ONLY_PROJECT_CARD_COLORS_OK');
 console.log('MATCHTER_COMPACT_PROJECTS_SOURCE_AND_SHARED_ROUTES_OK');
 execFileSync('npm',['run','build','-w','client'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/beta-approved-splash.cjs'],{stdio:'inherit'});
