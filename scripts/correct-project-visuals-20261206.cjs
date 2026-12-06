@@ -56,13 +56,13 @@ const protectedFiles=['auth/ProjectDossierPanel.jsx','auth/DossierOfferCards.jsx
 edit('auth/dossierCheckout.css',s=>{
  s=once(s,'background:#e88821;border:1px solid #e88821;color:#13202d;font:inherit;font-weight:650;cursor:pointer','background:#ff5a00;border:1px solid #ff5a00;color:#fff;font:inherit;font-weight:650;cursor:pointer');
  s=once(s,'background:#ed982f;border-color:#ed982f;color:#13202d','background:#e64f00;border-color:#e64f00;color:#fff');
- return s+'\n#root .mt-functional-shell .mdx-offer button.mdx-stage-acquire,#root .mdx-offer button.mdx-stage-acquire{background:#ff5a00!important;border-color:#ff5a00!important;color:#fff!important}\n#root .mdx-offer button.mdx-stage-acquire:not(:disabled):hover{background:#e64f00!important;border-color:#e64f00!important;color:#fff!important}\n#root .mt-functional-shell .mdx-offer button.mdx-primary{background:#142e50!important;border-color:#142e50!important;color:#fff!important}\n';
+ return s+'\n#root .mt-functional-shell .mai-card .real-my-projects .mp-root .mdx-offer button.mdx-stage-acquire,#root .mt-functional-shell .mdx-offer button.mdx-stage-acquire,#root .mdx-offer button.mdx-stage-acquire{background:#ff5a00!important;border-color:#ff5a00!important;color:#fff!important}\n#root .mdx-offer button.mdx-stage-acquire:not(:disabled):hover{background:#e64f00!important;border-color:#e64f00!important;color:#fff!important}\n';
 });
 for(const [p,before] of protectedFiles)assert.equal(fs.readFileSync(base+p,'utf8'),before,p);
 fs.writeFileSync(base+'projects/projectVisualCorrection.css',[
 '/* Explicitly override the legacy authenticated-shell button rule, including hover, focus and dark mode. */',
-'#root .mp-compact-card,#root .mt-functional-shell .mai-card button.mp-compact-card,#root .mt-functional-shell .mp-compact-card{background:#fff!important;color:#142e50!important;border:1px solid #dfe5ed!important;border-radius:13px!important;box-shadow:none!important;text-align:left!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;padding:12px!important;min-height:76px!important;width:100%!important;min-width:0!important;font:inherit!important}',
-'#root .mt-functional-shell .mai-card button.mp-compact-card:hover,#root .mp-compact-card:hover{background:#f5f7fa!important;color:#142e50!important}',
+'#root .mp-compact-card,#root .mt-functional-shell .mai-card .real-my-projects .mp-root button.mp-compact-card,#root .mt-functional-shell .mai-card button.mp-compact-card,#root .mt-functional-shell .mp-compact-card{background:#fff!important;color:#142e50!important;border:1px solid #dfe5ed!important;border-radius:13px!important;box-shadow:none!important;text-align:left!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;padding:12px!important;min-height:76px!important;width:100%!important;min-width:0!important;font:inherit!important}',
+'#root .mt-functional-shell .mai-card .real-my-projects .mp-root button.mp-compact-card:hover,#root .mt-functional-shell .mai-card button.mp-compact-card:hover,#root .mp-compact-card:hover{background:#f5f7fa!important;color:#142e50!important}',
 '#root .mp-compact-card .mp-compact-copy strong{color:#142e50!important;font-weight:700;font-size:13px}',
 '#root .mp-compact-card .mp-compact-copy small{color:#5b6785!important;font-weight:400;font-size:11px}',
 '#root .mp-compact-card .mp-compact-status small{color:#8495ab!important;font-weight:400;font-size:10px}',
@@ -108,7 +108,7 @@ fs.writeFileSync(base+'projects/projectVisualCorrection.css',[
 '#root .mp-adn-nav-copy b{font-size:13px;font-weight:650;color:#142e50}',
 '#root .mp-adn-nav-copy small{font-size:11px;color:#5b6785;font-weight:400}',
 '#root .mp-adn-management .mp-section-detail{background:#fff}',
-'[data-matchter-theme=dark] #root .mp-compact-card,#root [data-matchter-theme=dark] .mp-compact-card,[data-matchter-theme=dark] #root .mt-functional-shell .mai-card button.mp-compact-card,#root .mt-functional-shell[data-matchter-theme=dark] .mai-card button.mp-compact-card{background:var(--card,#20354a)!important;border-color:var(--line,#40536a)!important;color:var(--tx,#e9eff8)!important}',
+'[data-matchter-theme=dark] #root .mp-compact-card,#root [data-matchter-theme=dark] .mp-compact-card,[data-matchter-theme=dark] #root .mt-functional-shell .mai-card .real-my-projects .mp-root button.mp-compact-card,[data-matchter-theme=dark] #root .mt-functional-shell .mai-card button.mp-compact-card,#root .mt-functional-shell[data-matchter-theme=dark] .mai-card .real-my-projects .mp-root button.mp-compact-card{background:var(--card,#20354a)!important;border-color:var(--line,#40536a)!important;color:var(--tx,#e9eff8)!important}',
 '[data-matchter-theme=dark] #root .mp-compact-card .mp-compact-copy strong,[data-matchter-theme=dark] #root .mp-compact-card .mp-compact-status b,[data-matchter-theme=dark] #root .mp-compact-swipe-brand b{color:var(--tx,#e9eff8)!important}',
 '[data-matchter-theme=dark] #root .mp-compact-card.mp-compact-finished .mp-compact-status b{color:#71d99c!important}',
 '[data-matchter-theme=dark] #root .mp-compact-card .mp-compact-copy small,[data-matchter-theme=dark] #root .mp-compact-card .mp-compact-status small{color:var(--mut,#b8c6d5)!important}',
@@ -121,7 +121,7 @@ fs.writeFileSync(base+'projects/projectVisualCorrection.css',[
 '[data-matchter-theme=dark] #root .mp-adn-heading .mp-state.complete{color:#71d99c!important}',
 '[data-matchter-theme=dark] #root :is(.mp-adn-eyebrow,.mp-adn-public-copy>small,.mp-adn-public-status>small,.mp-adn-nav-copy small){color:var(--mut)!important}',
 '[data-matchter-theme=dark] #root :is(.mp-adn-metrics>div,.mp-adn-management .mp-section,.mp-adn-management .mp-section-detail),[data-matchter-theme=dark] #root .mt-functional-shell .mp-adn-management .mp-section>button{background:var(--soft)!important;color:var(--tx)!important}',
-'@media(max-width:360px){#root .mt-functional-shell .mai-card button.mp-compact-card{padding:9px!important;gap:6px!important}#root .mp-compact-card .mp-compact-copy strong{font-size:12px}#root .mp-compact-card .mp-compact-status small{font-size:9px}#root .mp-adn-summary,#root .mp-adn-public-hero{padding:11px}#root .mp-adn-heading h2,#root .mp-adn-public-copy h2{font-size:19px}}'
+'@media(max-width:360px){#root .mt-functional-shell .mai-card .real-my-projects .mp-root button.mp-compact-card,#root .mt-functional-shell .mai-card button.mp-compact-card{padding:9px!important;gap:6px!important}#root .mp-compact-card .mp-compact-copy strong{font-size:12px}#root .mp-compact-card .mp-compact-status small{font-size:9px}#root .mp-adn-summary,#root .mp-adn-public-hero{padding:11px}#root .mp-adn-heading h2,#root .mp-adn-public-copy h2{font-size:19px}}'
 ].join('\n')+'\n');
 console.log('MATCHTER_PROJECT_VISUAL_CORRECTION_SOURCE_OK');
 execFileSync('npm',['run','build','-w','client'],{stdio:'inherit'});
