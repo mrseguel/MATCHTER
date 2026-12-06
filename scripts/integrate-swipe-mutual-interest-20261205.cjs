@@ -96,7 +96,8 @@ edit(base+'RealSwipe.jsx',s=>{
 });
 edit('client/src/approved/visual.js',s=>{
  s="import {HeartHandshake as MatchterRelationshipHeart} from 'lucide-react';\n"+s;
- return once(s,'<div className="hb"><${Ic} n="heart"/></div>','<div className="hb"><${MatchterRelationshipHeart} size=${30} strokeWidth=${1.8}/></div>');
+ s=once(s,'<div className="hb"><${Ic} n="heart"/></div>','<div className="hb"><${MatchterRelationshipHeart} size=${30} strokeWidth=${1.8}/></div>');
+ const start=s.indexOf('function MatchScreen('),end=s.indexOf('\nfunction ',start+1);assert.ok(start>=0&&end>start,'MatchScreen boundary');const match=s.slice(start,end);const action='onClick=${onContract}';assert.equal(match.split(action).length,2,'Expected unique match continuation control');return s.slice(0,start)+match.replace(action,'data-mt-match-next="true" '+action)+s.slice(end);
 });
 console.log('MATCHTER_MUTUAL_INTEREST_SOURCE_OK');
 const testPath='server/src/mutualInterest.test.js';
