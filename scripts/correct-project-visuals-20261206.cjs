@@ -37,8 +37,8 @@ edit('projects/MyProjects.jsx',s=>{
  s=once(s,' <button className="btn out" onClick={()=>action(\'chat\')}><MessageCircle size={18}/> Consultar conversación</button>\n','');
  s=once(s,"import './compactProjects.css'","import './compactProjects.css'\nimport {ClipboardList as ClipboardListIcon} from 'lucide-react'\nimport './projectVisualCorrection.css'\nconst mpSectionDescriptions="+JSON.stringify(descriptions));
  // Singular grammar; do not alter original header or counters/filter.
- s=once(s,"p.stageCount+' etapas'","p.stageCount+(p.stageCount===1?' etapa':' etapas')");
  s=once(s,"p.received+' de '+p.stageCount+' etapas'","p.received+' de '+p.stageCount+(p.stageCount===1?' etapa':' etapas')");
+ s=once(s,"p.stageCount+' etapas'","p.stageCount+(p.stageCount===1?' etapa':' etapas')");
  assert.ok(s.includes(head),'Original header changed');assert.ok(s.includes(dossier),'Dossier block changed');
  return s;
 });
