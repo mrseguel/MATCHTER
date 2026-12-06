@@ -96,10 +96,8 @@ const styleRe=/<style id="matchter-approved-splash">[\s\S]*?<\/style>/;
 const splashRe=/<div id="matchter-startup"[^>]*>[\s\S]*?<\/div>(?=\s*<div id="root")/;
 const originalSplash=approved.match(splashRe)?.[0],originalStyle=approved.match(styleRe)?.[0];
 assert.ok(originalSplash&&originalStyle&&originalSplash.includes('matchter-splash-helmet')&&originalSplash.includes('matchter-splash-wordmark'),'Original splash assets missing');
-let html=fs.readFileSync('client/index.html','utf8');
-assert.ok(splashRe.test(html),'Startup boundary missing from assembled archive');
-html=html.replace(splashRe,()=>originalSplash).replace(styleRe,'').replace('</head>',originalStyle+'\n</head>');
-fs.writeFileSync('client/index.html',html);
+// The frozen archive's Vite plugin still requires its legacy startup span during compilation.
+// Keep that input unchanged; the exact approved splash is installed and verified after the LAST build.
 // Source-level guard: a single account destination, exceptional header only in primary Swipe.
 const shell=fs.readFileSync(base+'auth/ProfileSwitch.jsx','utf8'),home=fs.readFileSync(base+'auth/ClientProfile.jsx','utf8');
 assert.match(shell,/section==='swipe'&&!childHeader\?<span className="logo mt-swipe-brand"/);
