@@ -53,7 +53,7 @@ edit('RealStageDemo.jsx',s=>{
  const evidence=old.slice(evidenceStart).replace('<StageEvidencePanel key={state.digest} context={context} state={state}/>','<StageEvidencePanel key={state.digest} context={context} state={state} adn/>').replace('<StageMessageEntry key={state.digest} context={context} state={state} onSaved={onAdvance}/>','<div className="sa-card sa-stage-message"><StageMessageEntry key={state.digest} context={context} state={state} onSaved={onAdvance}/></div>');
  const adnRender=[
  ' if(adn)return <section className="sa-execution" aria-label="Seguimiento del proyecto">',
- '{access.error&&<p role="alert">{access.error}</p>}{!state?<section className="sa-card"><p className="mut">Cargando hitos...</p></section>:state.paymentMode==="direct"?<><DirectStagePanel context={context} state={state} side={side} busy={busy} save={save} accepted={accepted} setAccepted={setAccepted} renderDownload={renderDownload} adn/>{context.dossierEnabled&&<section className="sa-card sa-economic-access">'+full+'</section>}</>:<>',
+ '{access.error&&<p role="alert">{access.error}</p>}{!state?<section className="sa-card"><p className="mut">Cargando hitos...</p></section>:state.paymentMode==="direct"?<><DirectStagePanel context={context} state={state} side={side} busy={busy} save={save} accepted={accepted} setAccepted={setAccepted} renderDownload={renderDownload} adn renderIntegral={<> '+full+' </>}/></>:<>',
  '<section className="sa-card sa-tracking"><h3><Activity size={20}/> Seguimiento del proyecto</h3><div className="sa-note"><ShieldCheck size={20}/><div>'+note+'</div></div>',
  '<div className="sa-track-head"><div><small>{state.complete?"Etapas finalizadas":"Etapa en ejecución"}</small><strong>{state.complete?state.stages.length:state.currentStage||0} de {state.stages.length}</strong></div><div><div className="sa-track-bar">{state.stages.map(t=><i key={t.stageNo} data-state={t.releasedAt?"done":t.fundedAt?"active":"pending"}/>)}</div><small>Secuencia de etapas</small></div></div>',
  progress,
@@ -70,7 +70,7 @@ edit('RealStageDemo.jsx',s=>{
 });
 edit('DirectStagePanel.jsx',s=>{
  s=once(s,"import {CheckCircle2,Clock3,Lock} from 'lucide-react'","import {CheckCircle2,Clock3,Lock,Activity,Layers,Wallet,ReceiptText,ShieldCheck} from 'lucide-react'");
- s=once(s,'setAccepted,renderDownload})','setAccepted,renderDownload,adn=false})');
+ s=once(s,'setAccepted,renderDownload})','setAccepted,renderDownload,adn=false,renderIntegral})');
  // Wrap original direct-flow subsections in dedicated containers, preserving all actions and dual-progress UI.
  const open=s.indexOf(' return <>\n {state.dualProgress');assert.ok(open>0);
  const start=s.indexOf(' {state.dualProgress&&',open),stageStart=s.indexOf(' {state.dualProgress?<DualStageProgress',start),totalStart=s.indexOf(' <div className="row sp"><span>Total contractual',stageStart);
@@ -80,7 +80,7 @@ edit('DirectStagePanel.jsx',s=>{
  const econ=tail.slice(0,tailEnd).replace('<div className="row sp"><span>Total contractual · informativo</span><b>{money(state.stages.reduce((n,t)=>n+t.amount,0))}</b></div>','<div className="sa-total"><div><small>Total contractual · informativo</small><strong>{money(state.stages.reduce((n,t)=>n+t.amount,0))}</strong><small>{state.stages.length} etapas</small></div><span className="sa-insignia"><ReceiptText size={25}/></span></div>');
  const newStages=stages.replace('<React.Fragment key={t.stageNo}>','<article className="sa-card sa-stage-card" data-state={done?"done":t.stageNo===current?"active":"pending"} key={t.stageNo}>').replace('</React.Fragment>})}','</article>})}');
  assert.notEqual(stages,newStages);
- const render=' if(adn)return <><section className="sa-card sa-tracking"><h3><Activity size={20}/> Seguimiento del proyecto</h3><div className="sa-note"><ShieldCheck size={20}/><div>'+tracking.slice(0,tracking.indexOf(' <div className="wf-progress">'))+'</div></div>'+tracking.slice(tracking.indexOf(' <div className="wf-progress">'))+'</section><div className="sa-section-title"><h3><Layers size={20}/> Etapas del proyecto</h3><small>{state.stages.length} etapas</small></div>'+newStages+'<section className="sa-card sa-economic"><h3><Wallet size={20}/> Resumen económico</h3>'+econ+'</section></>;\n';
+ const render=' if(adn)return <><section className="sa-card sa-tracking"><h3><Activity size={20}/> Seguimiento del proyecto</h3><div className="sa-note"><ShieldCheck size={20}/><div>'+tracking.slice(0,tracking.indexOf(' <div className="wf-progress">'))+'</div></div>'+tracking.slice(tracking.indexOf(' <div className="wf-progress">'))+'</section><div className="sa-section-title"><h3><Layers size={20}/> Etapas del proyecto</h3><small>{state.stages.length} etapas</small></div>'+newStages+'<section className="sa-card sa-economic"><h3><Wallet size={20}/> Resumen económico</h3>'+econ+'{renderIntegral}</section></>;\n';
  return s.slice(0,open)+render+s.slice(open);
 });
 edit('StageEvidencePanel.jsx',s=>{
