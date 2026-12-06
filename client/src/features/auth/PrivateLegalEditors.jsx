@@ -1,0 +1,19 @@
+import React,{useEffect,useRef,useState} from 'react'
+import {legalRequest} from './privateLegalApi.js'
+const fields={
+ personal:[['personalRut','RUT personal','text',20],['phone','Teléfono','tel',24],['address','Dirección particular','text',250],['birthDate','Fecha de nacimiento','date',10]],
+ business:[['businessRut','RUT de empresa o contribuyente','text',20],['tradeName','Nombre de fantasía','text',150],['activity','Giro o actividad económica','text',180],['taxAddress','Domicilio tributario','text',250],['representativeName','Representante legal','text',150],['representativeRut','RUT del representante','text',20],['businessEmail','Correo comercial','email',254],['businessPhone','Teléfono comercial','tel',24]]
+}
+export function PrivateLegalEditors({client,role,group}){
+ const [saved,setSaved]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[revision,setRevision]=useState(0)
+ const locked=useRef(false),version=useRef(0)
+ const company=role==='Empresa',personal=group==='personal'
+ const title=personal?(company?'Identificación privada del representante':'Identificación y contacto'):(company?'Datos legales de la empresa':'Antecedentes comerciales')
+ useEffect(()=>{const epoch=++version.current;setBusy(true);setSaved(null);setDraft(null);setError('');setNotice('');legalRequest(client,role).then(r=>{if(version.current===epoch)setSaved(r[group])}).catch(e=>{if(version.current===epoch)setError(e.message)}).finally(()=>{if(version.current===epoch)setBusy(false)});return()=>{version.current++}},[client,role,group,revision])
+ async function submit(e){e.preventDefault();if(locked.current||busy||!draft)return;const epoch=version.current;locked.current=true;setBusy(true);setError('');setNotice('');try{const r=await legalRequest(client,role,{group,values:draft});if(version.current===epoch){setSaved(r.values);setDraft(null);setNotice('Antecedentes guardados.')}}catch(e){if(version.current===epoch)setError(e.message)}finally{locked.current=false;if(version.current===epoch)setBusy(false)}}
+ const dirty=!!draft&&Object.keys(draft).some(k=>draft[k]!==saved?.[k])
+ return <section className="cp-panel mt-details" aria-label={title}><h3>{title}</h3><p>{personal?'Estos datos privados pertenecen a tu cuenta, independientemente de la modalidad.':'Los antecedentes comerciales corresponden exclusivamente a esta modalidad.'} Son datos declarados, no una verificación de identidad o representación legal.</p>
+ {!saved?<>{busy?<p role="status">Cargando antecedentes…</p>:<button type="button" className="mt-profile-primary" onClick={()=>setRevision(v=>v+1)}>Reintentar</button>}</>:draft?<form onSubmit={submit}>{fields[group].map(([k,label,type,max])=><label key={k}>{label}<input type={type} maxLength={max} value={draft[k]} disabled={busy} autoComplete="off" onChange={e=>{setDraft(old=>({...old,[k]:e.target.value}));setError('');setNotice('')}}/></label>)}<p>Por ahora puedes guardar antecedentes incompletos. Los requisitos para formalizar contratos o verificar tu identidad se comprobarán en el proceso correspondiente.</p><button type="submit" className="mt-profile-save" disabled={busy||!dirty}>{busy?'Guardando…':'Guardar cambios'}</button><button type="button" className="mt-profile-secondary" disabled={busy} onClick={()=>{setDraft(null);setError('')}}>Cancelar</button></form>:<><div className="mt-profile-summary">{fields[group].map(([k,label])=><div key={k}><small>{label}</small><span>{saved[k]||'Sin indicar'}</span></div>)}</div><button type="button" className="mt-profile-primary" disabled={busy} onClick={()=>{setDraft({...saved});setNotice('')}}>Editar antecedentes</button></>}
+ {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="mai-error">{error}</p>}
+ </section>
+}
