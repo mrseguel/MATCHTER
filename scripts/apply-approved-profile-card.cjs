@@ -38,3 +38,5 @@ run(process.execPath,['scripts/beta-approved-splash.cjs']);
 const html=fs.readFileSync('client/dist/index.html','utf8');
 assert.ok(html.includes('matchter-approved-splash')&&!html.includes('/assets/index-uMXV_zdd.js'));
 console.log('MATCHTER_APPROVED_PROFILE_CARD_RELEASE_OK');
+
+require('./fix-approved-profile-layout.cjs');
