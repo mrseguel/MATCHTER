@@ -342,3 +342,10 @@
 @container (max-width:285px){.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions{gap:12px;padding-inline:8px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .act:not(.sw-save)>button{width:70px;height:70px}.mt-functional-shell .sw-real .sw-v3-card .sw-live-actions .sw-save>button{width:44px;height:44px}}
 @media(max-height:600px){.mt-functional-shell .sw-screen-fit .sw-v3-card .sw-live-actions .act:not(.sw-save)>button{width:64px;height:64px}.mt-functional-shell .sw-screen-fit .sw-v3-card .sw-live-actions .sw-save>button{width:44px;height:44px}}
 @media(max-width:365px){.sw-project-title-icon{width:32px;height:32px}.sw-project-form .sw-project-title-lockup h3{font-size:14px}}
+
+/* Unit suffix in the approved publication form only. */
+.sw-project-form .sw-project-area-field{display:flex;align-items:center;position:relative;min-width:0}
+.sw-project-form .sw-project-area-field input{padding-right:42px}
+.sw-project-form .sw-project-area-field span{position:absolute;right:12px;font-weight:750;pointer-events:none;color:inherit}
+.sw-project-form .sw-project-area-field input::-webkit-inner-spin-button{appearance:none;margin:0}
+.sw-project-form .sw-project-area-field input{appearance:textfield}

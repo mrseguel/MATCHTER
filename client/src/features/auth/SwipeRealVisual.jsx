@@ -1,3 +1,4 @@
+import {surfaceLabel} from '../projects/surface.js'
 import {ReputationPage} from './ProfileReputation.jsx'
 import {CardMainPhoto,ProjectReferencePhoto} from './SwipeMedia.jsx'
 import React,{useRef,useState} from 'react'
@@ -33,7 +34,7 @@ export function SwipeRealActions({card,onAct,busy=false,allowPass=true}){
 function SwipeKeyFacts({card,project}){
  const status={available:'Disponible',limited:'Cupos limitados',unavailable:'No disponible'}[card.availability];
  const coverage=card.coverageRadius==='national'?'Todo Chile':card.coverageRadius?card.coverageRadius+' km cobertura':'Cobertura sin indicar';
- const facts=project?[[House,card.specialty||'Sin categoría'],[Ruler,project.area||'Área sin indicar'],[CalendarDays,project.timeline||'Plazo sin indicar']]:[[Zap,card.specialty||'Oficio sin indicar'],[Clock,status||'Disponibilidad sin indicar'],[ShieldCheck,coverage]];
+ const facts=project?[[House,card.specialty||'Sin categoría'],[Ruler,surfaceLabel(project.area)||'Área sin indicar'],[CalendarDays,project.timeline||'Plazo sin indicar']]:[[Zap,card.specialty||'Oficio sin indicar'],[Clock,status||'Disponibilidad sin indicar'],[ShieldCheck,coverage]];
  return <div className="sw-v3-tags">{facts.map(([Icon,label],i)=><span className="sw-v3-tag" key={i} title={label}><Icon size={13}/><span>{label}</span></span>)}</div>
 }
 export function SwipeRealCard({client,role,card:source,onAct,onOpen,onPortfolio,quickFilter=null,busy=false,swipe=true,distance=''}){
