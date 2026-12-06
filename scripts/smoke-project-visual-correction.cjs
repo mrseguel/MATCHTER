@@ -60,7 +60,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  const html=fs.readFileSync('client/dist/index.html','utf8');
  const styles=[...html.matchAll(/<link\b[^>]*href="([^"]+\.css)"[^>]*>/g)].map(m=>m[1]);
  assert.ok(styles.length,'Production CSS missing');
- for(const href of styles){const style=document.createElement('style');style.textContent=fs.readFileSync(path.join('client/dist',href.replace(/^\//,'')),'utf8');document.head.append(style)}
+ // The authenticated shell is lazy loaded: its CSS is not linked by the initial index.html.
+ const lazy=fs.readdirSync('client/dist/assets').filter(f=>f.endsWith('.css')).map(f=>'/assets/'+f).filter(f=>!styles.includes(f));
+ assert.ok(lazy.some(f=>/AuthLanding-/.test(f)),'Missing authenticated stylesheet');
+ for(const href of [...styles,...lazy]){const style=document.createElement('style');style.textContent=fs.readFileSync(path.join('client/dist',href.replace(/^\//,'')),'utf8');document.head.append(style);assert.ok(style.sheet,'CSS parse failed: '+href)}
+ assert.ok([...document.styleSheets].some(sheet=>[...sheet.cssRules].some(rule=>rule.selectorText?.includes('.mp-compact-card')&&rule.style?.getPropertyValue('background'))),'Final project rules not loaded');
+ console.log('MATCHTER_COMPILED_AUTH_CSS_LOADED '+[...styles,...lazy].join(','));
  const computed=(el,prop)=>{assert.ok(el,'Missing visual target '+prop);return window.getComputedStyle(el)[prop]};
  const verifyColor=(el,prop,expected)=>{assert.equal(computed(el,prop),expected,el.className+' '+prop)};
  for(const card of list().querySelectorAll('.mp-compact-card')){verifyColor(card,'backgroundColor','rgb(255, 255, 255)');verifyColor(card,'borderTopColor','rgb(223, 229, 237)');verifyColor(card.querySelector('.mp-compact-copy strong'),'color','rgb(20, 46, 80)')}
