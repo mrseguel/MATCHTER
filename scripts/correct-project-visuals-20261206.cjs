@@ -123,6 +123,14 @@ fs.writeFileSync(base+'projects/projectVisualCorrection.css',[
 '[data-matchter-theme=dark] #root :is(.mp-adn-metrics>div,.mp-adn-management .mp-section,.mp-adn-management .mp-section-detail),[data-matchter-theme=dark] #root .mt-functional-shell .mp-adn-management .mp-section>button{background:var(--soft)!important;color:var(--tx)!important}',
 '@media(max-width:360px){#root .mt-functional-shell .mai-card .real-my-projects .mp-root button.mp-compact-card,#root .mt-functional-shell .mai-card button.mp-compact-card{padding:9px!important;gap:6px!important}#root .mp-compact-card .mp-compact-copy strong{font-size:12px}#root .mp-compact-card .mp-compact-status small{font-size:9px}#root .mp-adn-summary,#root .mp-adn-public-hero{padding:11px}#root .mp-adn-heading h2,#root .mp-adn-public-copy h2{font-size:19px}}'
 ].join('\n')+'\n');
+// The AuthLanding stylesheet loads after the profile chunk. Legacy defaults must not target
+// these dedicated controls. Keep the final project style rules in that last stylesheet too.
+edit('auth/authIntegration.css',css=>{
+ const before=css;
+ css=css.replace(/\.mai-card button(?=\s*\{)/g,'.mai-card button:not(.mp-compact-card):not(.mp-adn-chat):not(.mp-stat-total):not(.mp-stat-swipe):not(.mp-stat-running):not(.mp-stat-finished):not(.mdx-stage-acquire)');
+ assert.notEqual(css,before,'Legacy button selector not found');
+ return css+'\n'+fs.readFileSync(base+'projects/projectVisualCorrection.css','utf8')+'\n#root .mt-functional-shell .mai-card .real-my-projects .mp-root .mdx-offer button.mdx-stage-acquire{background:#ff5a00!important;color:#fff!important;border-color:#ff5a00!important}\n';
+});
 console.log('MATCHTER_PROJECT_VISUAL_CORRECTION_SOURCE_OK');
 execFileSync('npm',['run','build','-w','client'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/beta-approved-splash.cjs'],{stdio:'inherit'});
