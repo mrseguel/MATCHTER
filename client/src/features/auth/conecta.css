@@ -55,3 +55,6 @@
 .cn-feed.cn-depth-feed{overflow:clip;overscroll-behavior:contain;touch-action:pan-x!important}
 .cn-depth-feed>.cn-feed-page,.cn-depth-feed .sw-live-card{touch-action:pan-x!important}
 .cn-depth-feed .sw-quick-scroll{touch-action:pan-x!important}
+
+/* Smooth compositor-only animation. No CSS transition competes with finger or rAF. */
+.cn-depth-feed>.cn-feed-page{transition:none!important;filter:none!important;-webkit-backface-visibility:hidden;backface-visibility:hidden}
