@@ -1,0 +1,1 @@
+ALTER TABLE matchter.social_highlights ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '' CHECK(char_length(description)<=500), ADD COLUMN IF NOT EXISTS extra_photos bytea[] NOT NULL DEFAULT '{}'::bytea[] CHECK(cardinality(extra_photos)<=4);
