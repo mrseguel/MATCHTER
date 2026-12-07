@@ -1,7 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ArrowUp,ArrowDown,ArrowUpDown,Check,X} from 'lucide-react'
-import {boundedIndex,tutorialKey,CONECTA_TRANSITION_MS,clamp,easeDeck,deckPose,dragTarget} from './conectaNavigation.mjs'
+import {boundedIndex,tutorialKey,CONECTA_TRANSITION_MS,clamp,easeDeck,deckPose,dragTarget,settleDuration} from './conectaNavigation.mjs'
 import './conecta.css'
 
 function Avatar({helmet=false}){
@@ -34,33 +34,52 @@ export function ConectaTutorial({onClose}){
 
 export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accountId,onTutorialClose}){
  const sc=useRef(null),hintTimer=useRef(null),position=useRef(index),committed=useRef(index),goal=useRef(index),frame=useRef(0),drag=useRef(null),suppress=useRef(false),wheelAt=useRef(-Infinity),listRef=useRef(''),readyRef=useRef(false),latest=useRef(null)
- const touchHandlers=useRef(null);
- const [hints,setHints]=useState(false),[tutorial,setTutorial]=useState(false),[booted,setBooted]=useState(false),[moving,setMoving]=useState(false)
+ const touchHandlers=useRef(null),moving=useRef(false),height=useRef(1),painted=useRef(new Set()),reducedRef=useRef(false),pendingPaint=useRef(null),dragFrame=useRef(0);
+ const [hints,setHints]=useState(false),[tutorial,setTutorial]=useState(false),[booted,setBooted]=useState(false)
  const key=tutorialKey(accountId),deckIndex=boundedIndex(index,cards.length),locked=disabled||tutorial;
  const signature=cards.map(c=>c.id).join('|');
  latest.current={count:cards.length,onIndex,locked,index:deckIndex};
- const reduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- function stop(){if(frame.current){cancelAnimationFrame(frame.current);frame.current=0}}
- function paint(value){
+ const reduced=()=>reducedRef.current;
+ function stop(){if(frame.current){cancelAnimationFrame(frame.current);frame.current=0}if(dragFrame.current){cancelAnimationFrame(dragFrame.current);dragFrame.current=0}pendingPaint.current=null}
+ function measure(){height.current=sc.current?.clientHeight||1}
+ function paint(value,reset=false){
    const node=sc.current;if(!node)return;
-   position.current=value;const h=node.clientHeight||1,r=reduced();
-   Array.from(node.children).forEach((page,i)=>{
+   position.current=value;
+   const h=height.current,r=reduced(),next=new Set([Math.floor(value),Math.ceil(value)].filter(i=>i>=0&&i<node.children.length));
+   const indices=reset?Array.from({length:node.children.length},(_,i)=>i):new Set([...painted.current,...next]);
+   for(const i of indices){
+     const page=node.children[i];if(!page)continue;
      const pose=deckPose(i-value,h,r);
      page.style.visibility=pose.visible?'visible':'hidden';
      page.style.transform=pose.transform;page.style.opacity=String(pose.opacity);
-     page.style.filter=pose.brightness===1?'none':'brightness('+pose.brightness+')';
+     page.style.willChange=next.has(i)?'transform, opacity':'auto';
+   }
+   painted.current=next;
+ }
+ function queuePaint(value){
+   pendingPaint.current=value;
+   if(dragFrame.current)return;
+   dragFrame.current=requestAnimationFrame(()=>{
+     dragFrame.current=0;
+     const value=pendingPaint.current;pendingPaint.current=null;
+     if(value!=null)paint(value);
    });
  }
+ function flushPaint(){
+   if(dragFrame.current){cancelAnimationFrame(dragFrame.current);dragFrame.current=0}
+   const value=pendingPaint.current;pendingPaint.current=null;
+   if(value!=null)paint(value);
+ }
  function finish(to,notify){
-   stop();goal.current=to;committed.current=to;paint(to);setMoving(false);
+   stop();goal.current=to;committed.current=to;paint(to);moving.current=false;
    if(notify&&latest.current.index!==to)latest.current.onIndex(to);
  }
  function go(value,notify=true){
-   const to=boundedIndex(value,latest.current.count),from=position.current;
+   flushPaint();const to=boundedIndex(value,latest.current.count),from=position.current;
    stop();goal.current=to;
    if(reduced()||Math.abs(from-to)<.0001){finish(to,notify);return}
-   setMoving(true);
-   const start=performance.now(),duration=CONECTA_TRANSITION_MS;
+   moving.current=true;
+   const start=performance.now(),duration=settleDuration(to-from);
    function tick(now){
      const t=clamp((now-start)/duration,0,1);
      paint(from+(to-from)*easeDeck(t));
@@ -81,7 +100,7 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
  function dismiss(){if(key)try{localStorage.setItem(key,'1')}catch{}setTutorial(false);onTutorialClose?.()}
  useLayoutEffect(()=>{
    if(!readyRef.current||listRef.current!==signature){
-     readyRef.current=true;listRef.current=signature;drag.current=null;finish(deckIndex,false);return
+     readyRef.current=true;listRef.current=signature;drag.current=null;measure();paint(deckIndex,true);finish(deckIndex,false);return
    }
    if(deckIndex!==goal.current||(!frame.current&&!drag.current&&Math.abs(position.current-deckIndex)>.0001))go(deckIndex,false);
  },[deckIndex,signature]);
@@ -90,13 +109,14 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
  },[locked]);
  useEffect(()=>{
    const node=sc.current;if(!node)return;
-   const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>paint(position.current));
+   measure();reducedRef.current=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>{measure();paint(position.current,true)});
    resize?.observe(node);
    function wheel(e){
      if(latest.current.locked||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||Math.abs(e.deltaY)<3)return;
      e.preventDefault();
      if(frame.current||drag.current)return;
-     const now=performance.now();if(now-wheelAt.current<650)return;
+     const now=performance.now();if(now-wheelAt.current<340)return;
      wheelAt.current=now;go(committed.current+Math.sign(e.deltaY));
    }
    node.addEventListener('wheel',wheel,{passive:false});
@@ -116,15 +136,15 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
      if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
      d.axis=Math.abs(dy)>=Math.abs(dx)?'vertical':'horizontal';
      if(d.axis==='vertical'){
-       suppress.current=true;setMoving(true);
+       suppress.current=true;moving.current=true;
        try{sc.current.setPointerCapture(e.pointerId)}catch{}
      }
    }
    if(d.axis!=='vertical')return;
    if(e.cancelable)e.preventDefault();
-   const h=sc.current.clientHeight||1;
+   const h=height.current;
    const next=clamp(d.origin+clamp(dy/(h*.83),-1,1),0,latest.current.count-1);
-   paint(next);
+   queuePaint(next);
  }
  function up(e,cancel=false){
    if(e.pointerType==='touch')return;
@@ -151,12 +171,12 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
      if(!d.axis){
        if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
        d.axis=Math.abs(dy)>=Math.abs(dx)?'vertical':'horizontal';
-       if(d.axis==='vertical'){suppress.current=true;setMoving(true)}
+       if(d.axis==='vertical'){suppress.current=true;moving.current=true}
      }
      if(d.axis!=='vertical')return;
      if(e.cancelable)e.preventDefault();
-     const h=sc.current.clientHeight||1;
-     paint(clamp(d.origin+clamp(dy/(h*.83),-1,1),0,latest.current.count-1));
+     const h=height.current;
+     queuePaint(clamp(d.origin+clamp(dy/(h*.83),-1,1),0,latest.current.count-1));
    },
    end(e,cancel=false){
      const d=drag.current;if(!d?.touch)return;
@@ -180,7 +200,7 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
    return()=>{node.removeEventListener('touchstart',start);node.removeEventListener('touchmove',move);node.removeEventListener('touchend',end);node.removeEventListener('touchcancel',cancel)}
  },[]);
  function keydown(e){
-   if(locked||moving||e.target.closest('button,input,select,textarea,a,[data-no-swipe]'))return;
+   if(locked||moving.current||e.target.closest('button,input,select,textarea,a,[data-no-swipe]'))return;
    if(['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.key)){
      e.preventDefault();go(committed.current+(['ArrowDown','PageDown'].includes(e.key)?1:-1))
    }
@@ -188,7 +208,7 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
  return <div className="cn-feed-frame">
  <div ref={sc} className="cn-feed cn-depth-feed" role="region" aria-label="Exploración de tarjetas" tabIndex={0} onKeyDown={keydown}
  onPointerDown={down} onPointerMove={move} onPointerUp={e=>up(e)} onPointerCancel={e=>up(e,true)} onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId)up(e,true)}}
- onClickCapture={e=>{if((suppress.current&&e.detail!==0)||moving||locked){e.preventDefault();e.stopPropagation();suppress.current=false}}} onDragStart={e=>e.preventDefault()}>
+ onClickCapture={e=>{if((suppress.current&&e.detail!==0)||moving.current||locked){e.preventDefault();e.stopPropagation();suppress.current=false}}} onDragStart={e=>e.preventDefault()}>
  {cards.map((c,i)=><div className="cn-feed-page" key={c.id} style={{zIndex:i+1}} inert={i===deckIndex?undefined:''} aria-hidden={i!==deckIndex}>{renderCard(c)}</div>)}
  </div>
  {hints&&!tutorial&&<><span className="cn-hint cn-hint-up" aria-hidden="true"><ArrowUp size={11}/>Desliza hacia arriba para avanzar</span><span className="cn-hint cn-hint-down" aria-hidden="true">Desliza hacia abajo para volver<ArrowDown size={11}/></span></>}
