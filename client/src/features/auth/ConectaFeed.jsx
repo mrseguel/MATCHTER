@@ -34,6 +34,7 @@ export function ConectaTutorial({onClose}){
 
 export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accountId,onTutorialClose}){
  const sc=useRef(null),hintTimer=useRef(null),position=useRef(index),committed=useRef(index),goal=useRef(index),frame=useRef(0),drag=useRef(null),suppress=useRef(false),wheelAt=useRef(-Infinity),listRef=useRef(''),readyRef=useRef(false),latest=useRef(null)
+ const touchHandlers=useRef(null);
  const [hints,setHints]=useState(false),[tutorial,setTutorial]=useState(false),[booted,setBooted]=useState(false),[moving,setMoving]=useState(false)
  const key=tutorialKey(accountId),deckIndex=boundedIndex(index,cards.length),locked=disabled||tutorial;
  const signature=cards.map(c=>c.id).join('|');
@@ -102,16 +103,18 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
    return()=>{resize?.disconnect();node.removeEventListener('wheel',wheel);stop()}
  },[]);
  function down(e){
+   if(e.pointerType==='touch')return;
    suppress.current=false;
    if(locked||frame.current||e.isPrimary===false||e.button!==0||e.target.closest('input,select,textarea,[contenteditable=true],[data-no-swipe]'))return;
    drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,origin:committed.current,axis:null};
  }
  function move(e){
+   if(e.pointerType==='touch')return;
    const d=drag.current;if(!d||d.id!==e.pointerId||locked)return;
    const dy=d.y-e.clientY,dx=e.clientX-d.x;
    if(!d.axis){
      if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
-     d.axis=Math.abs(dy)>Math.abs(dx)*1.12?'vertical':'horizontal';
+     d.axis=Math.abs(dy)>=Math.abs(dx)?'vertical':'horizontal';
      if(d.axis==='vertical'){
        suppress.current=true;setMoving(true);
        try{sc.current.setPointerCapture(e.pointerId)}catch{}
@@ -124,6 +127,7 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
    paint(next);
  }
  function up(e,cancel=false){
+   if(e.pointerType==='touch')return;
    const d=drag.current;if(!d||d.id!==e.pointerId)return;
    drag.current=null;
    if(d.axis!=='vertical')return;
@@ -131,6 +135,50 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
    const to=cancel||locked?d.origin:dragTarget(d.origin,d.y-e.clientY,sc.current.clientHeight,latest.current.count);
    go(to,!cancel&&!locked);
  }
+ // Native non-passive touch handling keeps Safari's touch stream independent
+ // of the pointer-capture lifecycle and of the moving card's hit-testing.
+ touchHandlers.current={
+   start(e){
+     suppress.current=false;
+     if(locked||frame.current||e.touches.length!==1||e.target.closest('input,select,textarea,[contenteditable=true],[data-no-swipe]'))return;
+     const t=e.changedTouches[0];
+     drag.current={id:t.identifier,x:t.clientX,y:t.clientY,lastY:t.clientY,origin:committed.current,axis:null,touch:true};
+   },
+   move(e){
+     const d=drag.current;if(!d?.touch||locked)return;
+     const t=Array.from(e.changedTouches).find(t=>t.identifier===d.id);if(!t)return;
+     const dy=d.y-t.clientY,dx=t.clientX-d.x;d.lastY=t.clientY;
+     if(!d.axis){
+       if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
+       d.axis=Math.abs(dy)>=Math.abs(dx)?'vertical':'horizontal';
+       if(d.axis==='vertical'){suppress.current=true;setMoving(true)}
+     }
+     if(d.axis!=='vertical')return;
+     if(e.cancelable)e.preventDefault();
+     const h=sc.current.clientHeight||1;
+     paint(clamp(d.origin+clamp(dy/(h*.83),-1,1),0,latest.current.count-1));
+   },
+   end(e,cancel=false){
+     const d=drag.current;if(!d?.touch)return;
+     const t=Array.from(e.changedTouches).find(t=>t.identifier===d.id);
+     if(!t&&!cancel)return;
+     drag.current=null;
+     if(d.axis!=='vertical')return;
+     if(e.cancelable)e.preventDefault();
+     const delta=d.y-(t?.clientY??d.lastY);
+     const to=cancel||locked?d.origin:dragTarget(d.origin,delta,sc.current.clientHeight,latest.current.count);
+     go(to,!cancel&&!locked);
+   }
+ };
+ useEffect(()=>{
+   const node=sc.current;if(!node)return;
+   const start=e=>touchHandlers.current.start(e),move=e=>touchHandlers.current.move(e),end=e=>touchHandlers.current.end(e),cancel=e=>touchHandlers.current.end(e,true);
+   node.addEventListener('touchstart',start,{passive:true});
+   node.addEventListener('touchmove',move,{passive:false});
+   node.addEventListener('touchend',end,{passive:false});
+   node.addEventListener('touchcancel',cancel,{passive:false});
+   return()=>{node.removeEventListener('touchstart',start);node.removeEventListener('touchmove',move);node.removeEventListener('touchend',end);node.removeEventListener('touchcancel',cancel)}
+ },[]);
  function keydown(e){
    if(locked||moving||e.target.closest('button,input,select,textarea,a,[data-no-swipe]'))return;
    if(['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.key)){
@@ -141,7 +189,7 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
  <div ref={sc} className="cn-feed cn-depth-feed" role="region" aria-label="Exploración de tarjetas" tabIndex={0} onKeyDown={keydown}
  onPointerDown={down} onPointerMove={move} onPointerUp={e=>up(e)} onPointerCancel={e=>up(e,true)} onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId)up(e,true)}}
  onClickCapture={e=>{if((suppress.current&&e.detail!==0)||moving||locked){e.preventDefault();e.stopPropagation();suppress.current=false}}} onDragStart={e=>e.preventDefault()}>
- {cards.map((c,i)=><div className="cn-feed-page" key={c.id} style={{zIndex:i+1}} inert={i===deckIndex&&!moving&&!locked?undefined:''} aria-hidden={i!==deckIndex||moving||locked}>{renderCard(c)}</div>)}
+ {cards.map((c,i)=><div className="cn-feed-page" key={c.id} style={{zIndex:i+1}} inert={i===deckIndex?undefined:''} aria-hidden={i!==deckIndex}>{renderCard(c)}</div>)}
  </div>
  {hints&&!tutorial&&<><span className="cn-hint cn-hint-up" aria-hidden="true"><ArrowUp size={11}/>Desliza hacia arriba para avanzar</span><span className="cn-hint cn-hint-down" aria-hidden="true">Desliza hacia abajo para volver<ArrowDown size={11}/></span></>}
  {tutorial&&<ConectaTutorial onClose={dismiss}/>}
