@@ -11,7 +11,7 @@ edit('server/src/authPreviewRoutes.js',s=>{
  s=once(s,"import {createHomeExperienceService} from './homeExperience.js'","import {createHomeExperienceService} from './homeExperience.js'\nimport {createSocialProfilesService} from './socialProfilesService.js'");
  s=once(s,'homeExperience:createHomeExperienceService({db:pool,verifyIdentity}),','homeExperience:createHomeExperienceService({db:pool,verifyIdentity}),socialProfiles:createSocialProfilesService({db:pool,verifyIdentity}),');
  const anchor="  router.get('/profiles/home',handle((svc,req)=>svc.homeExperience.get(req.get('authorization'))))";
- return once(s,anchor,anchor+"\n  router.get('/profiles/social',handle((s,r)=>s.socialProfiles.get(r.get('authorization'),r.query.profileId)))\n  router.post('/profiles/social',handle((s,r)=>s.socialProfiles.save(r.get('authorization'),r.body)))\n  router.get('/profiles/social/photo',handle((s,r)=>s.socialProfiles.photo(r.get('authorization'),r.query)))\n  router.post('/profiles/social/photo',handle((s,r)=>s.socialProfiles.savePhoto(r.get('authorization'),r.body)))\n  router.post('/profiles/social/follow',handle((s,r)=>s.socialProfiles.follow(r.get('authorization'),r.body)))\n  router.post('/profiles/social/highlight',handle((s,r)=>s.socialProfiles.saveHighlight(r.get('authorization'),r.body)))");
+ return once(s,anchor,anchor+"\n  router.get('/profiles/social',handle((s,r)=>s.socialProfiles.get(r.get('authorization'),r.query.profileId)))\n  router.post('/profiles/social',handle((s,r)=>s.socialProfiles.save(r.get('authorization'),r.body)))\n  router.get('/profiles/social/photo',handle((s,r)=>s.socialProfiles.photo(r.get('authorization'),r.query)))\n  router.post('/profiles/social/photo',handle((s,r)=>s.socialProfiles.savePhoto(r.get('authorization'),r.body)))\n  router.post('/profiles/social/follow',handle((s,r)=>s.socialProfiles.follow(r.get('authorization'),r.body)))\n  router.post('/profiles/social/highlight',handle((s,r)=>s.socialProfiles.saveHighlight(r.get('authorization'),r.body)))\n  router.get('/profiles/social/search',handle((s,r)=>s.socialProfiles.search(r.get('authorization'),r.query.q)))");
 });
 edit('client/src/features/auth/ProfileSwitch.jsx',s=>{
  s="import {PublicIdentityScreen} from './experience/PublicIdentityScreen.jsx'\nimport {ApprovedProfileSelector} from './experience/ApprovedHomeExperience.jsx'\n"+s;
@@ -61,6 +61,7 @@ const expected=[...['PublicIdentityScreen.jsx','socialProfiles.css','socialProfi
 assert.deepEqual([...new Set([...Object.keys(before),...Object.keys(after)])].filter(p=>before[p]!==after[p]).sort(),expected);
 console.log('MATCHTER_PUBLIC_IDENTITY_SCOPED_DIFF_OK');
 execFileSync(process.execPath,['--test','server/src/socialProfilesService.test.js'],{stdio:'inherit'});
+require('./apply-final-social-refinements.cjs');
 execFileSync(process.execPath,['scripts/smoke-social-profile.cjs'],{stdio:'inherit'});
 execFileSync('npm',['run','build','-w','client'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/beta-approved-splash.cjs'],{stdio:'inherit'});

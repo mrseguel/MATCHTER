@@ -84,3 +84,38 @@
 #root .msp-root .msp-highlight-preview{width:64px;height:64px;object-fit:cover;border-radius:50%}
 #root .msp-root .msp-project .msp-ring{margin:0}
 [data-matchter-theme=dark] #root .msp-root .msp-highlight-block{background:#293f55}
+
+/* Final approved profile refinements; no selectors outside the profile. */
+#root .msp-root .msp-cover{height:215px;display:block!important;width:100%!important;padding:0!important;margin:0!important;border-radius:15px 15px 0 0!important;isolation:isolate}
+#root .msp-root .msp-cover>img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;object-fit:cover!important;margin:0!important;border-radius:0!important;padding:0!important}
+#root .msp-root .msp-cover .mx-profile-switch{position:absolute!important;top:10px;left:12px;right:12px;margin:0!important;z-index:3;background:#e5eaf1f5!important;border-radius:10px;box-shadow:0 3px 10px #14233020,inset 0 2px 4px #152e5012}
+#root .msp-root .msp-cover .mx-profile-switch button{height:30px!important;min-height:30px!important;padding:0 3px!important;gap:5px;font-size:10.5px!important}
+#root .msp-root .msp-cover .mx-profile-switch button svg{width:14px;height:14px}
+#root .msp-root .msp-cover .mx-profile-switch button .mx-light{position:static;transform:none;order:-1;width:5px;height:5px;flex:none;background:transparent;box-shadow:none}
+#root .msp-root .msp-cover .mx-profile-switch button[aria-pressed=true] .mx-light{background:#f47721}
+#root .msp-root .msp-cover .mx-profile-switch button:not([aria-pressed=true]) span{color:#526882!important;-webkit-text-fill-color:#526882!important}
+#root .msp-root .msp-cover .mx-profile-switch button[aria-pressed=true] span{color:white!important;-webkit-text-fill-color:white!important}
+#root .msp-root .msp-intro h2,#root .msp-root .msp-counts strong,#root .msp-root .msp-highlight-head>b,#root .msp-root .msp-story b{color:var(--msp-ink)!important;-webkit-text-fill-color:var(--msp-ink)!important}
+#root .msp-root .msp-counts small,#root .msp-root .msp-story small{color:var(--msp-muted)!important;-webkit-text-fill-color:var(--msp-muted)!important}
+#root .msp-root .msp-role,#root .msp-root .msp-stats b,#root .msp-root .msp-stats small{color:#152e50!important;-webkit-text-fill-color:#152e50!important}
+#root .msp-root .msp-stories .msp-story{display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;min-height:0!important}
+#root .msp-root .msp-stories .msp-ring{margin:0 0 7px!important;flex:0 0 64px}
+#root .msp-root .msp-stories .msp-story-edit{height:71px!important;display:flex!important;justify-content:center;align-items:flex-start}
+#root .msp-root .msp-social-tabs button{display:grid!important;place-items:center;min-height:46px!important;padding:8px!important}
+#root .msp-root .msp-social-tabs svg{width:25px;height:25px}
+#root .msp-root .msp-social-panel{padding:16px;border-bottom:1px solid var(--msp-line)}
+#root .msp-root .msp-social-panel label{display:block;color:var(--msp-ink)}
+#root .msp-root .msp-social-panel input{width:100%;margin:8px 0;padding:11px;background:var(--msp-bg);color:var(--msp-ink);border:1px solid var(--msp-line);border-radius:8px}
+#root .msp-root .msp-search-result{display:block;width:100%;margin:8px 0;text-align:left}
+@media(max-width:380px){#root .msp-root .msp-cover{height:196px}#root .msp-root .msp-cover .mx-profile-switch{left:9px;right:9px}#root .msp-root .msp-cover .mx-profile-switch button{font-size:10px!important;gap:3px}}
+#root .mt-shared-header .mt-social-tools{display:flex;align-items:center;gap:5px}
+#root .mt-shared-header .mt-social-tools button{display:grid!important;place-items:center;width:27px!important;min-width:0!important;min-height:30px!important;padding:2px!important;border:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;margin:0!important}
+#root .mt-shared-header .mt-social-tools svg{width:21px;height:21px}
+#root .mt-home-entry{display:flex!important;align-items:center;gap:12px;width:100%!important;text-align:left!important;background:#142330!important;color:white!important;border:1px solid #142330!important;border-radius:11px!important;padding:13px!important;box-shadow:none!important}
+#root .mt-home-entry span{flex:1;display:block;text-align:left}
+#root .mt-home-entry small{display:block;color:#c4d2e2!important;-webkit-text-fill-color:#c4d2e2!important;font-size:10px;margin-bottom:4px}
+#root .mt-home-entry b{display:block;color:white!important;-webkit-text-fill-color:white!important;font-size:16px}
+#root .mt-home-entry>svg:first-child{color:#ff8b3b!important;flex:none}
+#root .mt-home-entry>svg:last-child{color:white!important;flex:none}
+#root .mt-home-description{font-size:11.5px;line-height:1.6;margin:8px 3px 20px;color:#526882!important;-webkit-text-fill-color:#526882!important}
+[data-matchter-theme=dark] #root .mt-home-description{color:#bdcde0!important;-webkit-text-fill-color:#bdcde0!important}
