@@ -11,7 +11,7 @@ edit('server/src/authPreviewRoutes.js',s=>{
  s=once(s,"import {createHomeExperienceService} from './homeExperience.js'","import {createHomeExperienceService} from './homeExperience.js'\nimport {createSocialProfilesService} from './socialProfilesService.js'");
  s=once(s,'homeExperience:createHomeExperienceService({db:pool,verifyIdentity}),','homeExperience:createHomeExperienceService({db:pool,verifyIdentity}),socialProfiles:createSocialProfilesService({db:pool,verifyIdentity}),');
  const anchor="  router.get('/profiles/home',handle((svc,req)=>svc.homeExperience.get(req.get('authorization'))))";
- return once(s,anchor,anchor+"\n  router.get('/profiles/social',handle((s,r)=>s.socialProfiles.get(r.get('authorization'),r.query.profileId)))\n  router.post('/profiles/social',handle((s,r)=>s.socialProfiles.save(r.get('authorization'),r.body)))\n  router.get('/profiles/social/photo',handle((s,r)=>s.socialProfiles.photo(r.get('authorization'),r.query)))\n  router.post('/profiles/social/photo',handle((s,r)=>s.socialProfiles.savePhoto(r.get('authorization'),r.body)))\n  router.post('/profiles/social/follow',handle((s,r)=>s.socialProfiles.follow(r.get('authorization'),r.body)))");
+ return once(s,anchor,anchor+"\n  router.get('/profiles/social',handle((s,r)=>s.socialProfiles.get(r.get('authorization'),r.query.profileId)))\n  router.post('/profiles/social',handle((s,r)=>s.socialProfiles.save(r.get('authorization'),r.body)))\n  router.get('/profiles/social/photo',handle((s,r)=>s.socialProfiles.photo(r.get('authorization'),r.query)))\n  router.post('/profiles/social/photo',handle((s,r)=>s.socialProfiles.savePhoto(r.get('authorization'),r.body)))\n  router.post('/profiles/social/follow',handle((s,r)=>s.socialProfiles.follow(r.get('authorization'),r.body)))\n  router.post('/profiles/social/highlight',handle((s,r)=>s.socialProfiles.saveHighlight(r.get('authorization'),r.body)))");
 });
 edit('client/src/features/auth/ProfileSwitch.jsx',s=>{
  s="import {PublicIdentityScreen} from './experience/PublicIdentityScreen.jsx'\nimport {ApprovedProfileSelector} from './experience/ApprovedHomeExperience.jsx'\n"+s;
@@ -30,13 +30,23 @@ edit('client/src/features/auth/ProfileSwitch.jsx',s=>{
 edit('client/src/features/auth/RealSwipe.jsx',s=>{
  s=once(s,'export function RealSwipe({client,role,onOpenMessages,','export function RealSwipe({client,role,onOpenMessages,onOpenIdentity,');
  s=once(s,'<SwipeRealCard client={client} role={role} card={c}','<SwipeRealCard onIdentity={onOpenIdentity&&!c.project?()=>onOpenIdentity(c.id):undefined} client={client} role={role} card={c}');
- s=once(s,'onOpen={()=>setDetails({id:c.id,portfolio:false,clientInfo:!!c.project})} onPortfolio={()=>setDetails({id:c.id,portfolio:!c.project,clientInfo:false})}',"onOpen={()=>!c.project&&onOpenIdentity?onOpenIdentity(c.id,'professional'):setDetails({id:c.id,portfolio:false,clientInfo:!!c.project})} onPortfolio={()=>!c.project&&onOpenIdentity?onOpenIdentity(c.id,'professional'):setDetails({id:c.id,portfolio:!c.project,clientInfo:false})}");
+ // Keep original Ver perfil completo and Ver portafolio destinations unchanged.
  return s;
 });
 edit('client/src/features/auth/SwipeRealVisual.jsx',s=>{
- s=once(s,'card:source,onAct,onOpen,onPortfolio,','card:source,onAct,onOpen,onPortfolio,onIdentity,');
- s=once(s,"<ProfilePortrait key={card.id+':'+(card.publicProfilePhotoUrl||'')} card={card}/>",'onIdentity?<button type="button" className="msp-identity-link" aria-label="Ver perfil social" onClick={onIdentity}><ProfilePortrait key={card.id} card={card}/></button>:<ProfilePortrait key={card.id} card={card}/>');
- s=once(s,'<b>{card.name}</b>{!project&&card.identityVerified','{onIdentity?<button type="button" className="msp-identity-link" onClick={onIdentity}><b>{card.name}</b></button>:<b>{card.name}</b>}{!project&&card.identityVerified');
+ const original=s;
+ const pairs=[
+ ['function ProfilePortrait({card})','function ProfilePortrait({card,onIdentity})'],
+ ['<div className="av sw-live-avatar">','<div className="av sw-live-avatar" {...identityActivation(onIdentity)}>'],
+ ['const initials=name=>','const identityActivation=fn=>fn?{role:"button",tabIndex:0,"data-no-swipe":true,"aria-label":"Ver perfil social",onClick:fn,onKeyDown:e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fn()}}}:{};\nconst initials=name=>'],
+ ['card:source,onAct,onOpen,onPortfolio,','card:source,onAct,onOpen,onPortfolio,onIdentity,'],
+ ["<ProfilePortrait key={card.id+':'+(card.publicProfilePhotoUrl||'')} card={card}/>","<ProfilePortrait key={card.id+':'+(card.publicProfilePhotoUrl||'')} card={card} onIdentity={onIdentity}/>"],
+ ['<b>{card.name}</b>{!project&&card.identityVerified','<b {...identityActivation(onIdentity)}>{card.name}</b>{!project&&card.identityVerified']
+ ];
+ for(const [a,b] of pairs)s=once(s,a,b);
+ let restored=s;for(const [a,b] of pairs.slice().reverse())restored=once(restored,b,a);
+ assert.equal(restored,original,'Swipe structure must remain byte-identical except activation attributes');
+ console.log('MATCHTER_SWIPE_ORIGINAL_STRUCTURE_RESTORED');
  return s;
 });
 edit(dir+'/useHomeExperience.js',s=>{

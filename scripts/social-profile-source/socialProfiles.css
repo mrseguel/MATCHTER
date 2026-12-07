@@ -60,4 +60,27 @@
 #root .msp-root .msp-lightbox img{max-width:100%;max-height:75vh;object-fit:contain}
 [data-matchter-theme=dark] #root .msp-root{--msp-ink:#e8eff9;--msp-muted:#bdcde0;--msp-bg:#203247;--msp-line:#405670}
 @media(max-width:370px){#root .msp-root .msp-avatar{width:76px;height:76px}#root .msp-root .msp-counts strong{font-size:18px}#root .msp-root .msp-cover{height:145px}}
-#root .msp-identity-link{background:transparent!important;color:inherit!important;border:0!important;padding:0!important;box-shadow:none!important;display:inline-flex!important;align-items:center;text-align:left;gap:4px}
+
+/* Scoped safeguards against global button sizing. Swipe has no new style rules. */
+#root .msp-root .msp-cover button.msp-coveredit{position:absolute!important;left:auto!important;right:12px!important;top:auto!important;bottom:12px!important;width:auto!important;min-width:0!important;max-width:calc(100% - 24px)!important;height:auto!important;min-height:0!important;margin:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;white-space:nowrap!important;padding:8px 11px!important;z-index:2}
+#root .msp-root .msp-cover button.msp-coveredit svg{flex:0 0 15px}
+#root .msp-root .msp-highlight-block{margin:0 12px 14px;border:1px solid var(--msp-line);border-radius:13px;padding:14px;background:#f4f7fa}
+#root .msp-root .msp-highlight-head{display:flex!important;align-items:center;justify-content:space-between;gap:8px}
+#root .msp-root .msp-highlight-head>b{flex:1;white-space:normal;font-size:14px;font-weight:750}
+#root .msp-root .msp-highlight-head button.msp-link{flex:0 0 auto!important;width:auto!important;min-width:0!important;margin:0!important;white-space:nowrap!important}
+#root .msp-root .msp-highlight-block>p{font-size:11px;margin:5px 0 8px}
+#root .msp-root .msp-stories{display:flex;gap:12px;align-items:flex-start;padding:5px 0 2px}
+#root .msp-root .msp-stories .msp-story{flex:0 0 78px!important;width:78px!important;min-width:78px!important;max-width:78px!important;text-align:center;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:var(--msp-ink)!important;box-shadow:none!important;display:block!important}
+#root .msp-root .msp-stories .msp-story b{font-size:10px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
+#root .msp-root .msp-stories .msp-story small{display:block;font-size:10px;line-height:1.4}
+#root .msp-root .msp-ring{overflow:hidden;flex:none}
+#root .msp-root .msp-ring img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+#root .msp-root .msp-add-highlight .msp-ring{border-style:dashed;background:#fff7ef;color:#f47721}
+#root .msp-root .msp-story-edit{position:relative!important;width:68px!important;min-width:0!important;height:69px!important;min-height:0!important;padding:0!important;border:0!important;margin:0 auto!important;display:block!important;background:transparent!important;box-shadow:none!important}
+#root .msp-root .msp-story-pencil{position:absolute;right:0;bottom:3px;background:#f47721;color:white;border:2px solid white;border-radius:50%;padding:3px;display:grid;place-items:center}
+#root .msp-root .msp-highlight-editor{background:var(--msp-bg);border:1px solid var(--msp-line);border-radius:10px;padding:12px;margin-top:12px}
+#root .msp-root .msp-highlight-editor label{display:block;font-size:12px;margin:10px 0;color:var(--msp-ink)}
+#root .msp-root .msp-highlight-editor input:not([type=checkbox]){display:block;width:100%;padding:8px;margin-top:5px;border:1px solid var(--msp-line);border-radius:7px;color:var(--msp-ink);background:var(--msp-bg)}
+#root .msp-root .msp-highlight-preview{width:64px;height:64px;object-fit:cover;border-radius:50%}
+#root .msp-root .msp-project .msp-ring{margin:0}
+[data-matchter-theme=dark] #root .msp-root .msp-highlight-block{background:#293f55}
