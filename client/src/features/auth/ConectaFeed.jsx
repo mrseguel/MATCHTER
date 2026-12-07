@@ -32,7 +32,7 @@ export function ConectaTutorial({onClose}){
  <button ref={ok} className="cn-ok" type="button" onClick={onClose}>Entendido</button></div></section></div>,document.querySelector('.mt-functional-shell')||document.getElementById('root')||document.body)
 }
 
-export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accountId}){
+export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accountId,onTutorialClose}){
  const sc=useRef(null),settle=useRef(null),hintTimer=useRef(null),latest=useRef(index),[hints,setHints]=useState(false),[tutorial,setTutorial]=useState(false),[booted,setBooted]=useState(false)
  const key=tutorialKey(accountId);
  useEffect(()=>{
@@ -47,7 +47,7 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
    hintTimer.current=setTimeout(()=>setHints(false),3000);
    return()=>clearTimeout(hintTimer.current)
  },[booted,tutorial]);
- function dismiss(){if(key)try{localStorage.setItem(key,'1')}catch{}setTutorial(false)}
+ function dismiss(){if(key)try{localStorage.setItem(key,'1')}catch{}setTutorial(false);onTutorialClose?.()}
  useLayoutEffect(()=>{
    const node=sc.current;if(!node)return;
    const i=boundedIndex(index,cards.length);latest.current=i;
