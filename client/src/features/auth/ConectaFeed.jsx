@@ -140,7 +140,7 @@ export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accou
  return <div className="cn-feed-frame">
  <div ref={sc} className="cn-feed cn-depth-feed" role="region" aria-label="Exploración de tarjetas" tabIndex={0} onKeyDown={keydown}
  onPointerDown={down} onPointerMove={move} onPointerUp={e=>up(e)} onPointerCancel={e=>up(e,true)} onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId)up(e,true)}}
- onClickCapture={e=>{if(suppress.current||moving||locked){e.preventDefault();e.stopPropagation();suppress.current=false}}} onDragStart={e=>e.preventDefault()}>
+ onClickCapture={e=>{if((suppress.current&&e.detail!==0)||moving||locked){e.preventDefault();e.stopPropagation();suppress.current=false}}} onDragStart={e=>e.preventDefault()}>
  {cards.map((c,i)=><div className="cn-feed-page" key={c.id} style={{zIndex:i+1}} inert={i===deckIndex&&!moving&&!locked?undefined:''} aria-hidden={i!==deckIndex||moving||locked}>{renderCard(c)}</div>)}
  </div>
  {hints&&!tutorial&&<><span className="cn-hint cn-hint-up" aria-hidden="true"><ArrowUp size={11}/>Desliza hacia arriba para avanzar</span><span className="cn-hint cn-hint-down" aria-hidden="true">Desliza hacia abajo para volver<ArrowDown size={11}/></span></>}
