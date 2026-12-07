@@ -21,3 +21,5 @@ const authCss=matched[0];
 const authScripts=fs.readdirSync(assetDir).filter(f=>f.endsWith('.js')&&fs.readFileSync(assetDir+'/'+f,'utf8').includes(authCss));
 assert.ok(html.includes(authCss)||authScripts.length,'Profile stylesheet must be reachable from emitted bundle');
 console.log('MATCHTER_PROFILE_HORIZONTAL_LAYOUT_RELEASE_OK '+authCss+' linked via '+authScripts.join(','));
+
+require('./apply-home-experience-preview.cjs');

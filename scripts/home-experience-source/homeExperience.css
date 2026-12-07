@@ -1,0 +1,77 @@
+
+#root .mx-welcome,#root .mx-home-settings,#root .mx-profile-switch{font-family:inherit;box-sizing:border-box;color:#152e50;min-width:0}
+#root .mx-welcome *,#root .mx-home-settings *,#root .mx-profile-switch *{box-sizing:border-box}
+#root .mx-welcome{background:#fff;padding:14px 20px 24px;max-width:550px;margin:auto}
+#root .mx-welcome .mx-brand{text-align:center;color:#ef7622!important;font-size:32px;font-weight:850;letter-spacing:-1px;padding:10px 0 22px}
+#root .mx-welcome .mx-eyebrow{font-size:10px;letter-spacing:1.3px;color:#ed7925;font-weight:800}
+#root .mx-welcome h2{font-size:26px;line-height:1.2;letter-spacing:-.7px;margin:9px 0;color:#152e50!important}
+#root .mx-welcome p{font-size:13px;color:#6a7c93;line-height:1.6;margin:9px 0 20px}
+#root .mx-welcome button.mx-choice,#root .mx-home-settings button.mx-option{font:inherit;display:flex!important;align-items:center;gap:13px;width:100%!important;text-align:left!important;color:#152e50!important;min-width:0;box-shadow:none!important}
+#root .mx-welcome button.mx-choice{background:#f7f9fc!important;border:1px solid #dce3ed!important;border-radius:13px!important;padding:13px!important;margin:9px 0!important}
+#root .mx-welcome button.mx-choice[aria-pressed=true]{border:1.5px solid #ed7925!important;background:#fff7f0!important;box-shadow:0 0 0 1px #ed792520!important}
+#root .mx-welcome .mx-anim{width:54px;height:54px;position:relative;display:grid;place-items:center;background:linear-gradient(145deg,#f5f8fc,#dce4ee);border-radius:12px;flex:none;overflow:hidden;box-shadow:inset 0 1px 2px #fff,0 2px 4px #152e5009}
+#root .mx-welcome [aria-pressed=true] .mx-anim{background:linear-gradient(145deg,#fff6e9,#ffdfc5)}
+#root .mx-welcome .mx-anim svg{width:46px;height:46px;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+#root .mx-welcome .mx-copy,#root .mx-home-settings .mx-copy{flex:1;min-width:0}
+#root .mx-welcome .mx-copy b,#root .mx-home-settings .mx-copy b{display:block;color:#152e50!important;font-size:14px;font-weight:750;line-height:1.35}
+#root .mx-welcome .mx-copy small,#root .mx-home-settings .mx-copy small{display:block;font-size:11.5px;line-height:1.5;color:#6a7c93;margin-top:5px}
+#root .mx-welcome .mx-radio,#root .mx-home-settings .mx-radio{width:19px;height:19px;border:1.5px solid #bac8d8;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;color:transparent}
+#root .mx-welcome [aria-pressed=true] .mx-radio{background:#f47721;border-color:#f47721;color:white}
+#root .mx-welcome button.mx-primary,#root .mx-home-settings button.mx-primary{width:100%!important;border:0!important;background:#142330!important;color:white!important;font-weight:700;font-size:14px;padding:14px!important;border-radius:11px!important;margin-top:17px!important}
+#root .mx-welcome button.mx-skip{background:none!important;border:0!important;box-shadow:none!important;color:#65758e!important;font-size:12px;display:block;margin:15px auto 0!important}
+#root .mx-welcome .mx-note,#root .mx-home-settings .mx-note{font-size:10px;line-height:1.5;text-align:center;color:#71839a;margin-top:16px}
+#root .mx-welcome .mx-front{transform-origin:22px 23px;animation:mx-home-swipe 4.8s ease-in-out infinite}
+#root .mx-welcome .mx-back{transform-origin:25px 25px;animation:mx-home-back 4.8s ease-in-out infinite}
+@keyframes mx-home-swipe{0%,17%{transform:translate(0) rotate(0);opacity:1}34%{transform:translate(7px,-2px) rotate(15deg);opacity:1}44%,49%{transform:translate(29px,-5px) rotate(24deg);opacity:0}50%{transform:translate(-12px,3px) rotate(-10deg);opacity:0}66%,100%{transform:translate(0) rotate(0);opacity:1}}
+@keyframes mx-home-back{0%,25%,75%,100%{transform:rotate(10deg)}40%,55%{transform:translate(-2px,1px) rotate(0)}}
+#root .mx-welcome .mx-folder{transform-origin:24px 28px;animation:mx-home-folder 4s ease-in-out infinite}
+#root .mx-welcome .mx-checkbadge{transform-origin:36px 32px;animation:mx-home-badge 4s ease-in-out infinite}
+#root .mx-welcome .mx-checkpath{stroke-dasharray:17;animation:mx-home-check 4s ease-in-out infinite}
+@keyframes mx-home-folder{0%,100%{transform:translateY(0)}23%{transform:translateY(-2px) rotate(-3deg)}40%{transform:translateY(0)}}
+@keyframes mx-home-badge{0%,18%{transform:scale(.3);opacity:0}35%{transform:scale(1.15);opacity:1}46%,80%{transform:scale(1);opacity:1}96%,100%{transform:scale(.3);opacity:0}}
+@keyframes mx-home-check{0%,27%{stroke-dashoffset:17}48%,100%{stroke-dashoffset:0}}
+#root .mx-welcome .mx-briefcase{transform-origin:center;animation:mx-home-case 5s ease-in-out infinite}
+#root .mx-welcome .mx-casecheck{transform-origin:36px 12px;animation:mx-home-job 5s ease-in-out infinite}
+@keyframes mx-home-case{0%,100%{transform:translateY(0) rotate(0)}18%{transform:translateY(-3px) rotate(-5deg)}34%{transform:translateY(0) rotate(0)}}
+@keyframes mx-home-job{0%,20%,100%{opacity:.3;transform:scale(.8)}40%,80%{opacity:1;transform:scale(1)}}
+#root .mx-welcome .mx-cycle,#root .mx-welcome .mx-idcycle{position:absolute;inset:0;display:grid;place-items:center;opacity:0}
+#root .mx-welcome .mx-cycle{animation:mx-home-cycle 9s ease-in-out infinite}
+#root .mx-welcome .mx-cycle.two{animation-delay:-6s}
+#root .mx-welcome .mx-cycle.three{animation-delay:-3s}
+@keyframes mx-home-cycle{0%,28%{opacity:1;transform:translateY(0) scale(1)}34%{opacity:0;transform:translateY(-6px) scale(.85)}35%,93%{opacity:0;transform:translateY(6px) scale(.85)}100%{opacity:1;transform:translateY(0) scale(1)}}
+#root .mx-welcome .mx-idcycle{animation:mx-home-id 6s ease-in-out infinite}
+#root .mx-welcome .mx-idcycle.second{animation-delay:-3s}
+@keyframes mx-home-id{0%,42%{opacity:1;transform:scale(1)}50%{opacity:0;transform:translateY(-5px) scale(.9)}51%,92%{opacity:0;transform:translateY(5px) scale(.9)}100%{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#root .mx-welcome *{animation:none!important;transition:none!important}#root .mx-welcome .mx-cycle,#root .mx-welcome .mx-idcycle{opacity:0}#root .mx-welcome .mx-cycle.one,#root .mx-welcome .mx-idcycle.first,#root .mx-welcome .mx-checkbadge{opacity:1}}
+#root .mx-profile-switch{display:grid;grid-template-columns:repeat(var(--mx-tabs),minmax(0,1fr));gap:4px;padding:4px;border:1px solid #d8e1eb;background:#e5eaf1;border-radius:11px;box-shadow:inset 0 2px 4px #152e5010;margin:9px 12px}
+#root .mx-profile-switch button{position:relative;border:1px solid #dce3ed!important;background:linear-gradient(#fff,#f5f7fa)!important;border-radius:8px!important;display:flex!important;align-items:center;justify-content:center;gap:6px;height:39px!important;min-height:39px!important;padding:2px 3px 7px!important;color:#526882!important;box-shadow:0 2px 3px #152e500b!important;font-size:11px!important;font-weight:700;margin:0!important;min-width:0;white-space:nowrap}
+#root .mx-profile-switch button svg{width:16px;height:16px;flex:none}
+#root .mx-profile-switch button[aria-pressed=true]{background:#142330!important;color:white!important;border-color:#142330!important;box-shadow:inset 0 2px 4px #0003!important}
+#root .mx-profile-switch button[aria-pressed=true] svg{color:#ff8b3b}
+#root .mx-profile-switch .mx-light{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);height:2px;width:19px;border-radius:3px;background:#c8d2df}
+#root .mx-profile-switch button[aria-pressed=true] .mx-light{background:#ff7c27;box-shadow:0 0 4px #ff7c2740}
+#root .mx-home-settings{padding:15px;background:#f5f7fa}
+#root .mx-home-settings .mx-intro{display:flex;align-items:center;gap:13px;background:#eef2f7;border:1px solid #dce3ed;padding:15px;border-radius:14px;margin-bottom:13px}
+#root .mx-home-settings .mx-introicon{display:grid;place-items:center;width:49px;height:49px;flex:none;border-radius:11px;color:#152e50;background:white;box-shadow:0 2px 5px #152e500c}
+#root .mx-home-settings .mx-introicon svg{width:28px;height:28px}
+#root .mx-home-settings .mx-introtext{flex:1;min-width:0}
+#root .mx-home-settings .mx-introtext h2{font-size:19px;letter-spacing:-.3px;margin:0;color:#152e50!important;-webkit-text-fill-color:#152e50!important}
+#root .mx-home-settings .mx-introtext p{font-size:12px;line-height:1.5;color:#687b93;margin:5px 0 0}
+#root .mx-home-settings .mx-options{background:white;border:1px solid #dce3ed;border-radius:14px;padding:3px 13px}
+#root .mx-home-settings button.mx-option{gap:11px;padding:13px 0!important;border:0!important;border-radius:0!important;background:white!important;margin:0!important}
+#root .mx-home-settings button.mx-option+button.mx-option{border-top:1px solid #e7ebf1!important}
+#root .mx-home-settings .mx-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;background:#edf1f6;border-radius:9px;color:#152e50}
+#root .mx-home-settings .mx-icon svg{width:21px;height:21px}
+#root .mx-home-settings .mx-copy b{font-size:13px;font-weight:700}
+#root .mx-home-settings .mx-copy small{font-size:11px;color:#74839a;margin-top:4px;line-height:1.4}
+#root .mx-home-settings .mx-option[aria-pressed=true] .mx-radio{background:#152e50;color:white;border-color:#152e50;font-size:12px}
+#root .mx-home-settings .mx-option[aria-pressed=true] .mx-icon{color:#ed7925}
+#root .mx-home-settings .mx-message{margin-top:12px;background:#eef2f7;color:#152e50;font-size:12px;padding:12px;border-radius:9px}
+#root .mx-welcome button:disabled,#root .mx-home-settings button:disabled{opacity:.6;cursor:not-allowed}
+[data-matchter-theme=dark] #root .mx-home-settings,[data-matchter-theme=dark] #root .mx-welcome{background:#203247;color:#e3eaf5}
+[data-matchter-theme=dark] #root .mx-home-settings .mx-intro,[data-matchter-theme=dark] #root .mx-home-settings .mx-options{background:#293f55;border-color:#405670}
+[data-matchter-theme=dark] #root .mx-home-settings .mx-introtext h2,[data-matchter-theme=dark] #root .mx-welcome h2,[data-matchter-theme=dark] #root .mx-home-settings .mx-copy b,[data-matchter-theme=dark] #root .mx-welcome .mx-copy b{color:#f5f8ff!important;-webkit-text-fill-color:#f5f8ff!important}
+[data-matchter-theme=dark] #root .mx-home-settings .mx-introtext p,[data-matchter-theme=dark] #root .mx-home-settings .mx-copy small,[data-matchter-theme=dark] #root .mx-welcome p,[data-matchter-theme=dark] #root .mx-welcome .mx-copy small,[data-matchter-theme=dark] #root .mx-home-settings .mx-note{color:#c3d1e0}
+[data-matchter-theme=dark] #root .mx-home-settings button.mx-option,[data-matchter-theme=dark] #root .mx-welcome button.mx-choice{background:#293f55!important;color:#e3eaf5!important;border-color:#405670!important}
+[data-matchter-theme=dark] #root .mx-welcome button.mx-choice[aria-pressed=true]{border-color:#ff8b3b!important;background:#3b3e49!important}
+@media(max-width:370px){#root .mx-profile-switch button{font-size:10px!important;gap:4px}#root .mx-profile-switch button svg{width:14px;height:14px}#root .mx-welcome{padding:14px 13px 20px}}
