@@ -1,7 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ArrowUp,ArrowDown,ArrowUpDown,Check,X} from 'lucide-react'
-import {boundedIndex,indexFromScroll,tutorialKey} from './conectaNavigation.mjs'
+import {boundedIndex,tutorialKey,CONECTA_TRANSITION_MS,clamp,easeDeck,deckPose,dragTarget} from './conectaNavigation.mjs'
 import './conecta.css'
 
 function Avatar({helmet=false}){
@@ -33,43 +33,115 @@ export function ConectaTutorial({onClose}){
 }
 
 export function ConectaFeed({cards,index,onIndex,renderCard,disabled=false,accountId,onTutorialClose}){
- const sc=useRef(null),settle=useRef(null),hintTimer=useRef(null),latest=useRef(index),[hints,setHints]=useState(false),[tutorial,setTutorial]=useState(false),[booted,setBooted]=useState(false)
- const key=tutorialKey(accountId);
+ const sc=useRef(null),hintTimer=useRef(null),position=useRef(index),committed=useRef(index),goal=useRef(index),frame=useRef(0),drag=useRef(null),suppress=useRef(false),wheelAt=useRef(-Infinity),listRef=useRef(''),readyRef=useRef(false),latest=useRef(null)
+ const [hints,setHints]=useState(false),[tutorial,setTutorial]=useState(false),[booted,setBooted]=useState(false),[moving,setMoving]=useState(false)
+ const key=tutorialKey(accountId),deckIndex=boundedIndex(index,cards.length),locked=disabled||tutorial;
+ const signature=cards.map(c=>c.id).join('|');
+ latest.current={count:cards.length,onIndex,locked,index:deckIndex};
+ const reduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function stop(){if(frame.current){cancelAnimationFrame(frame.current);frame.current=0}}
+ function paint(value){
+   const node=sc.current;if(!node)return;
+   position.current=value;const h=node.clientHeight||1,r=reduced();
+   Array.from(node.children).forEach((page,i)=>{
+     const pose=deckPose(i-value,h,r);
+     page.style.visibility=pose.visible?'visible':'hidden';
+     page.style.transform=pose.transform;page.style.opacity=String(pose.opacity);
+     page.style.filter=pose.brightness===1?'none':'brightness('+pose.brightness+')';
+   });
+ }
+ function finish(to,notify){
+   stop();goal.current=to;committed.current=to;paint(to);setMoving(false);
+   if(notify&&latest.current.index!==to)latest.current.onIndex(to);
+ }
+ function go(value,notify=true){
+   const to=boundedIndex(value,latest.current.count),from=position.current;
+   stop();goal.current=to;
+   if(reduced()||Math.abs(from-to)<.0001){finish(to,notify);return}
+   setMoving(true);
+   const start=performance.now(),duration=CONECTA_TRANSITION_MS;
+   function tick(now){
+     const t=clamp((now-start)/duration,0,1);
+     paint(from+(to-from)*easeDeck(t));
+     if(t<1)frame.current=requestAnimationFrame(tick);else finish(to,notify);
+   }
+   frame.current=requestAnimationFrame(tick);
+ }
  useEffect(()=>{
-   let seen=false;
-   if(key)try{seen=localStorage.getItem(key)==='1'}catch{}
+   let seen=false;if(key)try{seen=localStorage.getItem(key)==='1'}catch{}
    setTutorial(!!key&&!seen);setBooted(true);
-   return()=>{clearTimeout(settle.current);clearTimeout(hintTimer.current)}
+   return()=>clearTimeout(hintTimer.current)
  },[key]);
  useEffect(()=>{
    if(!booted||tutorial)return;
-   setHints(true);
-   hintTimer.current=setTimeout(()=>setHints(false),3000);
+   setHints(true);hintTimer.current=setTimeout(()=>setHints(false),3000);
    return()=>clearTimeout(hintTimer.current)
  },[booted,tutorial]);
  function dismiss(){if(key)try{localStorage.setItem(key,'1')}catch{}setTutorial(false);onTutorialClose?.()}
  useLayoutEffect(()=>{
-   const node=sc.current;if(!node)return;
-   const i=boundedIndex(index,cards.length);latest.current=i;
-   const target=i*node.clientHeight;
-   if(Math.abs(node.scrollTop-target)>2)node.scrollTo({top:target,behavior:'auto'})
- },[index,cards.length]);
+   if(!readyRef.current||listRef.current!==signature){
+     readyRef.current=true;listRef.current=signature;drag.current=null;finish(deckIndex,false);return
+   }
+   if(deckIndex!==goal.current||(!frame.current&&!drag.current&&Math.abs(position.current-deckIndex)>.0001))go(deckIndex,false);
+ },[deckIndex,signature]);
+ useLayoutEffect(()=>{
+   if(locked){drag.current=null;finish(deckIndex,false)}
+ },[locked]);
  useEffect(()=>{
-   const node=sc.current;if(!node||typeof ResizeObserver==='undefined')return;
-   const resize=new ResizeObserver(()=>{node.scrollTop=latest.current*node.clientHeight});
-   resize.observe(node);return()=>resize.disconnect()
+   const node=sc.current;if(!node)return;
+   const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>paint(position.current));
+   resize?.observe(node);
+   function wheel(e){
+     if(latest.current.locked||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||Math.abs(e.deltaY)<3)return;
+     e.preventDefault();
+     if(frame.current||drag.current)return;
+     const now=performance.now();if(now-wheelAt.current<650)return;
+     wheelAt.current=now;go(committed.current+Math.sign(e.deltaY));
+   }
+   node.addEventListener('wheel',wheel,{passive:false});
+   return()=>{resize?.disconnect();node.removeEventListener('wheel',wheel);stop()}
  },[]);
- function scroll(){
-   clearTimeout(settle.current);
-   settle.current=setTimeout(()=>{const node=sc.current;if(!node||disabled||tutorial)return;const i=indexFromScroll(node.scrollTop,node.clientHeight,cards.length);latest.current=i;onIndex(i)},100)
+ function down(e){
+   suppress.current=false;
+   if(locked||frame.current||e.isPrimary===false||e.button!==0||e.target.closest('input,select,textarea,[contenteditable=true],[data-no-swipe]'))return;
+   drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,origin:committed.current,axis:null};
+ }
+ function move(e){
+   const d=drag.current;if(!d||d.id!==e.pointerId||locked)return;
+   const dy=d.y-e.clientY,dx=e.clientX-d.x;
+   if(!d.axis){
+     if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+     d.axis=Math.abs(dy)>Math.abs(dx)*1.12?'vertical':'horizontal';
+     if(d.axis==='vertical'){
+       suppress.current=true;setMoving(true);
+       try{sc.current.setPointerCapture(e.pointerId)}catch{}
+     }
+   }
+   if(d.axis!=='vertical')return;
+   if(e.cancelable)e.preventDefault();
+   const h=sc.current.clientHeight||1;
+   const next=clamp(d.origin+clamp(dy/(h*.83),-1,1),0,latest.current.count-1);
+   paint(next);
+ }
+ function up(e,cancel=false){
+   const d=drag.current;if(!d||d.id!==e.pointerId)return;
+   drag.current=null;
+   if(d.axis!=='vertical')return;
+   try{if(sc.current.hasPointerCapture(e.pointerId))sc.current.releasePointerCapture(e.pointerId)}catch{}
+   const to=cancel||locked?d.origin:dragTarget(d.origin,d.y-e.clientY,sc.current.clientHeight,latest.current.count);
+   go(to,!cancel&&!locked);
  }
  function keydown(e){
-   if(disabled||tutorial||e.target.closest('button,input,select,textarea,a,[data-no-swipe]'))return;
-   if(e.key==='ArrowDown'||e.key==='PageDown'||e.key==='ArrowUp'||e.key==='PageUp'){e.preventDefault();onIndex(boundedIndex(index+(['ArrowDown','PageDown'].includes(e.key)?1:-1),cards.length))}
+   if(locked||moving||e.target.closest('button,input,select,textarea,a,[data-no-swipe]'))return;
+   if(['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.key)){
+     e.preventDefault();go(committed.current+(['ArrowDown','PageDown'].includes(e.key)?1:-1))
+   }
  }
  return <div className="cn-feed-frame">
- <div ref={sc} className="cn-feed" role="region" aria-label="Exploración de tarjetas" tabIndex={0} onScroll={scroll} onKeyDown={keydown} style={disabled||tutorial?{overflowY:'hidden'}:undefined}>
- {cards.map((c,i)=><div className="cn-feed-page" key={c.id} inert={i===index?undefined:''} aria-hidden={i!==index}>{renderCard(c)}</div>)}
+ <div ref={sc} className="cn-feed cn-depth-feed" role="region" aria-label="Exploración de tarjetas" tabIndex={0} onKeyDown={keydown}
+ onPointerDown={down} onPointerMove={move} onPointerUp={e=>up(e)} onPointerCancel={e=>up(e,true)} onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId)up(e,true)}}
+ onClickCapture={e=>{if(suppress.current||moving||locked){e.preventDefault();e.stopPropagation();suppress.current=false}}} onDragStart={e=>e.preventDefault()}>
+ {cards.map((c,i)=><div className="cn-feed-page" key={c.id} style={{zIndex:i+1}} inert={i===deckIndex&&!moving&&!locked?undefined:''} aria-hidden={i!==deckIndex||moving||locked}>{renderCard(c)}</div>)}
  </div>
  {hints&&!tutorial&&<><span className="cn-hint cn-hint-up" aria-hidden="true"><ArrowUp size={11}/>Desliza hacia arriba para avanzar</span><span className="cn-hint cn-hint-down" aria-hidden="true">Desliza hacia abajo para volver<ArrowDown size={11}/></span></>}
  {tutorial&&<ConectaTutorial onClose={dismiss}/>}
