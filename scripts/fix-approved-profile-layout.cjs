@@ -23,3 +23,5 @@ assert.ok(html.includes(authCss)||authScripts.length,'Profile stylesheet must be
 console.log('MATCHTER_PROFILE_HORIZONTAL_LAYOUT_RELEASE_OK '+authCss+' linked via '+authScripts.join(','));
 
 require('./apply-home-experience-preview.cjs');
+
+require('./apply-social-profile-preview.cjs');
