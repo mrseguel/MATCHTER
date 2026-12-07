@@ -1,6 +1,7 @@
 const {JSDOM}=require('jsdom'),{buildSync}=require('esbuild'),assert=require('node:assert/strict'),fs=require('node:fs');
 const dom=new JSDOM('<div id="root"></div>',{url:'https://conecta.test/',pretendToBeVisual:true});
 global.window=dom.window;global.document=dom.window.document;global.localStorage=dom.window.localStorage;global.IS_REACT_ACT_ENVIRONMENT=true;
+global.requestAnimationFrame=fn=>setTimeout(()=>fn(performance.now()),12);global.cancelAnimationFrame=clearTimeout;
 Object.defineProperty(dom.window.HTMLElement.prototype,'clientHeight',{get(){return 500}});
 dom.window.HTMLElement.prototype.scrollTo=function(o){this.scrollTop=o.top;this.dispatchEvent(new dom.window.Event('scroll'))};
 const outfile='scripts/.conecta-component-test.cjs';
@@ -19,18 +20,31 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  assert.equal(dismissed,1);assert.equal(document.querySelector('[role=dialog]'),null);
  assert.equal(document.querySelectorAll('.cn-hint').length,2);
  assert.equal(localStorage.getItem('matchter:conecta-tutorial:v1:test-a'),'1');
- let sc=document.querySelector('.cn-feed');
- await act(async()=>{sc.scrollTop=500;sc.dispatchEvent(new dom.window.Event('scroll'));await sleep(150)});
+ const sc=document.querySelector('.cn-feed'),pages=()=>Array.from(sc.children);
+ function ptr(target,type,x,y,id=1){const e=new dom.window.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,button:0});Object.defineProperty(e,'pointerId',{value:id});target.dispatchEvent(e)}
+ async function gesture(y1,y2,x2=100,cancel=false){
+  await act(async()=>{ptr(sc,'pointerdown',100,y1);ptr(sc,'pointermove',x2,y2)});
+  if(Math.abs(y1-y2)>50&&x2===100)assert.ok(pages().some(p=>p.style.transform.includes('rotateX')),'depth during drag');
+  await act(async()=>{ptr(sc,cancel?'pointercancel':'pointerup',x2,y2);await sleep(640)});
+ }
+ assert.equal(pages()[0].style.transform,'none');
+ await gesture(400,200);assert.equal(changes.at(-1),1);assert.equal(decisions,0);
+ assert.equal(pages()[1].style.transform,'none');assert.equal(pages()[0].style.opacity,'0');
+ await gesture(200,400);assert.equal(changes.at(-1),0);assert.equal(decisions,0);
+ await gesture(400,395,200);assert.equal(changes.at(-1),0);
+ await gesture(400,200,100,true);assert.equal(changes.at(-1),0);
+ await act(async()=>{sc.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));await sleep(640)});
  assert.equal(changes.at(-1),1);assert.equal(decisions,0);
- await act(async()=>{sc.scrollTop=0;sc.dispatchEvent(new dom.window.Event('scroll'));await sleep(150)});
- assert.equal(changes.at(-1),0);assert.equal(decisions,0);
- await act(async()=>document.querySelector('.cn-feed-page button').click());assert.equal(decisions,1);
+ await act(async()=>{pages()[1].querySelector('button').click();await sleep(640)});
+ assert.equal(decisions,1);assert.equal(pages()[2].style.transform,'none');
+ await act(async()=>{sc.dispatchEvent(new dom.window.WheelEvent('wheel',{deltaY:-100,bubbles:true,cancelable:true}));await sleep(640)});
+ assert.equal(changes.at(-1),1);assert.equal(decisions,1);
  await act(async()=>{await sleep(3100)});
  assert.equal(document.querySelector('.cn-hint'),null);
  await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(App,{account:'test-a'})));
  assert.equal(document.querySelector('[role=dialog]'),null);
  await act(async()=>root.render(React.createElement(App,{account:'test-b'})));assert.ok(document.querySelector('[role=dialog]'));
  await act(async()=>document.querySelector('.cn-close').click());assert.equal(dismissed,2);
- console.log('CONECTA_COMPONENT_TEST_OK');
+ console.log('CONECTA_DEPTH_COMPONENT_TEST_OK');
  }finally{await act(async()=>root.unmount());dom.window.close();fs.rmSync(outfile,{force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});
