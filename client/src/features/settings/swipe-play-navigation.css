@@ -1,5 +1,5 @@
 /* Identical motion to the approved welcome screen. The original landing is untouched. */
-@keyframes mw-swipe-slide{0%,18%,100%{transform:translateX(0)}42%,56%{transform:translateX(3.5px)}78%{transform:translateX(-2.2px)}}.mw-swipe-front{animation:mw-swipe-slide 3s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.mw-swipe-front{animation:none}}
+@keyframes mw-swipe-slide{0%,18%,100%{transform:translateY(0)}42%,56%{transform:translateY(-3.5px)}78%{transform:translateY(2.2px)}}.mw-swipe-front{animation:mw-swipe-slide 3s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.mw-swipe-front{animation:none}}
 .mn-swipe-icon .mn-swipe-front-card{fill:var(--card,#fff)}
 .mn-video .mn-swipe-icon .mn-swipe-front-card{fill:#000}
 [data-matchter-theme=dark] .mn-nav:not(.mn-video) .mn-swipe-icon .mn-swipe-front-card{fill:var(--bg,#13202d)}
