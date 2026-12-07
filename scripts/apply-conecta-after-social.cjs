@@ -55,6 +55,7 @@ assert.match(source,/onIdentity=/);
 assert.match(source,/advance\(current\)/);
 assert.doesNotMatch(fs.readFileSync(base+'features/auth/SwipeRealVisual.jsx','utf8'),/onPointerDown=\{down\}|onAct\(result\)/);
 execFileSync(process.execPath,['--test',base+'features/auth/conectaNavigation.test.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/smoke-conecta-component.cjs'],{stdio:'inherit'});
 require('./apply-conecta-published-media.cjs');
 execFileSync(process.execPath,['scripts/smoke-conecta-published-media.cjs'],{stdio:'inherit'});
 execFileSync('npm',['run','build','-w','client'],{stdio:'inherit'});
