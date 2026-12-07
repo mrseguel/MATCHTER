@@ -42,3 +42,11 @@
 [data-matchter-theme=dark] .cn-tutorial-header{background:#2a4159;border-color:#3b5168}
 [data-matchter-theme=dark] .cn-tutorial-header h2,[data-matchter-theme=dark] .cn-tutorial-header p,[data-matchter-theme=dark] .cn-tutorial-row p{color:#e4ebf3}
 [data-matchter-theme=dark] .cn-tutorial-row+.cn-tutorial-row{border-color:#3b5168}
+
+/* Approved vertical stacked-deck effect: only the feed wrapper moves. */
+.cn-feed.cn-depth-feed{position:relative;overflow:hidden;scroll-snap-type:none;perspective:600px;perspective-origin:50% 50%;touch-action:pan-x;user-select:none;isolation:isolate}
+.cn-depth-feed>.cn-feed-page{position:absolute;inset:0;height:100%;min-height:0;transform-origin:50% 33%;backface-visibility:hidden;scroll-snap-align:none;touch-action:pan-x}
+.cn-depth-feed>.cn-feed-page[aria-hidden=true]{pointer-events:none}
+.cn-depth-feed .sw-live-card{touch-action:pan-x}
+.cn-depth-feed .sw-quick-scroll{touch-action:pan-x}
+.cn-hint{z-index:110}
