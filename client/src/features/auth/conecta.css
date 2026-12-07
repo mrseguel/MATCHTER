@@ -50,3 +50,8 @@
 .cn-depth-feed .sw-live-card{touch-action:pan-x}
 .cn-depth-feed .sw-quick-scroll{touch-action:pan-x}
 .cn-hint{z-index:110}
+
+/* Keep the touched card hit-testable until release, and clip all offstage content. */
+.cn-feed.cn-depth-feed{overflow:clip;overscroll-behavior:contain;touch-action:pan-x!important}
+.cn-depth-feed>.cn-feed-page,.cn-depth-feed .sw-live-card{touch-action:pan-x!important}
+.cn-depth-feed .sw-quick-scroll{touch-action:pan-x!important}
