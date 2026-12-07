@@ -1,0 +1,44 @@
+/* Only the new navigation container, floating guidance and tutorial. Existing card styles are untouched. */
+.cn-feed-frame{flex:1 1 0;min-height:0;position:relative;isolation:isolate;display:flex;flex-direction:column}
+.cn-feed{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;touch-action:pan-y;outline-offset:-2px}
+.cn-feed::-webkit-scrollbar{display:none}
+.cn-feed-page{height:100%;min-height:100%;display:flex;flex-direction:column;scroll-snap-align:start;scroll-snap-stop:always}
+.cn-feed-page>.sw-live-deck{flex:1 1 0!important;min-height:0!important}
+.cn-feed-page .sw-live-card{touch-action:pan-y}
+.cn-feed-page .sw-quick-scroll{touch-action:pan-x}
+.cn-hint{position:absolute;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;white-space:nowrap;font-size:10px;line-height:1.15;font-weight:550;display:flex;flex-direction:column;align-items:center;gap:1px;color:white;text-shadow:0 1px 2px #142d43,0 0 3px #142d43,0 0 5px #142d43}
+.cn-hint-up{top:4px}.cn-hint-down{bottom:3px}
+.cn-hint svg{filter:drop-shadow(0 1px 1px #142d43)}
+.cn-tutorial-layer{position:absolute;inset:0;z-index:140;display:flex;align-items:center;justify-content:center;padding:17px;background:#172f4a70;backdrop-filter:blur(5px);box-sizing:border-box}
+.cn-tutorial{width:min(100%,350px);max-height:100%;overflow:auto;background:#fff;color:#193754;border-radius:20px;position:relative;box-shadow:0 12px 35px #10283a38}
+.cn-close{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:28px;height:28px;padding:0!important;margin:0!important;background:#ffffffc0!important;color:#65788b!important;border:1px solid #dce4eb!important;border-radius:8px}
+.cn-tutorial-header{text-align:center;padding:15px 10px 12px;background:linear-gradient(150deg,#f5f8fb,#e6edf5);border-bottom:1px solid #e1e8ef}
+.cn-tutorial-header svg{filter:drop-shadow(0 3px 3px #ba6d2630)}
+.cn-tutorial-header h2{font-size:22px;margin:3px 0 5px;color:#193754;letter-spacing:-.5px}
+.cn-tutorial-header p,.cn-tutorial-row p{margin:0;color:#637589;font-size:12px;line-height:1.45}
+.cn-demo-stage{height:200px;display:grid;place-items:center;perspective:800px;background:radial-gradient(ellipse at center,#e2eaf1,transparent 67%)}
+.cn-demo-window{width:148px;height:176px;padding:4px;box-sizing:border-box;overflow:hidden;border:1px solid #d4dee9;border-radius:14px;background:linear-gradient(150deg,#f5f8fb,#d5dfe9);box-shadow:7px 10px 18px #233d532a;transform:rotateY(-7deg) rotateX(3deg)}
+.cn-demo-track{animation:cn-demo-scroll 8s ease-in-out infinite}
+.cn-demo-page{height:166px;box-sizing:border-box;padding:3px 1px}
+.cn-demo-card{background:linear-gradient(white,#f8fafc);padding:5px;border-radius:9px;border:1px solid #e5eaf0;box-shadow:0 3px 6px #233d5310}
+.cn-avatar{height:95px;overflow:hidden;display:grid;place-items:center;border-radius:6px}
+.cn-avatar-blue{background:radial-gradient(ellipse at 40% 24%,#e5eff6,#a8bfd0)}
+.cn-avatar-green{background:radial-gradient(ellipse at 40% 24%,#e9eee5,#abbca9)}
+.cn-demo-card strong,.cn-demo-card small{display:block;margin:4px 2px 0;font-size:10px}
+.cn-demo-card small{font-size:8px;color:#6d7e90}
+.cn-demo-actions{display:flex;gap:5px;margin-top:5px;font-size:8px;font-weight:600}
+.cn-demo-actions span{flex:1;background:#e3e9f0;padding:6px 2px;text-align:center;border-radius:5px;box-shadow:0 2px 3px #12345615}
+.cn-demo-actions span:last-child{background:#193754;color:white}
+.cn-tutorial-body{padding:0 17px 17px}
+.cn-tutorial-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;font-size:13px}
+.cn-tutorial-row+.cn-tutorial-row{border-top:1px solid #edf0f4}
+.cn-tutorial-row>span{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:#fff1e5;color:#df7b2d}
+.cn-tutorial-row p{margin-top:3px;font-size:11.5px}
+.cn-ok{width:100%;margin:10px 0 0!important;padding:12px!important;border:0!important;border-radius:9px!important;background:#193754!important;color:white!important;font-weight:650}
+@keyframes cn-demo-scroll{0%,17%,100%{transform:translateY(0)}34%,57%{transform:translateY(-166px)}74%{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.cn-demo-track{animation:none}}
+@media(max-height:570px){.cn-demo-stage{height:170px}.cn-demo-window{transform:scale(.86) rotateY(-7deg)}}
+[data-matchter-theme=dark] .cn-tutorial{background:#22384f;color:#f5f7fa}
+[data-matchter-theme=dark] .cn-tutorial-header{background:#2a4159;border-color:#3b5168}
+[data-matchter-theme=dark] .cn-tutorial-header h2,[data-matchter-theme=dark] .cn-tutorial-header p,[data-matchter-theme=dark] .cn-tutorial-row p{color:#e4ebf3}
+[data-matchter-theme=dark] .cn-tutorial-row+.cn-tutorial-row{border-color:#3b5168}
