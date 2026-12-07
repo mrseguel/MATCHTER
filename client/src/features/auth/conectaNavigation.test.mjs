@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {boundedIndex,nextCardIndex,indexFromScroll,tutorialKey} from './conectaNavigation.mjs';
+import {boundedIndex,nextCardIndex,indexFromScroll,tutorialKey,CONECTA_TRANSITION_MS,deckPose,dragTarget,easeDeck} from './conectaNavigation.mjs';
 const cards=[{id:'a'},{id:'b'},{id:'c'}];
 test('scroll advances and reverses across every card without changing the list',()=>{
  assert.equal(indexFromScroll(200,100,3),2);
@@ -24,4 +24,23 @@ test('empty, first, last, invalid and changed-size boundaries',()=>{
 test('tutorial storage keys are scoped to accounts',()=>{
  assert.notEqual(tutorialKey('a'),tutorialKey('b'));
  assert.equal(tutorialKey(null),null);
+});
+
+test('approved depth pose restores the exact original dimensions at rest',()=>{
+ assert.equal(CONECTA_TRANSITION_MS,550);
+ assert.deepEqual(deckPose(0,500),{visible:true,transform:'none',opacity:1,brightness:1});
+ const outgoing=deckPose(-.5,500),incoming=deckPose(.5,500);
+ assert.match(outgoing.transform,/translate3d\(0,-115px,-235px\) rotateX\(8deg\)/);
+ assert.match(incoming.transform,/translate3d\(0,250px,-22.5px\)/);
+ assert.equal(deckPose(-1,500).opacity,0);
+ assert.equal(deckPose(2,500).visible,false);
+ assert.equal(deckPose(-.5,500,true).transform,'translateY(-250px)');
+ assert.equal(easeDeck(0),0);assert.equal(easeDeck(.5),.5);assert.equal(easeDeck(1),1);
+});
+test('one gesture navigates one card, reversibly, without crossing boundaries',()=>{
+ assert.equal(dragTarget(0,120,500,3),1);
+ assert.equal(dragTarget(1,-120,500,3),0);
+ assert.equal(dragTarget(1,20,500,3),1);
+ assert.equal(dragTarget(2,400,500,3),2);
+ assert.equal(dragTarget(0,-400,500,3),0);
 });
