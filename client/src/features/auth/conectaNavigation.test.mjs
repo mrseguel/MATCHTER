@@ -33,6 +33,9 @@ test('approved depth pose restores the exact original dimensions at rest',()=>{
  assert.match(outgoing.transform,/translate3d\(0,-115px,-235px\) rotateX\(8deg\)/);
  assert.match(incoming.transform,/translate3d\(0,250px,-22.5px\)/);
  assert.equal(deckPose(-1,500).opacity,0);
+ assert.equal(deckPose(-1,500).visible,false);
+ assert.equal(deckPose(1,500).visible,false);
+ assert.equal(deckPose(1,500).opacity,0);
  assert.equal(deckPose(2,500).visible,false);
  assert.equal(deckPose(-.5,500,true).transform,'translateY(-250px)');
  assert.equal(easeDeck(0),0);assert.equal(easeDeck(.5),.5);assert.equal(easeDeck(1),1);
@@ -41,6 +44,7 @@ test('one gesture navigates one card, reversibly, without crossing boundaries',(
  assert.equal(dragTarget(0,120,500,3),1);
  assert.equal(dragTarget(1,-120,500,3),0);
  assert.equal(dragTarget(1,20,500,3),1);
+ assert.equal(dragTarget(1,34,500,3),2);
  assert.equal(dragTarget(2,400,500,3),2);
  assert.equal(dragTarget(0,-400,500,3),0);
 });
