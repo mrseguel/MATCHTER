@@ -1,0 +1,36 @@
+const {JSDOM}=require('jsdom'),{buildSync}=require('esbuild'),assert=require('node:assert/strict'),fs=require('node:fs');
+const dom=new JSDOM('<div id="root"></div>',{url:'https://conecta.test/',pretendToBeVisual:true});
+global.window=dom.window;global.document=dom.window.document;global.localStorage=dom.window.localStorage;global.IS_REACT_ACT_ENVIRONMENT=true;
+Object.defineProperty(dom.window.HTMLElement.prototype,'clientHeight',{get(){return 500}});
+dom.window.HTMLElement.prototype.scrollTo=function(o){this.scrollTop=o.top;this.dispatchEvent(new dom.window.Event('scroll'))};
+const outfile='scripts/.conecta-component-test.cjs';
+buildSync({entryPoints:['client/src/features/auth/ConectaFeed.jsx'],bundle:true,platform:'node',format:'cjs',external:['react','react-dom'],loader:{'.css':'empty'},outfile,logLevel:'silent'});
+const React=require('react'),{act}=React,{createRoot}=require('react-dom/client'),{ConectaFeed}=require('./.conecta-component-test.cjs');
+let changes=[],decisions=0,dismissed=0;
+const cards=[{id:'a'},{id:'b'},{id:'c'}];const root=createRoot(document.getElementById('root'));
+function App({account}){const [index,setIndex]=React.useState(0);return React.createElement(ConectaFeed,{accountId:account,cards,index,onIndex:i=>{changes.push(i);setIndex(i)},onTutorialClose:()=>dismissed++,renderCard:c=>React.createElement('button',{onClick:()=>{decisions++;setIndex(Math.min(cards.findIndex(p=>p.id===c.id)+1,2))}},c.id)})}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{try{
+ await act(async()=>root.render(React.createElement(App,{account:'test-a'})));
+ assert.ok(document.querySelector('[role=dialog]'));
+ assert.equal(document.querySelectorAll('.cn-demo-page').length,2);
+ assert.equal(document.querySelector('.cn-hint'),null);
+ await act(async()=>document.querySelector('.cn-ok').click());
+ assert.equal(dismissed,1);assert.equal(document.querySelector('[role=dialog]'),null);
+ assert.equal(document.querySelectorAll('.cn-hint').length,2);
+ assert.equal(localStorage.getItem('matchter:conecta-tutorial:v1:test-a'),'1');
+ let sc=document.querySelector('.cn-feed');
+ await act(async()=>{sc.scrollTop=500;sc.dispatchEvent(new dom.window.Event('scroll'));await sleep(150)});
+ assert.equal(changes.at(-1),1);assert.equal(decisions,0);
+ await act(async()=>{sc.scrollTop=0;sc.dispatchEvent(new dom.window.Event('scroll'));await sleep(150)});
+ assert.equal(changes.at(-1),0);assert.equal(decisions,0);
+ await act(async()=>document.querySelector('.cn-feed-page button').click());assert.equal(decisions,1);
+ await act(async()=>{await sleep(3100)});
+ assert.equal(document.querySelector('.cn-hint'),null);
+ await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(App,{account:'test-a'})));
+ assert.equal(document.querySelector('[role=dialog]'),null);
+ await act(async()=>root.render(React.createElement(App,{account:'test-b'})));assert.ok(document.querySelector('[role=dialog]'));
+ await act(async()=>document.querySelector('.cn-close').click());assert.equal(dismissed,2);
+ console.log('CONECTA_COMPONENT_TEST_OK');
+ }finally{await act(async()=>root.unmount());dom.window.close();fs.rmSync(outfile,{force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1});
