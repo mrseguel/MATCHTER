@@ -28,6 +28,22 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await act(async()=>{ptr(sc,cancel?'pointercancel':'pointerup',x2,y2);await sleep(640)});
  }
  assert.equal(pages()[0].style.transform,'none');
+ assert.equal(pages()[1].style.visibility,'hidden');
+ assert.equal(pages()[2].style.visibility,'hidden');
+ function touch(type,y,x=100){
+ const t={identifier:77,clientX:x,clientY:y},e=new dom.window.Event(type,{bubbles:true,cancelable:true});
+ Object.defineProperties(e,{touches:{value:type==='touchend'||type==='touchcancel'?[]:[t]},changedTouches:{value:[t]}});
+ pages()[0].querySelector('button').dispatchEvent(e);return e;
+ }
+ await act(async()=>{touch('touchstart',400);assert.equal(touch('touchmove',330).defaultPrevented,true)});
+ assert.equal(pages()[0].getAttribute('aria-hidden'),'false');
+ await act(async()=>{touch('touchend',330);await sleep(640)});
+ assert.equal(changes.at(-1),1);assert.equal(decisions,0);
+ assert.equal(pages()[2].style.visibility,'hidden');
+ // Return using native touch (dispatch from the current card).
+ function backTouch(type,y){const t={identifier:78,clientX:100,clientY:y},e=new dom.window.Event(type,{bubbles:true,cancelable:true});Object.defineProperties(e,{touches:{value:type==='touchend'?[]:[t]},changedTouches:{value:[t]}});pages()[1].querySelector('button').dispatchEvent(e);return e;}
+ await act(async()=>{backTouch('touchstart',200);assert.equal(backTouch('touchmove',270).defaultPrevented,true);backTouch('touchend',270);await sleep(640)});
+ assert.equal(changes.at(-1),0);assert.equal(decisions,0);
  await gesture(400,200);assert.equal(changes.at(-1),1);assert.equal(decisions,0);
  assert.equal(pages()[1].style.transform,'none');assert.equal(pages()[0].style.opacity,'0');
  await gesture(200,400);assert.equal(changes.at(-1),0);assert.equal(decisions,0);
