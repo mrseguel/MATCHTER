@@ -23,7 +23,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const sc=document.querySelector('.cn-feed'),pages=()=>Array.from(sc.children);
  function ptr(target,type,x,y,id=1){const e=new dom.window.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,button:0});Object.defineProperty(e,'pointerId',{value:id});target.dispatchEvent(e)}
  async function gesture(y1,y2,x2=100,cancel=false){
-  await act(async()=>{ptr(sc,'pointerdown',100,y1);ptr(sc,'pointermove',x2,y2)});
+  await act(async()=>{ptr(sc,'pointerdown',100,y1);ptr(sc,'pointermove',x2,y2);await sleep(25)});
   if(Math.abs(y1-y2)>50&&x2===100)assert.ok(pages().some(p=>p.style.transform.includes('rotateX')),'depth during drag');
   await act(async()=>{ptr(sc,cancel?'pointercancel':'pointerup',x2,y2);await sleep(640)});
  }
@@ -35,7 +35,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  Object.defineProperties(e,{touches:{value:type==='touchend'||type==='touchcancel'?[]:[t]},changedTouches:{value:[t]}});
  pages()[0].querySelector('button').dispatchEvent(e);return e;
  }
- await act(async()=>{touch('touchstart',400);assert.equal(touch('touchmove',330).defaultPrevented,true)});
+ await act(async()=>{touch('touchstart',400);assert.equal(touch('touchmove',330).defaultPrevented,true);await sleep(25)});
  assert.equal(pages()[0].getAttribute('aria-hidden'),'false');
  await act(async()=>{touch('touchend',330);await sleep(640)});
  assert.equal(changes.at(-1),1);assert.equal(decisions,0);
