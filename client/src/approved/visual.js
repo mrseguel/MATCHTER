@@ -131,7 +131,7 @@ function ProView({p,onBack,act,portfolioItems=[],onPortfolio}){
 }
 
 function Jobs({jobs,pros,setView}){
- return html`<div><h2>Portafolio</h2>${jobs.length===0&&html`<p className="mut">Aún no tienes matches. Desliza en Explorar.</p>`}
+ return html`<div><h2>Portafolio</h2>${jobs.length===0&&html`<p className="mut">Aún no tienes conexiones. Explora en Conecta.</p>`}
  ${jobs.map(j=>{const p=pros.find(x=>x.id===j.pid);return html`<div key=${j.pid} className="card"><div className="row"><div className="av">${p.e}</div><div style=${{flex:1}}><b>${j.project}</b><div className="mut">${p.name}</div></div><span className=${'tag '+(j.signed?'g':'')}>${j.signed?'Firmado':'Por firmar'}</span></div>
   <div className="row" style=${{marginTop:10}}><div className="bar"><i style=${{width:(j.paid/3*100)+'%'}}></i></div><span className="mut">${j.paid}/3 etapas pagadas</span></div>
   <div className="row" style=${{marginTop:10}}><button className="btn sm" onClick=${()=>setView({t:'contract',id:j.pid})}>Ver contrato</button><button className="btn sm out" onClick=${()=>setView({t:'chat',id:j.pid})}>Mensaje</button></div></div>`})}</div>`;
@@ -165,7 +165,7 @@ function Contract({j,p,onBack,setJobs,setView,openDispute}){
  <//>`;
 }
 function ContractsTab({jobs,pros,setView}){
- return html`<div><h2>Contratos</h2><p className="mut">Acuerdos de ejemplo · firma y notaría simuladas.</p>${jobs.length===0&&html`<p className="mut">Aún no tienes contratos. Haz match con un profesional para generarlo.</p>`}
+ return html`<div><h2>Contratos</h2><p className="mut">Acuerdos de ejemplo · firma y notaría simuladas.</p>${jobs.length===0&&html`<p className="mut">Aún no tienes contratos. Conecta con un profesional para generarlo.</p>`}
  ${jobs.map(j=>{const p=pros.find(x=>x.id===j.pid);const d=1+(j.idOk?1:0)+(j.signed?1:0)+(j.notarized?1:0);const t=j.notarized?['Certificado demo','g']:j.signed?['Firmado','b']:['Por firmar',''];
   return html`<div key=${j.pid} className="card"><div className="row sp"><div className="row"><${DemoAvatar} p=${p}/><div><b>${j.project}</b><div className="mut">${p.name} (Contratista)</div></div></div><span className=${'tag '+t[1]}>${t[0]}</span></div>
   <div className="row" style=${{margin:'10px 0'}}><div className="bar"><i style=${{width:(d/4*100)+'%'}}></i></div><span className="mut">${d}/4 pasos de firma</span></div>
@@ -248,7 +248,7 @@ function Chat({p,msgs,send,onBack}){
 }
 
 function Messages({jobs,pros,chats,setView}){
- return html`<div><h2>Mensajes</h2><p className="mut">Conversaciones de ejemplo y contactos de esta sesión.</p>${jobs.map(j=>{const p=pros.find(x=>x.id===j.pid);const m=(chats[j.pid]||[]).slice(-1)[0];return html`<div key=${j.pid} className="card row" onClick=${()=>setView({t:'chat',id:j.pid})} style=${{cursor:'pointer'}}><${DemoAvatar} p=${p}/><div style=${{flex:1}}><b>${p.name}</b><div className="mut">${m?m.t:'Inicia la conversación'}</div></div></div>`})}${jobs.length===0&&html`<p className="mut">Haz match para chatear.</p>`}</div>`;
+ return html`<div><h2>Mensajes</h2><p className="mut">Conversaciones de ejemplo y contactos de esta sesión.</p>${jobs.map(j=>{const p=pros.find(x=>x.id===j.pid);const m=(chats[j.pid]||[]).slice(-1)[0];return html`<div key=${j.pid} className="card row" onClick=${()=>setView({t:'chat',id:j.pid})} style=${{cursor:'pointer'}}><${DemoAvatar} p=${p}/><div style=${{flex:1}}><b>${p.name}</b><div className="mut">${m?m.t:'Inicia la conversación'}</div></div></div>`})}${jobs.length===0&&html`<p className="mut">Establece una conexión para chatear.</p>`}</div>`;
 }
 
 function Profile({person,priv,setPriv,onAdmin,onEditPhoto,verification,onRequestVerification}){
@@ -340,7 +340,7 @@ function Landing({onEnter}){
 function MatchScreen({p,onContract,onClose}){
  const cf=Array.from({length:28},(_,i)=>({l:(i*37)%100,d:(i*0.23)%3,t:3+(i%4),c:['#fff','#ffd23f','#2de2e6','#ff9ad5','#a7f070'][i%5]}));
  return html`<div className="mt">${cf.map((c,i)=>html`<i key=${i} className="cf" style=${{left:c.l+'%',animationDelay:c.d+'s',animationDuration:c.t+'s',background:c.c}}></i>`)}
-  <h1>¡Hiciste<br/>Match!</h1>
+  <h1>¡Nueva<br/>conexión!</h1>
   <div className="pair"><div className="ph l" style=${{background:'linear-gradient(160deg,#8fb3e8,#dbe8ff)'}}><${Ic} n="user"/><span className="nm">Tú</span></div><div className="hb"><${Ic} n="heart"/></div><div className="ph r" style=${{background:`linear-gradient(160deg,${p.c},#fff)`}}>${p.img?html`<img src=${p.img} alt="" style=${{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>`:p.e}<span className="nm">${p.name.split(' ')[0]}</span></div></div>
   <p style=${{textAlign:'center',fontSize:16,margin:'0 0 20px',animation:'mfade .6s 1s both'}}>Tú y <b>${p.name}</b> quieren trabajar juntos.<br/>¡Ahora pueden conversar y cerrar el proyecto!</p>
   <button className="btn" style=${{background:'#fff',color:'#ff2d75',maxWidth:320}} onClick=${onContract}>Ver contrato</button>
