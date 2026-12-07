@@ -15,19 +15,21 @@ export function tutorialKey(accountId) {
 }
 
 // Approved stacked-deck transition. No decision logic belongs here.
-export const CONECTA_TRANSITION_MS=550;
+export const CONECTA_TRANSITION_MS=320;
 export const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-export const easeDeck=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+export const easeDeck=t=>1-Math.pow(1-t,3);
+// Finish the remaining distance only; release never restarts a full animation.
+export const settleDuration=distance=>Math.round(clamp(Math.abs(distance)*CONECTA_TRANSITION_MS,75,CONECTA_TRANSITION_MS));
 export function deckPose(relative,height,reduced=false){
   if(Math.abs(relative)>=.9999)return {visible:false,transform:'none',opacity:0,brightness:1};
   if(Math.abs(relative)<.0001)return {visible:true,transform:'none',opacity:1,brightness:1};
   if(reduced)return {visible:true,transform:'translateY('+(relative*height)+'px)',opacity:1,brightness:1};
   if(relative<0){
     const a=clamp(-relative,0,1);
-    return {visible:true,transform:'translate3d(0,'+(-height*a*.46)+'px,'+(-470*a)+'px) rotateX('+(16*a)+'deg)',opacity:a>.78?clamp((1-a)/.22,0,1):1-a*.12,brightness:1-.12*a};
+    return {visible:true,transform:'translate3d(0,'+(-height*a*.46)+'px,'+(-470*a)+'px) rotateX('+(16*a)+'deg)',opacity:a>.78?.9064*clamp((1-a)/.22,0,1):1-a*.12,brightness:1};
   }
   const a=clamp(relative,0,1);
-  return {visible:true,transform:'translate3d(0,'+(height*a)+'px,'+(-45*a)+'px)',opacity:1,brightness:1};
+  return {visible:true,transform:'translate3d(0,'+(height*a)+'px,'+(-45*a)+'px)',opacity:a>.90?clamp((1-a)/.10,0,1):1,brightness:1};
 }
 export function dragTarget(origin,delta,height,count){
   const threshold=Math.min(36,Math.max(18,height*.065));
