@@ -1,0 +1,15 @@
+/* Existing Conecta cards and actions remain unchanged. */
+.cn-published-portfolio h3{margin:13px 0 5px;font-size:15px;color:var(--tx)}
+.cn-published-portfolio>p{font-size:12px;white-space:pre-line}
+.cn-work-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+.cn-work-photo{aspect-ratio:1;min-width:0;padding:0!important;border:0!important;border-radius:9px;overflow:hidden;background:var(--line);cursor:pointer;color:var(--mut);display:grid;place-items:center}
+.cn-work-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.cn-work-photo span{font-size:9px;display:grid;place-items:center;gap:3px}
+.cn-portfolio-empty{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--mut)}
+.cn-profile-extra b{display:flex;align-items:center;gap:8px}
+.cn-profile-extra strong{display:block;margin:10px 0;font-size:14px}
+.cn-profile-extra p{white-space:pre-line;font-size:13px;line-height:1.55}
+.sw-live-detail-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.cn-image-viewer{position:fixed;inset:0;z-index:2147483000;background:#101c2aec;display:grid;place-items:center;padding:20px;box-sizing:border-box}
+.cn-image-viewer img{max-width:100%;max-height:85vh;object-fit:contain;border-radius:12px}
+.cn-image-viewer button{position:absolute;top:18px;right:18px;color:white;background:#ffffff26;border:0;border-radius:50%;width:38px;height:38px;font-size:25px;cursor:pointer}
