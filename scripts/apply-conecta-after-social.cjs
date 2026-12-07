@@ -55,6 +55,8 @@ assert.match(source,/onIdentity=/);
 assert.match(source,/advance\(current\)/);
 assert.doesNotMatch(fs.readFileSync(base+'features/auth/SwipeRealVisual.jsx','utf8'),/onPointerDown=\{down\}|onAct\(result\)/);
 execFileSync(process.execPath,['--test',base+'features/auth/conectaNavigation.test.mjs'],{stdio:'inherit'});
+require('./apply-conecta-published-media.cjs');
+execFileSync(process.execPath,['scripts/smoke-conecta-published-media.cjs'],{stdio:'inherit'});
 execFileSync('npm',['run','build','-w','client'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/beta-approved-splash.cjs'],{stdio:'inherit'});
 assert.ok(fs.readdirSync('client/dist/assets').some(f=>f.endsWith('.js')&&fs.readFileSync('client/dist/assets/'+f,'utf8').includes('Así funciona Conecta')));
